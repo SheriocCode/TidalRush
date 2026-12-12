@@ -1,0 +1,41 @@
+name: Godot regressions
+on:
+  push:
+    branches: [main, 'feature/**']
+permissions:
+  contents: read
+jobs:
+  godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get Godot 4.6.1
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          url=https://github.com/godotengine/godot/releases/download/4.6.1-stable
+          file=Godot_v4.6.1-stable_linux.x86_64
+          curl -fsSL --retry 3 "$url/$file.zip" -o "$file.zip"
+          curl -fsSL --retry 3 "$url/SHA512-SUMS.txt" | grep -F "$file.zip" | sha512sum --check -
+          unzip -q "$file.zip"
+          chmod +x "$file"
+          echo "GODOT=$RUNNER_TEMP/$file" >> "$GITHUB_ENV"
+      - name: Import, boot and run tests
+        run: |
+          set -euo pipefail
+          check() {
+            marker="$1"
+            shift
+            "$GODOT" --headless "$@" 2>&1 | tee "$RUNNER_TEMP/run.log"
+            ! grep -E 'SCRIPT ERROR|ERROR:|Assertion failed' "$RUNNER_TEMP/run.log" || exit 1
+            grep -Fq "$marker" "$RUNNER_TEMP/run.log"
+          }
+          check "Godot Engine" --import
+          check "Godot Engine" --quit-after 6
+          check "FINISH TEST OK" -s tests/run_lap.gd --quit-after 4
+          check "PRACTICE PASS" -s tests/handling.gd --quit-after 4
+          check "MULTITOUCH TEST PASSED" -s tests/multitouch.gd --quit-after 4
+          check "UPDATES PASS" -s tests/updates.gd --quit-after 6
