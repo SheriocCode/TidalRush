@@ -39,3 +39,12 @@ jobs:
           check "PRACTICE PASS" -s tests/handling.gd --quit-after 4
           check "MULTITOUCH TEST PASSED" -s tests/multitouch.gd --quit-after 4
           check "UPDATES PASS" -s tests/updates.gd --quit-after 6
+      - name: Parse PowerShell build and release scripts
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem tools/*.ps1) {
+            $errorsFound = $null
+            $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$tokens,[ref]$errorsFound)
+            if ($errorsFound) { throw ($errorsFound -join "\n") }
+          }

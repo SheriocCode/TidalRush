@@ -77,9 +77,35 @@ func activate():
 	if not available:
 		check()
 		return
-	# The system downloader owns the APK and installer confirmation.
-	# The game never needs access to shared storage or install permissions.
+	# A second tap is an explicit fallback if the device blocks the system queue.
+	if status.is_empty() and enqueue_android():
+		status = "通知栏查看 · 备用下载"
+		return
 	if OS.shell_open(download_url()) == OK:
 		status = "重新下载 v" + version
 	else:
 		status = "打开失败 · 重试"
+
+func enqueue_android() -> bool:
+	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
+		return false
+	var runtime = Engine.get_singleton("AndroidRuntime")
+	var java = Engine.get_singleton("JavaClassWrapper")
+	if not java or not runtime: return false
+	var sdk = java.wrap("android.os.Build$VERSION")
+	if not sdk or sdk.SDK_INT < 29: return false
+	var activity = runtime.getActivity()
+	if not activity: return false
+	var service = activity.getSystemService("download")
+	var uri = java.wrap("android.net.Uri")
+	var request_type = java.wrap("android.app.DownloadManager$Request")
+	if not service or not uri or not request_type: return false
+	# Godot 4.6.1 uses the binary class name after the final dot as constructor name.
+	var task = request_type.call("DownloadManager$Request", uri.parse(download_url()))
+	if not task: return false
+	task.setTitle("Tidal Rush v" + version)
+	task.setMimeType("application/vnd.android.package-archive")
+	task.setNotificationVisibility(1) # VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+	task.setDestinationInExternalPublicDir("Download", "TidalRush-" + version + ".apk")
+	var ticket = service.enqueue(task)
+	return typeof(ticket) == TYPE_INT and ticket > 0
