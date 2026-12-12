@@ -1,0 +1,22 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec4 cut_plane;
+varying float behind;
+varying float altitude;
+
+void vertex() {
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	altitude = world.y;
+	behind = cut_plane.w - dot(world, cut_plane.xyz);
+	if (!OUTPUT_IS_SRGB) {
+		COLOR.rgb = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
+	}
+}
+
+void fragment() {
+	// Only cut the foreground around the cab. Keep the running surface visible.
+	if (altitude > 2.0 && behind > 0.0 && abs(VERTEX.x) < 3.2) {
+		discard;
+	}
+	ALBEDO = COLOR.rgb;
+}

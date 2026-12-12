@@ -13,6 +13,10 @@ var hud=preload("res://src/ui/hud.gd").new()
 var audio=preload("res://src/audio/train_audio.gd").new()
 var trails=preload("res://src/visuals/rail_trails.gd").new()
 var camera_lift=0.0
+var camera_side=0.0
+var camera_bank=0.0
+var camera_lead=Vector3.ZERO
+var rail_mask=ShaderMaterial.new()
 var sky_strip
 var shadow
 var train
@@ -58,6 +62,8 @@ var transfers=0
 # Touch ownership and charge
 var held={}
 var touches={}
+var origins={}
+var pad_origin=Vector2.ZERO
 var joystick=-9
 var stick=Vector2.ZERO
 var step_dir=0
@@ -150,6 +156,7 @@ func setup_course():
 	sea.material_override=water
 	add_child(sea)
 	var cache=load(Track.CACHE) if not OS.get_cmdline_user_args().has("uncached") and ResourceLoader.exists(Track.CACHE) else null
+	rail_mask.shader=preload("res://assets/shaders/rail_mask.gdshader")
 	for i in range(Track.CHUNKS):
 		var m
 		if cache:
@@ -158,6 +165,9 @@ func setup_course():
 			m.material_override=c.mat
 		else:
 			m=c.segment(i*Track.CHUNK_LENGTH)
+		var start_m=i*Track.CHUNK_LENGTH
+		if start_m<1304 and start_m+Track.CHUNK_LENGTH>1120:
+			m.material_override=rail_mask
 		m.visible=false
 		chunks.append(m)
 		add_child(m)
@@ -222,10 +232,14 @@ func persist():
 func start():
 	trails.reset()
 	camera_lift=0.0
+	camera_lead=Vector3.ZERO
+	camera_bank=0.0
+	camera_side=0.0
 	ride=Ride.new()
 	reset_motion()
 	held.clear()
 	touches.clear()
+	origins.clear()
 	cursor=0
 	spin_left=0
 	spinning=false
@@ -269,6 +283,7 @@ func pause_run():
 	hud.queue_redraw()
 	held.clear()
 	touches.clear()
+	origins.clear()
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state==State.RUNNING: pause_run()
@@ -472,10 +487,11 @@ func jump(force=0.0):
 	if stick.x<-.38 and can_drop(): leave_bridge()
 	play(1)
 
-func press(k,id):
+func press(k,id,origin=null):
+	if origin!=null and state==State.RUNNING and k in [2,3]: origins[id]=origin
 	if state==State.RUNNING and k==2 and ride.edge_time>0 and ride.vault(self): return
 	if state==State.RUNNING and k==2 and air>0:
-		ride.touch_trick[id]=hud.buttons()[2]
+		ride.touch_trick[id]=origins.get(id,hud.buttons()[2])
 		return
 	if state==State.RUNNING and k==2 and air<=0:
 		if charge_id==-9:
@@ -500,10 +516,14 @@ func release(id,cancel=false):
 		held.erase(id)
 		if held.is_empty(): ride.release(self,cancel or state!=State.RUNNING)
 	touches.erase(id)
+	origins.erase(id)
 
 func steer_to(p,id):
-	stick=((p-hud.pad())/89).limit_length()
-	var dir=signi(int(stick.x*10)) if absf(stick.x)>.38 else 0
+	stick=((p-pad_origin)/89).limit_length()
+	# Re-arm only after returning to center or reversing direction.
+	var dir=step_dir
+	if absf(stick.x)>.38: dir=1 if stick.x>0 else -1
+	elif absf(stick.x)<.23 or stick.x*step_dir<0: dir=0
 	if (route!=0 or Track.deck(s)<0) and not grind and not manual and (held.is_empty() or air>0) and dir!=0 and dir!=step_dir: action(1 if dir>0 else 0,id)
 	step_dir=dir
 
@@ -524,11 +544,12 @@ func _input(e):
 		var cancel=e is InputEventScreenTouch and e.canceled
 		if e.pressed and not cancel:
 			var k=hud.hit(e.position)
-			if state==State.RUNNING and e.position.distance_to(hud.pad())<146 and joystick==-9:
+			if state==State.RUNNING and joystick==-9 and hud.in_pad(e.position):
+				pad_origin=hud.pad() if e.position.distance_to(hud.pad())<146 else e.position
 				joystick=id
 				steer_to(e.position,id)
 			elif k==-2: return
-			elif k>=0 or state!=State.RUNNING: press(k,id)
+			elif k>=0 or state!=State.RUNNING: press(k,id,e.position)
 			else: touches[id]=e.position
 		else: release(id,cancel)
 	if e is InputEventScreenDrag or e is InputEventMouseMotion:
@@ -542,13 +563,13 @@ func _input(e):
 				if absf(v.x)>absf(v.y): ride.aerial(self,1 if v.x>0 else -1)
 				elif v.y<0: ride.aerial(self,2)
 				else: action(4,id)
-		elif held.has(id) and air<=0 and hud.buttons()[3].y-e.position.y>79:
+		elif held.has(id) and air<=0 and origins.has(id) and origins[id].y-e.position.y>72 and absf(e.position.x-origins[id].x)<origins[id].y-e.position.y:
 			release(id)
 			jump(.25)
-		elif id==charge_id and grind and absf(e.position.x-hud.buttons()[2].x)>65:
+		elif id==charge_id and grind and origins.has(id) and absf(e.position.x-origins[id].x)>56 and absf(e.position.x-origins[id].x)>absf(e.position.y-origins[id].y):
 			charge_id=-9
 			charge=0
-			ride.rail_flick(self,1 if e.position.x>hud.buttons()[2].x else -1)
+			ride.rail_flick(self,1 if e.position.x>origins[id].x else -1)
 		elif touches.has(id):
 			var v=e.position-touches[id]
 			if v.length_squared()>34*34:
@@ -831,19 +852,34 @@ func update_view(dt):
 		pitch=-5.84-minf(height*.19,4.2)*blend
 	# Dampen the height change as a pipe, wire or wall lets go.
 	camera_lift=lerpf(camera_lift,follow,1-exp(-dt*(9 if calm else 15)))
-	var eye=Track.point(s,route,side*(1.0 if dropping else .82)+shake,7.05+camera_lift-settle*(0 if calm else 2.1))
+	var pace=smoothstep(32.0,58.0,speed)
+	var target_side=side*(1.0 if dropping else .82)
+	camera_side=lerpf(camera_side,target_side,1-exp(-dt*(24 if calm else 13)))
+	camera_side=clampf(camera_side,target_side-.85,target_side+.85)
+	var eye=Track.point(s,route,camera_side+shake,7.05+camera_lift-settle*(0 if calm else 2.1))
 	var right=tangent.cross(Vector3.UP).normalized()
 	var angle=absf(drift)
-	var lookahead=17.0+clampf((speed-34)*.27,0,7)
+	var lookahead=18.0+pace*11.0
 	var lead=(Track.point(s+lookahead,route)-Track.point(s,route)).normalized()
 	if dropping: lead=tangent
+	if camera_lead==Vector3.ZERO or dt>=.5: camera_lead=lead
+	camera_lead=camera_lead.lerp(lead,1-exp(-dt*12)).normalized()
 	var kick=0.0 if calm else ride.launch
 	var arm=13.65+angle*1.15+kick*.8
+	if not calm: arm-=pace*.64
 	cam.position=eye-tangent*arm+right*(.28 if calm else 1.0)*ride.camera_shift
-	cam.position.y-=angle*.87+kick*.48
-	var look=eye+lead*5+tangent*9+Vector3.UP*(pitch-angle*.55)-right*(side*.27+ride.camera_shift*.28)
+	cam.position.y-=angle*.64+kick*.34
+	if not calm: cam.position.y-=pace*.32
+	var preview=5.0 if calm else 6.5+pace*2.0
+	var look=eye+camera_lead*preview+tangent*(14.0-preview)+Vector3.UP*(pitch-angle*.55)-right*(side*.27+ride.camera_shift*.28)
 	cam.look_at(look)
-	if not calm: cam.rotation.z+=drift*.078+shake*.2+ride.slide_v*.0008
+	var bank_goal=clampf(drift*.059+ride.slide_v*.00065,-.075,.075)
+	camera_bank=lerpf(camera_bank,bank_goal,1-exp(-dt*11))
+	if not calm: cam.rotation.z+=camera_bank+shake*.16
+	if s>890 and s<1380:
+		var forward=-cam.global_basis.z
+		var center=x+Vector3.UP*(y+1.52)
+		rail_mask.set_shader_parameter("cut_plane",Vector4(forward.x,forward.y,forward.z,forward.dot(center)-1.6))
 	var lens=51.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
 	if dropping: lens=maxf(lens,59)
 	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))

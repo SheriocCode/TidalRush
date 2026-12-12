@@ -26,6 +26,9 @@ func slab(x,y,b,a,c):
 func pad():
 	return Vector2(181,h-147)
 
+func in_pad(p):
+	return p.distance_to(pad())<146 or (p.x<minf(w*.32,460) and p.y>h*.57)
+
 func route_map():
 	var origin=Vector2(142,236)
 	draw_circle(origin,84,Color("101633d9"))
@@ -46,7 +49,7 @@ func route_map():
 	label(origin.x,origin.y+26,"路线",14,Color.WHITE,true)
 
 func controls():
-	var p=pad()
+	var p=g.pad_origin if g.joystick!=-9 else pad()
 	var r=g.ride
 	var active=g.joystick!=-9
 	var balancing=g.grind or g.manual
@@ -57,6 +60,13 @@ func controls():
 		var center=p+Vector2(74*d,0)
 		draw_polyline(PackedVector2Array([center+Vector2(-d*10,-13),center,center+Vector2(-d*10,13)]),line,6,true)
 	var knob=p+g.stick*68
+	if active:
+		draw_line(p,knob,Color("47ffdb72"),16,true)
+		if balancing:
+			draw_arc(p,101,-PI*.5-1.25,-PI*.5+1.25,24,navy,9,true)
+			var mark=-PI*.5+clampf(g.balance,-1,1)*1.25
+			draw_arc(p,101,-PI*.5-.38,-PI*.5+.38,14,mint,6,true)
+			draw_circle(p+Vector2.from_angle(mark)*101,7,lemon)
 	draw_circle(knob,43,Color("07142ac9"))
 	draw_circle(knob,40,line)
 	draw_circle(knob,34,mint if active else Color("17213c"))
@@ -83,12 +93,15 @@ func controls():
 	if jp: draw_arc(j,radius+4,-PI*.5,TAU*g.charge/.6-PI*.5,50,mint,7,true)
 	var brake=b[3]
 	var down=not g.held.is_empty()
+	var release_now=r.braking and absf(r.distance)<=r.perfect_radius(g) and r.torque>=.29 and r.loaded>=.22
 	var by=brake.y-37+(5 if down else 0)
+	if release_now: slab(brake.x-99,by-6,187,94,lemon)
 	slab(brake.x-93,by+5,175,83,navy)
 	slab(brake.x-93,by,175,80,mint if down else Color("0b1436eb"))
 	slab(brake.x-94,by,5,80,pink if down else mint)
-	label(brake.x,by+36,"DRIFT",29,navy if down else Color.WHITE,true)
-	label(brake.x,by+62,"松手" if r.braking and absf(r.distance)<=r.perfect_radius(g) and r.torque>=.29 and r.loaded>=.22 else "刹车漂移",16,navy if down else mint,true)
+	if down and r.braking: slab(brake.x-86,by+72,161*clampf(r.torque,0,1),5,navy)
+	label(brake.x,by+36,"松手!" if release_now else "DRIFT",29,navy if down else Color.WHITE,true)
+	label(brake.x,by+62,"完美出弯" if release_now else "上滑起跳" if down else "刹车漂移",16,navy if down else mint,true)
 	var z=b[4]
 	var ready=g.power>=35 or air
 	draw_circle(z,52,navy)
@@ -226,7 +239,7 @@ func race_hud():
 
 
 func buttons():
-	return [Vector2(117,h-116),Vector2(267,h-116),Vector2(w-133,h-137),Vector2(w-328,h-105),Vector2(w-244,h-285),Vector2(w-79,62)]
+	return [Vector2(117,h-116),Vector2(267,h-116),Vector2(w-133,h-137),Vector2(w-336,h-120),Vector2(w-253,h-288),Vector2(w-79,62)]
 
 func hit(p):
 	if g.state==g.State.HOME:
@@ -246,9 +259,9 @@ func hit(p):
 		if absf(p.x-w*.5)<215 and absf(p.y-(h-145))<62: return 5
 		return -2
 	var b=buttons()
-	if Rect2(b[3]-Vector2(99,54),Vector2(198,108)).has_point(p): return 3
+	if Rect2(b[3]-Vector2(103,66),Vector2(206,132)).has_point(p): return 3
 	for i in [2,4,5]:
-		if b[i].distance_to(p)<[76,76,96,78,74,54][i]: return i
+		if b[i].distance_to(p)<[76,76,100,78,80,54][i]: return i
 	return -1
 
 func _draw():

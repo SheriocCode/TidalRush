@@ -83,5 +83,19 @@ func run():
 	game.calm=true
 	game.update_view(1.0/60)
 	assert(not game.trails.visible)
+	assert(game.chunks[24].material_override==game.rail_mask)
+	assert(game.chunks[21].material_override!=game.rail_mask)
+	for hz in [30,60]:
+		game.scenario(1121)
+		game.calm=false
+		game.speed=56
+		game.update_view(1)
+		for i in 3*hz:
+			game.s+=game.speed/hz
+			game.side=4*sin(i*TAU/hz)
+			game.update_view(1.0/hz)
+			assert(game.cam.transform.is_finite())
+			assert(absf(game.camera_side-game.side*.82)<.86)
+			assert(absf(game.camera_bank)<=.075)
 	print("FLOW PASS")
 	quit()
