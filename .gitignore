@@ -1,9 +1,7 @@
 /.godot/
 /.build/
-/dist/*
-!/dist/.gdignore
-/releases/*
-!/releases/.gdignore
+/dist/
+/releases/
 *.log
 *.keystore
 *.jks

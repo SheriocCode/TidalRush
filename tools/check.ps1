@@ -10,7 +10,12 @@ if (!$Godot) {
 $engine = (Get-Command $Godot -CommandType Application | Select-Object -First 1).Source
 $work = Join-Path $build ('check-' + [guid]::NewGuid().ToString('N'))
 $dist = Join-Path $root 'dist'
-foreach ($d in $work,$dist) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+foreach ($d in $dist,(Join-Path $root 'releases')) {
+    New-Item -ItemType Directory -Path $d -Force | Out-Null
+    $ignore = Join-Path $d '.gdignore'
+    if (!(Test-Path -LiteralPath $ignore)) { New-Item -ItemType File -Path $ignore | Out-Null }
+}
 $zip = Join-Path $work 'TidalRush-Source.zip'
 $stage = Join-Path $work 'project'
 $archive = [IO.Compression.ZipFile]::Open($zip,'Create')
