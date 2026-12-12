@@ -171,6 +171,10 @@ func setup_course():
 		m.visible=false
 		chunks.append(m)
 		add_child(m)
+	# Attach the signs after loading so baked and procedural courses match.
+	var signs=preload("res://src/world/coast.gd").new()
+	for end_m in Track.PIPE_ENDS:
+		chunks[floori(end_m/float(Track.CHUNK_LENGTH))].add_child(signs.launch_signs(end_m))
 	for k in range(1,Track.START.size()):
 		var bridge
 		if cache:
@@ -519,7 +523,8 @@ func release(id,cancel=false):
 	origins.erase(id)
 
 func steer_to(p,id):
-	stick=((p-pad_origin)/89).limit_length()
+	var center=pad_origin if id==joystick else hud.pad()
+	stick=((p-center)/89).limit_length()
 	# Re-arm only after returning to center or reversing direction.
 	var dir=step_dir
 	if absf(stick.x)>.38: dir=1 if stick.x>0 else -1
@@ -877,6 +882,7 @@ func update_view(dt):
 	camera_bank=lerpf(camera_bank,bank_goal,1-exp(-dt*11))
 	if not calm: cam.rotation.z+=camera_bank+shake*.16
 	if s>890 and s<1380:
+		rail_mask.set_shader_parameter("floor_y",maxf(2.0,y+.16))
 		var forward=-cam.global_basis.z
 		var center=x+Vector3.UP*(y+1.52)
 		rail_mask.set_shader_parameter("cut_plane",Vector4(forward.x,forward.y,forward.z,forward.dot(center)-1.6))

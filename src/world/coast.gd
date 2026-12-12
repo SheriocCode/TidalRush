@@ -220,3 +220,26 @@ func segment(s):
 			box(x+j*3,5.8,-s+j,2.4,.75,3.4,RED)
 	for j in 30: box(rng.randf_range(-145,15),-8,-s-rng.randf_range(0,48),rng.randf_range(1,12),.05,.42,"97f6f7")
 	return finish()
+
+
+# Paired upward chevrons count down to the end of a grind.
+func launch_signs(end_m):
+	bent=true
+	for i in 3:
+		var z=-end_m+24-i*12
+		var tint=GOLD if i==0 else "44ffe0"
+		var h=3.8+i*.55
+		for side in [-1,1]:
+			var x=side*7.6
+			box(x,h*.5,z,.18,h,.28,INK)
+			box(x,h,z,1.72,2.32,.24,INK)
+			box(x,h+1.13,z+.14,1.68,.11,.07,tint)
+			for j in 2:
+				for wing in [-1,1]:
+					box(x+wing*.32,h-.4+j*.68,z+.17,.84,.22,.08,tint,-wing*.58)
+			for stripe in 3:
+				box(x,h-1.45-stripe*.27,z,.26,.13,.32,ICE)
+		box(-4,2.81,z,.32,.035,.74,tint)
+		if end_m==Track.PIPE_ENDS[1]: box(0,5.81,z,.17,.035,.74,tint)
+	bent=false
+	return finish()
