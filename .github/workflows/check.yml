@@ -49,3 +49,6 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$tokens,[ref]$errorsFound)
             if ($errorsFound) { throw ($errorsFound -join "\n") }
           }
+      - name: Simulate first publish, upgrade and tamper rejection offline
+        shell: pwsh
+        run: ./tests/publish.ps1

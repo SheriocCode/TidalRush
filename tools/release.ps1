@@ -1,13 +1,13 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$Publish)
+param([switch]$Publish, [switch]$ReuseBuild)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $channel = 'SheriocCode/TidalRush-Releases'
 $certificate = 'c5b8fad9765a2d93eebb278e067fa1d8aa1992fee73165bea11dbb9b6c4fd3db'
 function Invoke-ReleaseGh {
     $result = & gh @args
-    if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI operation failed.' }
+    if ($LASTEXITCODE -ne 0) { throw "gh $($args[0]) $($args[1]) failed (exit $LASTEXITCODE)." }
     return $result
 }
 Push-Location -LiteralPath $root
@@ -26,40 +26,55 @@ try {
     foreach ($setting in "version/code=$code",('version/name="{0}"' -f $version),('package/unique_name="{0}"' -f $package),'permissions/internet=true') {
         if ($setting -notin $lines) { throw "Android preset mismatch: $setting" }
     }
-    & ./tools/check.ps1 -Android -LocalTemplate
-    if (!$?) { throw 'Build failed' }
-    $file = Get-Item -LiteralPath dist/TidalRush-debug.apk
+    $tag = "v$version"
+    $out = Join-Path $root "dist/$tag"
+    $apk = Join-Path $out 'TidalRush.apk'
+    $manifest = Join-Path $out 'update.json'
+    if ($ReuseBuild) {
+        $file = Get-Item -LiteralPath $apk
+        $saved = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
+        if ($saved.package -ne $package -or $saved.version -ne $version -or $saved.code -ne $code -or
+            $saved.bytes -ne $file.Length -or $saved.sha256 -ne (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash) {
+            throw 'Existing build does not match its manifest. Rebuild without -ReuseBuild.'
+        }
+    } else {
+        & ./tools/check.ps1 -Android -LocalTemplate
+        if (!$?) { throw 'Build failed' }
+        $file = Get-Item -LiteralPath dist/TidalRush-debug.apk
+    }
     $proof = & java -jar .build/signer.jar -a $file.FullName -y --skipZipAlign 2>&1
     if ($LASTEXITCODE -ne 0 -or ($proof -join ' ') -notmatch $certificate) {
         throw 'Expected original Tidal Rush Android signing certificate.'
     }
-    $tag = "v$version"
-    $out = Join-Path $root "dist/$tag"
-    New-Item -Path $out -ItemType Directory -Force | Out-Null
-    $apk = Join-Path $out 'TidalRush.apk'
-    $manifest = Join-Path $out 'update.json'
-    Copy-Item -LiteralPath $file.FullName -Destination $apk
+    if (!$ReuseBuild) {
+        New-Item -Path $out -ItemType Directory -Force | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $apk
+    }
     $digest = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
     [ordered]@{ package=$package; version=$version; code=$code; bytes=$file.Length; sha256=$digest } |
         ConvertTo-Json | Set-Content -Encoding utf8NoBOM -LiteralPath $manifest
     if (!$Publish) { Write-Output "Prepared $out. No upload."; return }
 
     # Never push a source tree to this public repository.
-    $repo = & gh repo view $channel --json nameWithOwner,visibility 2>$null
+    $repo = & gh repo view $channel --json 'nameWithOwner,visibility' 2>$null
     if ($LASTEXITCODE -ne 0) {
         Invoke-ReleaseGh repo create $channel --public --add-readme --description 'Tidal Rush Android test builds'
-        $repo = Invoke-ReleaseGh repo view $channel --json nameWithOwner,visibility
+        $repo = Invoke-ReleaseGh repo view $channel --json 'nameWithOwner,visibility'
     }
     $meta = $repo | ConvertFrom-Json
     if ($meta.nameWithOwner -ne $channel -or $meta.visibility -ne 'PUBLIC') { throw 'Unexpected release repository' }
-    $published = Invoke-ReleaseGh release list -R $channel --limit 100 --json tagName,isLatest
+    $published = Invoke-ReleaseGh release list -R $channel --limit 100 --json 'tagName,isLatest'
     $rows = @($published | ConvertFrom-Json)
     if ($tag -in $rows.tagName) { throw "Release $tag already exists. Increment both version fields." }
     if ($rows.isLatest -contains $true) {
-        $old = Invoke-RestMethod "https://github.com/$channel/releases/latest/download/update.json"
+        $previous = Join-Path $out 'previous.json'
+        Invoke-ReleaseGh release download -R $channel --pattern 'update.json' --output $previous --clobber
+        $old = Get-Content -Raw -LiteralPath $previous | ConvertFrom-Json
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
-    Invoke-ReleaseGh release create $tag $apk $manifest -R $channel --latest --title "Tidal Rush $tag" --notes "Android ARM64 test build · $code · SHA256 $digest"
+    $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.6') { $notes = "轨尾弹射、磨轨连续转体、出弯时机提示和延长练习。 $notes" }
+    Invoke-ReleaseGh release create $tag $apk $manifest -R $channel --latest --title "潮汐快线 $tag" --notes $notes
     $live = Invoke-ReleaseGh release view $tag -R $channel --json assets | ConvertFrom-Json
     $asset = $live.assets | Where-Object name -eq 'TidalRush.apk'
     if ($asset.size -ne $file.Length -or 'update.json' -notin $live.assets.name) { throw 'Verify release assets on GitHub' }
