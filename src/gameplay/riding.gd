@@ -48,6 +48,50 @@ var manual_time=0.0
 var exit_error=999.0
 var touch_trick={}
 var safe=false
+# A balanced release near a rail end turns the stored momentum into a vault.
+const VAULT_WINDOW=.48
+const EDGE_GRACE=.10
+var edge_time=0.0
+var centered_time=0.0
+var vaults=0
+var last_exit_ms=9999
+var queued_turn=0
+var queued_time=0.0
+
+func perfect_radius(g):
+	# At high speed preserve at least 115 ms either side of the gate.
+	return maxf(PERFECT,g.speed*.115)
+
+func rail_eta(g):
+	if not g.grind: return INF
+	return (g.Track.pipe_end(g.s)-g.s)/maxf(g.speed,1.0)
+
+func vault_ready(g):
+	return g.grind and not rail_pending and centered_time>=.18 and absf(g.balance)<.31 and rail_eta(g)<=VAULT_WINDOW
+
+func leave_edge(g):
+	if vault_ready(g): edge_time=EDGE_GRACE
+
+func vault(g):
+	if g.pounding or g.stun>0 or not (vault_ready(g) or edge_time>0): return false
+	edge_time=0
+	vaults+=1
+	g.jump(1)
+	g.speed=minf(62,g.speed+6)
+	g.boost=maxf(g.boost,.52)
+	g.reward("RAIL LAUNCH",520)
+	launch=.85
+	buzz(g,24)
+	message("弹射离轨")
+	return true
+
+func reset_inputs():
+	edge_time=0
+	queued_turn=0
+	queued_time=0
+	trick_queue.clear()
+	touch_trick.clear()
+	clear_brake()
 
 func scan(g):
 	target=0
@@ -78,10 +122,14 @@ func clear_brake():
 
 func release(g,cancel):
 	if braking and not cancel and not latched and g.air<=0 and not g.grind:
+		# Match the rendered position even when release falls between physics ticks.
+		if target!=0: distance=absf(target)-g.s
 		exit_error=-distance
+		if g.practice!=5 or target==-83:
+			last_exit_ms=roundi(exit_error*1000.0/maxf(1,g.speed))
 		var delta=absf(distance)
 		if loaded>=.22 and delta<=GOOD and target!=0:
-			var gold=delta<=PERFECT and torque>=.29
+			var gold=delta<=perfect_radius(g) and torque>=.29
 			consumed=target
 			if gold: perfects+=1
 			var impulse=(15.0 if gold else 7.0)+torque*7.0
@@ -103,6 +151,9 @@ func steer(g):
 	return axis
 
 func step(g,dt):
+	edge_time=maxf(0,edge_time-dt)
+	queued_time=maxf(0,queued_time-dt)
+	if queued_time<=0: queued_turn=0
 	feedback_t=maxf(0,feedback_t-dt)
 	tap=maxf(0,tap-dt*6)
 	launch=maxf(0,launch-dt*2.25)
@@ -127,7 +178,7 @@ func step(g,dt):
 		var trim=axis*direction
 		torque=minf(1,torque+dt*(.88+.38*trim))
 		g.power=minf(100,g.power+dt*(12+7*trim))
-		if absf(distance)<=PERFECT and not pulse and loaded>.22:
+		if absf(distance)<=perfect_radius(g) and not pulse and loaded>=.22 and torque>=.29:
 			pulse=true
 			buzz(g,19)
 			g.play(5)
@@ -149,6 +200,7 @@ func step(g,dt):
 		correction=0
 		danger=0
 		rail_time=0
+		centered_time=0
 		rail_rot=lerp_angle(rail_rot,0,1-exp(-dt*14))
 		rail_base=rail_rot
 		rail_turn=0
@@ -189,6 +241,7 @@ func balance_step(g,dt,axis):
 	else: danger=maxf(0,danger-dt*4)
 	var centered=absf(g.balance)<.31
 	if g.grind:
+		centered_time=(centered_time+dt) if centered and not rail_pending else 0.0
 		g.sweet=centered
 		rail_total+=dt
 		if centered: rail_gold+=dt
@@ -203,6 +256,10 @@ func balance_step(g,dt,axis):
 				g.reward("RAIL 180",390 if centered else 210)
 				g.speed=minf(62,g.speed+3)
 		else: rail_base=rail_rot
+		if queued_turn!=0 and rail_turn<=0:
+			var next=queued_turn
+			queued_turn=0
+			rail_flick(g,next)
 	if danger>=GRACE or (g.manual and manual_time>2.1):
 		if danger>=GRACE:
 			g.chain=0
@@ -221,7 +278,13 @@ func balance_step(g,dt,axis):
 		danger=0
 
 func rail_flick(g,sign_x):
-	if rail_turn>0 or not g.grind: return
+	if not g.grind: return
+	if rail_turn>0:
+		if rail_turn<=.13 and queued_turn==0:
+			queued_turn=sign_x
+			queued_time=.16
+		return
+	centered_time=0
 	rail_dir=sign_x
 	rail_turn=.38
 	rail_pending=true
@@ -232,6 +295,7 @@ func rail_flick(g,sign_x):
 
 func aerial(g,axis):
 	if g.pounding or g.air<=0: return
+	edge_time=0
 	if g.spinning:
 		if g.spin_left<.19 and trick_queue.is_empty(): trick_queue.append(axis)
 		return
@@ -260,7 +324,7 @@ func land(g):
 		best_line=maxi(best_line,moves.size())
 		var name_text=" + ".join(moves)
 		g.reward(name_text,160*moves.size()+120*(unique.size()-1))
-		g.speed=minf(60,g.speed+1.8*moves.size())
+		g.speed=minf(62,g.speed+1.8*moves.size())
 		buzz(g,15)
 	moves.clear()
 	trick_queue.clear()

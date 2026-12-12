@@ -18,8 +18,12 @@ static func deck(s):
 static func kicker(s):
 	return -2.65 if s==748 else 2.65
 
+const PIPE_ENDS=[280,1304]
+static func pipe_end(s):
+	return PIPE_ENDS[0] if s<1120 else PIPE_ENDS[1]
+
 static func pipe(s,wire):
-	return (1120<=s and s<1304) or (not wire and s>=156 and s<280)
+	return (1120<=s and s<PIPE_ENDS[1]) or (not wire and s>=156 and s<PIPE_ENDS[0])
 
 static func road(s):
 	return 20*sin(TAU*6*s/float(LENGTH))+9*sin(TAU*10*s/float(LENGTH))

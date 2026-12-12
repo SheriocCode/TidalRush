@@ -38,6 +38,7 @@ jobs:
           check "FINISH TEST OK" -s tests/run_lap.gd --quit-after 4
           check "PRACTICE PASS" -s tests/handling.gd --quit-after 4
           check "MULTITOUCH TEST PASSED" -s tests/multitouch.gd --quit-after 4
+          check "FLOW PASS" -s tests/flow.gd --quit-after 6
           check "UPDATES PASS" -s tests/updates.gd --quit-after 6
       - name: Parse PowerShell build and release scripts
         shell: pwsh

@@ -5,7 +5,7 @@ const Track=preload("res://src/world/track.gd")
 const Ride=preload("res://src/gameplay/riding.gd")
 const END=Track.LENGTH
 const STAGES=[0,250,600,1050,1730,0]
-const LIMITS=[END,610,1085,1380,END,300]
+const LIMITS=[END,610,1085,1380,END,390]
 
 # Scene and presentation
 var cam=Camera3D.new()
@@ -253,8 +253,7 @@ func start():
 	play(3)
 
 func pause_run():
-	ride.touch_trick.clear()
-	ride.clear_brake()
+	ride.reset_inputs()
 	joystick=-9
 	stick=Vector2.ZERO
 	step_dir=0
@@ -311,12 +310,14 @@ func action(key,id):
 			lane=target
 			play(3)
 		2:
+			if ride.vault(self): return
 			if air<=0: jump()
 			else: ride.aerial(self,0)
 		3: held[id]=true
 		4:
 			if air>0:
 				if dropping and s-drop_at<14: return
+				ride.edge_time=0
 				pounding=true
 				spinning=false
 				spin_left=0
@@ -451,6 +452,8 @@ func reset_motion():
 	
 
 func jump(force=0.0):
+	ride.edge_time=0
+	ride.queued_turn=0
 	vy=14.2+force*7.6
 	air=(vy+sqrt(vy*vy+62*height))/31
 	grind=false
@@ -465,6 +468,7 @@ func jump(force=0.0):
 	play(1)
 
 func press(k,id):
+	if state==State.RUNNING and k==2 and ride.edge_time>0 and ride.vault(self): return
 	if state==State.RUNNING and k==2 and air>0:
 		ride.touch_trick[id]=hud.buttons()[2]
 		return
@@ -481,7 +485,8 @@ func release(id,cancel=false):
 		step_dir=0
 	if charge_id==id:
 		charge_id=-9
-		if state==State.RUNNING and not cancel and air<=0: jump(clampf((charge-.1)/.5,0,1))
+		if state==State.RUNNING and not cancel and not ride.vault(self) and air<=0:
+			jump(clampf((charge-.1)/.5,0,1))
 		charge=0
 	if ride.touch_trick.has(id):
 		if not cancel and state==State.RUNNING and air>0: ride.aerial(self,0)
@@ -552,7 +557,9 @@ func update_air(dt):
 	if charge_id!=-9: charge=minf(.6,charge+dt)
 	smash=maxf(0,smash-dt)
 	if grind and (not Track.pipe(s,wire) or (absf(side)>1.4 if wire else side>-2.6)):
+		if not Track.pipe(s,wire): ride.leave_edge(self)
 		grind=false
+		wire=false
 		air=.44
 		vy=0
 	if wall and (s>=1304 or side<2.6 or held.is_empty()):
@@ -665,7 +672,8 @@ func route_hint():
 		if mid-42<s and s<mid+6: return "前方交叉    /    准备跳回主线"
 	if s>99 and s<162 and not grind and air==0:
 		if side> -2: return "拨向左轨    /    准备磨轨"
-		return "轻点跳跃    /    上蓝轨" if s>132 else "对准蓝轨"
+		return "轻点跳跃    /    上蓝轨" if s>=156-speed*.51 else "对准蓝轨"
+	if ride.edge_time>0: return "点跳跃  /  弹射离轨"
 	if s>263 and s<320: return "左轨   /   跨海支线"
 	for d in [680,1400]:
 		if sky_ready and d-s>0 and d-s<85 and not (s>=1270 and s<1352):
@@ -731,6 +739,8 @@ func _physics_process(dt):
 	var prev=s
 	s+=speed*dt
 	junctions(prev)
+	# Keep the HUD and the next touch on the same sample.
+	if ride.braking and ride.target!=0: ride.distance=absf(ride.target)-s
 	upcoming=999
 	for barrier in Track.HURDLES:
 		if barrier>s:

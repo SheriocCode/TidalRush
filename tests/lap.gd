@@ -181,8 +181,8 @@ func test_riding():
 		assert(ride.takeoffs==0 and air==0)
 	print("OPEN DECK TESTS OK")
 	begin_stage(5)
-	advance_to(310)
-	assert(state==State.FINISHED and s<301)
+	advance_to(400)
+	assert(state==State.FINISHED and s<391)
 
 	scenario(39)
 	action(3,0)

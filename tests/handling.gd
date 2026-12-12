@@ -54,7 +54,7 @@ func check():
 	drag(2,b[2]-Vector2(0,95))
 	touch(2,b[2],false)
 	assert(g.spinning and g.ride.spinning_axis==2)
-	g.advance_to(305)
+	g.advance_to(395)
 	assert(g.state==g.State.FINISHED and g.spins>0)
 	tap(1,Vector2(120,78))
 	assert(g.state==g.State.HOME)

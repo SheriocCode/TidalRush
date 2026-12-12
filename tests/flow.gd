@@ -1,0 +1,67 @@
+extends SceneTree
+var game
+
+func _initialize():
+	call_deferred("run")
+
+func setup_rail(d):
+	game.scenario(d,-1)
+	game.grind=true
+	game.height=2.8
+	game.speed=45
+	game.ride.centered_time=.22
+	game.ride.rail_time=.5
+	game.balance=0
+
+func run():
+	game=preload("res://tests/fixture.gd").new()
+	root.add_child(game)
+	game.set_physics_process(false)
+	game.set_process(false)
+	setup_rail(265)
+	assert(game.ride.vault_ready(game))
+	game.press(2,1)
+	game.release(1)
+	assert(game.ride.vaults==1 and game.air>1.4 and game.boost>0 and not game.grind)
+	game.action(2,1)
+	assert(game.spinning and game.ride.vaults==1)
+	setup_rail(265)
+	game.balance=.42
+	game.action(2,1)
+	assert(game.ride.vaults==0 and game.air>0)
+	setup_rail(280.2)
+	game._physics_process(1.0/60)
+	assert(game.ride.edge_time>0 and not game.grind)
+	game.press(2,2)
+	game.release(2)
+	assert(game.ride.vaults==1 and not game.spinning)
+	setup_rail(280.2)
+	for i in 8: game._physics_process(1.0/60)
+	assert(game.ride.edge_time==0 and not game.ride.vault(game))
+	setup_rail(1288)
+	game.wire=true
+	game.lane=0
+	game.side=0
+	game.height=5.78
+	assert(game.ride.vault_ready(game))
+	game.press(2,1)
+	game.release(1,true)
+	assert(game.grind and game.ride.vaults==0)
+	setup_rail(174)
+	game.ride.rail_flick(game,1)
+	game.ride.rail_flick(game,-1)
+	assert(game.ride.queued_turn==0)
+	for i in 18: game._physics_process(1.0/60)
+	game.ride.rail_flick(game,-1)
+	assert(game.ride.queued_turn==-1)
+	for i in 7: game._physics_process(1.0/60)
+	assert(game.ride.rail_pending and game.ride.rail_dir==-1 and game.ride.queued_turn==0)
+	game.scenario(39)
+	game.action(3,4)
+	game.advance_to(76)
+	game.s=78.0
+	game.release(4)
+	assert(game.ride.perfects==1 and game.ride.last_exit_ms<0)
+	assert(game.ride.perfect_radius(game)<=7.14)
+	print("FLOW PASS")
+	quit()

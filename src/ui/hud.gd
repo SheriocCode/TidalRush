@@ -66,7 +66,9 @@ func controls():
 	var air=g.air>0
 	var jp=not r.touch_trick.is_empty() or g.charge_id!=-9
 	var radius=69 if jp else 77
-	var color=mint if air else lemon
+	var charged=r.vault_ready(g) or r.edge_time>0
+	var color=mint if air or charged else lemon
+	if charged: draw_circle(j,radius+12,lemon,false,5,true)
 	draw_circle(j+Vector2(0,5),radius+4,navy)
 	draw_circle(j,radius,color)
 	draw_circle(j,radius-6,navy,false,2,true)
@@ -76,8 +78,8 @@ func controls():
 		var f=n.orthogonal()
 		var c=j+n*(radius+13)
 		draw_polyline(PackedVector2Array([c-f*9,c+n*7,c+f*9]),color,4,true)
-	label(j.x,j.y+4,"TRICK" if air else "JUMP",28,navy,true)
-	label(j.x,j.y+30,"滑动特技" if air else "蓄力跳",17,navy,true)
+	label(j.x,j.y+4,"LAUNCH" if charged else "TRICK" if air else "JUMP",24 if charged else 28,navy,true)
+	label(j.x,j.y+30,"弹射离轨" if charged else "滑动特技" if air else "横滑转体" if g.grind else "蓄力跳",17,navy,true)
 	if jp: draw_arc(j,radius+4,-PI*.5,TAU*g.charge/.6-PI*.5,50,mint,7,true)
 	var brake=b[3]
 	var down=not g.held.is_empty()
@@ -86,7 +88,7 @@ func controls():
 	slab(brake.x-93,by,175,80,mint if down else Color("0b1436eb"))
 	slab(brake.x-94,by,5,80,pink if down else mint)
 	label(brake.x,by+36,"DRIFT",29,navy if down else Color.WHITE,true)
-	label(brake.x,by+62,"松手" if r.pulse and r.braking else "刹车漂移",16,navy if down else mint,true)
+	label(brake.x,by+62,"松手" if r.braking and absf(r.distance)<=r.perfect_radius(g) and r.torque>=.29 and r.loaded>=.22 else "刹车漂移",16,navy if down else mint,true)
 	var z=b[4]
 	var ready=g.power>=35 or air
 	draw_circle(z,52,navy)
@@ -109,25 +111,47 @@ func meter():
 	var upcoming=r.target!=0 and r.distance>=0 and g.air<=0 and not g.wall and not r.latched
 	if r.braking or balancing:
 		var pos=g.balance if balancing else drift_marker(-r.distance)
-		var center=.31 if balancing else r.PERFECT/29.0
+		var center=.31 if balancing else r.perfect_radius(g)/29.0
 		var amber=.76 if balancing else r.GOOD/29.0
-		var success=absf(pos)<=center
+		var success=absf(pos)<=center and (balancing or (r.loaded>=.22 and r.torque>=.29))
 		var span=179.0
 		slab(x-206,y-19,400,39,Color("081430de"))
 		for e in [[1.0,pink],[amber,lemon],[center,mint]]:
 			draw_line(Vector2(x-span*e[0],y),Vector2(x+span*e[0],y),e[1],12,true)
+		# Small hollow diamond predicts inertia after releasing the stick.
+		if balancing:
+			var future=clampf(pos+r.correction*.16,-1,1)
+			var q=Vector2(x+future*span,y)
+			if absf(future-pos)>.055:
+				draw_line(Vector2(x+pos*span,y),q,navy,3,true)
+				draw_polyline(PackedVector2Array([q+Vector2(0,-8),q+Vector2(7,0),q+Vector2(0,8),q-Vector2(7,0),q+Vector2(0,-8)]),navy,3,true)
 		var px=x+pos*span
 		draw_line(Vector2(px,y-18),Vector2(px,y+18),navy,11,true)
 		draw_line(Vector2(px,y-18),Vector2(px,y+18),Color.WHITE,5,true)
 		var caption=""
 		if balancing:
 			caption="手动平衡" if g.manual else ("甜点区  x3" if success else "向左修正" if pos>0 else "向右修正")
-			if g.grind and g.s<280 and r.rail_time<2:
+			if g.grind and r.rail_eta(g)<1.2:
+				var ready=r.vault_ready(g)
+				var remaining=clampf(r.rail_eta(g)/1.2,0,1)
+				draw_line(Vector2(x-132,y+28),Vector2(x+132,y+28),navy,8)
+				draw_line(Vector2(x-132,y+28),Vector2(x-132+264*remaining,y+28),mint if ready else lemon,5)
+				caption="点跳跃  /  弹射" if ready else caption
+				label(x,y+61,"保持居中    /    轨尾 %.1f s"%maxf(0,r.rail_eta(g)),19,lemon,true,5)
+			elif r.queued_turn!=0:
+				label(x,y+53,"已衔接下一次转体",19,mint,true,5)
+			elif g.grind and g.s<280 and r.rail_time<2:
 				label(x,y+53,"横滑跳跃键   /   转体 180°",19,Color.WHITE,true,6)
 			if r.danger>0:
-				draw_line(Vector2(x-100,y+26),Vector2(x-100+200*r.danger/r.GRACE,y+26),pink,6)
+				draw_line(Vector2(x-100,y+19),Vector2(x-100+200*r.danger/r.GRACE,y+19),pink,6)
 		else:
-			caption="松手！" if success else ("压左弯  /  青区松手" if r.direction<0 else "压右弯  /  青区松手") if r.distance>0 else "松手"
+			caption="松手！" if success else ("压左弯" if r.direction<0 else "压右弯") if r.distance>0 else "出弯"
+			var fill=minf(1.0,minf(r.torque/.29,r.loaded/.22))
+			if fill<1:
+				draw_line(Vector2(x-90,y+23),Vector2(x+90,y+23),navy,6)
+				draw_line(Vector2(x-90,y+23),Vector2(x-90+180*fill,y+23),lemon,4)
+			if r.distance>r.perfect_radius(g):
+				label(x,y+54,"%.2f s   /   青区松手"%(r.distance/maxf(1,g.speed)),19,Color.WHITE,true,5)
 		label(x,y-35,caption,32 if success else 25,mint if success else Color.WHITE,true,7)
 	elif r.feedback_t>.08 and not (g.s>106 and g.s<162):
 		label(x,y-26,r.feedback,35,lemon,true,8)
@@ -137,7 +161,7 @@ func meter():
 			hint="起跳     %02d m"%int(g.upcoming)
 		if g.s>99 and g.s<162 and hint!="": upcoming=false
 		if hint=="" and upcoming:
-			if r.distance>44: hint=("左弯" if r.direction<0 else "右弯")+"   /   准备刹车"
+			if r.distance>r.LEAD: hint=("左弯" if r.direction<0 else "右弯")+"   /   准备刹车"
 			else: hint=("<<  左弯" if r.direction<0 else "右弯  >>")+"    按住漂移"
 		if hint=="" and g.wall: hint="WALL RIDE"
 		if hint=="" and g.air>0 and r.moves.size()>0: hint=" + ".join(r.moves)
@@ -268,8 +292,8 @@ func _draw():
 			var tip=TIPS[g.practice]
 			if g.practice==5:
 				var e=g.ride.exit_error
-				var timing="本次错过弯道" if absf(e)>80 else ("提前" if e<0 else "晚了")+" %.1f m"%absf(e)
-				tip=timing+"     /     磨轨 %.2f s     /     甜点区 %d%%"%[g.ride.rail_total,roundi(g.ride.rail_gold/maxf(.001,g.ride.rail_total)*100)]
+				var timing="未完成出弯" if absf(e)>80 or g.ride.last_exit_ms==9999 else "出弯 %+d ms"%g.ride.last_exit_ms
+				tip=timing+"   /   磨轨 %.2f s   /   居中 %d%%   /   弹射 %d"%[g.ride.rail_total,roundi(g.ride.rail_gold/maxf(.001,g.ride.rail_total)*100),g.ride.vaults]
 			label(x,h-45,tip,23,mint,true,6)
 		elif g.state==g.State.FINISHED:
 			for i in 3:
@@ -282,7 +306,7 @@ func _draw():
 
 const ART=preload("res://assets/ui/departure.png")
 const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨"]
-const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","按住漂移，青区松手，左跳上蓝轨"]
+const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","青区松手，左跳上轨，居中弹射"]
 
 func front():
 	var dx=maxf(0,w-1280)*.22+72
