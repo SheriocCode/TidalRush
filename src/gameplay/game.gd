@@ -22,6 +22,7 @@ var frame=0
 var tick=0.0
 
 # Run and practice selection
+var updates=preload("res://src/services/updates.gd").new()
 var state=State.HOME
 var practice=0
 var mode_select=false
@@ -107,6 +108,7 @@ var pickup_flash=0.0
 func _ready():
 	setup_environment()
 	setup_course()
+	add_child(updates)
 	setup_interface()
 	add_child(audio)
 	update_view(1)
@@ -272,6 +274,9 @@ func _notification(what):
 		else: get_tree().quit()
 
 func action(key,id):
+	if state==State.HOME and key==17:
+		updates.activate()
+		return
 	if state!=State.RUNNING:
 		if key==10:
 			go_home()

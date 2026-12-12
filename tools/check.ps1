@@ -46,6 +46,7 @@ try {
     Invoke-RushCheck 'lap' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
     Invoke-RushCheck 'touch' @('-s','tests/handling.gd','--quit-after','4') 'PRACTICE PASS'
     Invoke-RushCheck 'input' @('-s','tests/multitouch.gd','--quit-after','4') 'MULTITOUCH TEST PASSED'
+    Invoke-RushCheck 'updates' @('-s','tests/updates.gd','--quit-after','6') 'UPDATES PASS'
     Invoke-RushCheck 'bake' @('-s','tools/bake.gd') 'BAKE 0'
     Invoke-RushCheck 'rebaked' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
     # Export the actual shipped cache, even if the working tree changes mid-check.
@@ -70,7 +71,7 @@ try {
         try {
             $paths = $package.Entries.FullName
             if ($paths -match '^assets/(tests|tools|docs|dist|releases|\.build)/|\.(keystore|ps1|zip|apk|mp4)$') { throw 'Unexpected development files in APK' }
-            foreach ($entry in 'assets/world/bay.res','src/gameplay/game.gdc','src/audio/train_audio.gdc','src/visuals/train.gdc','src/world/track.gdc') {
+            foreach ($entry in 'assets/world/bay.res','src/gameplay/game.gdc','src/audio/train_audio.gdc','src/visuals/train.gdc','src/world/track.gdc','src/services/updates.gdc') {
                 if ("assets/$entry" -notin $paths) { throw "Missing $entry" }
             }
         } finally { $package.Dispose() }

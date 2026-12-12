@@ -212,6 +212,7 @@ func hit(p):
 			for i in 5:
 				if Rect2(dx-35,138+99*i,595,98).has_point(p): return [16,12,13,14,15][i]
 			return -2
+		if Rect2(w-358,25,326,92).has_point(p): return 17
 		if Rect2(dx-36,567,330,85).has_point(p): return 11
 		return 2
 	if g.state in [g.State.PAUSED,g.State.FINISHED] and p.x<235 and p.y<140: return 10
@@ -304,6 +305,12 @@ func front():
 			label(dx+505,y+55,">",28,lemon,true)
 		label(dx,678,"练习成绩不计入环线纪录",20,Color.WHITE,false,4)
 		return
+	var u=g.updates
+	slab(w-351,38,299,64,lemon if u.available else navy)
+	label(w-195,79,u.caption(),22,navy if u.available else mint,true)
+	if u.available:
+		slab(w-351,105,299,43,navy)
+		label(w-195,134,"Android  /  %.1f MB"%(u.apk_bytes/1048576.0),18,Color.WHITE,true)
 	label(dx+6,93,"SHIO BAY    /    01      +      2.16 KM",19,mint)
 	slab(dx+4,113,64,6,pink)
 	slab(dx+78,113,193,6,Color("345582"))
