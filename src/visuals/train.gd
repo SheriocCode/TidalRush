@@ -1,0 +1,77 @@
+extends "res://src/visuals/mesh_builder.gd"
+
+func shell(y0,y1,w0,w1,l0,l1,bevel,tint,edge):
+	for i in [-1,1]:
+		face(Vector3(i*w0,y0,-l0+bevel),Vector3(i*w0,y0,l0-bevel),Vector3(i*w1,y1,l1-bevel),Vector3(i*w1,y1,-l1+bevel),edge)
+		face(Vector3(-w0+bevel,y0,i*l0),Vector3(w0-bevel,y0,i*l0),Vector3(w1-bevel,y1,i*l1),Vector3(-w1+bevel,y1,i*l1),tint)
+		for j in [-1,1]:
+			face(Vector3(j*w0,y0,i*(l0-bevel)),Vector3(j*(w0-bevel),y0,i*l0),Vector3(j*(w1-bevel),y1,i*l1),Vector3(j*w1,y1,i*(l1-bevel)),edge if i*j>0 else tint)
+
+func wheel(side,z):
+	for layer in 3:
+		var x=side*(1.26+layer*.025)
+		var r=[.294,.194,.11][layer]
+		for i in 12:
+			var a=TAU*i/12
+			var b=TAU*(i+1)/12
+			var o=Vector3(x,.343,z)
+			var u=Vector3(0,r*sin(a),r*cos(a))
+			var v=Vector3(0,r*sin(b),r*cos(b))
+			st.set_color(Color([INK,"75849b",INK][layer]))
+			for vertex in [o,o+u,o+v]: st.add_vertex(vertex)
+
+func train():
+	# Octagonal body, slanted glazing and inset end plates.
+	box(0,.51,0,2.48,.33,6.75,INK)
+	shell(.43,.66,1.25,1.48,3.29,3.58,.21,"293050",INK)
+	shell(.66,1.39,1.48,1.52,3.58,3.72,.21,"f33a42","b51c46")
+	shell(1.39,1.55,1.52,1.52,3.72,3.72,.21,ICE,GOLD)
+	shell(1.55,2.71,1.52,1.46,3.72,3.49,.21,INK,"293a67")
+	shell(2.71,2.83,1.46,1.43,3.49,3.44,.21,"ff6052","dc2142")
+	shell(2.83,3.06,1.43,1.21,3.44,3.23,.21,"ff944e","fa5044")
+	box(0,3.04,0,2.39,.07,6.34,"ff6143")
+	box(0,3.118,-.12,1.86,.14,4.6,"313951")
+	for j in 2:
+		box(0,3.22,1.13-j*2.23,1.68,.13,2.08,"bacde0")
+		for l in 7: box(0,3.298,1.82-j*2.23-l*.21,1.38,.035,.112,"344067")
+	for i in [-1,1]:
+		# Articulated collector and roof running strips.
+		box(i*1.08,3.12,0,.07,.09,5.94,ICE)
+		box(i*.51,3.56,-1.9,.072,1.26,.082,INK,i*.91)
+		box(i*.50,4.21,-1.9,.08,1.28,.082,INK,-i*.99)
+		box(i*1.1,4.57,-1.9,.3,.082,.11,GOLD)
+		box(i*.89,.28,0,.36,.37,5.9,INK)
+		for j in [-1,1]:
+			box(i*1.1,.44,j*2.23,.28,.31,1.76,"293450")
+			for k in [-1,1]: wheel(i,j*2.23+k*.56)
+			box(i*1.29,.41,j*2.23,.12,.09,.72,"657087")
+		for j in 5:
+			var z=-2.52+j*1.26
+			face(Vector3(i*1.525,1.7,z-.528),Vector3(i*1.525,1.7,z+.528),Vector3(i*1.476,2.58,z+.528),Vector3(i*1.476,2.58,z-.528),"276497")
+			face(Vector3(i*1.52,2.18,z-.525),Vector3(i*1.52,2.36,z+.525),Vector3(i*1.49,2.58,z+.525),Vector3(i*1.49,2.58,z-.525),"83e6f2")
+			if j==0 or j==4:
+				box(i*1.545,1.51,z,.035,1.85,.045,INK)
+				box(i*1.55,1.15,z+.12,.035,.19,.04,ICE)
+		face(Vector3(i*1.54,.78,-.67),Vector3(i*1.54,.78,-.32),Vector3(i*1.54,1.62,.61),Vector3(i*1.54,1.62,.1),GOLD)
+		box(i*1.565,2.31,3.12,.18,.38,.18,INK)
+		for sign_z in [-1,1]:
+			# Windshield planes are parallel to the sloping cab face.
+			face(Vector3(i*.052,1.69,sign_z*3.71),Vector3(i*1.2,1.69,sign_z*3.71),Vector3(i*1.15,2.46,sign_z*3.56),Vector3(i*.052,2.46,sign_z*3.56),"255481")
+			face(Vector3(i*.052,2.08,sign_z*3.65),Vector3(i*1.15,2.28,sign_z*3.61),Vector3(i*1.15,2.46,sign_z*3.58),Vector3(i*.052,2.46,sign_z*3.58),"67b5db")
+			face(Vector3(i*.22,1.7,sign_z*3.735),Vector3(i*.47,1.7,sign_z*3.735),Vector3(i*.98,2.46,sign_z*3.594),Vector3(i*.73,2.46,sign_z*3.594),"88dced")
+			box(i*.63,1.75,sign_z*3.755,.76,.034,.045,INK,-i*.14)
+			box(i*.91,1.06,sign_z*3.68,.72,.42,.18,INK)
+			box(i*.93,1.06,sign_z*3.79,.54,.26,.06,"ff6754" if sign_z>0 else GOLD)
+			box(i*.93,1.06,sign_z*3.832,.41,.12,.024,"fffacd")
+			box(i*.86,.56,sign_z*3.58,.72,.13,.18,"171c34")
+			box(i*.86,.57,sign_z*3.68,.56,.052,.035,"5dfaff")
+			box(i*1.02,2.58,sign_z*3.55,.32,.07,.05,RED)
+			box(i*.28,1.17,sign_z*3.752,.53,.081,.035,ICE,i*.29)
+	box(0,4.57,-1.9,2.14,.068,.08,INK)
+	for i in [-1,1]:
+		box(0,1.11,i*3.81,.334,.334,.09,INK,PI/4)
+		box(0,1.11,i*3.874,.22,.22,.06,GOLD,PI/4)
+		box(0,.57,i*3.67,.58,.23,.25,INK)
+		box(0,2.63,i*3.565,.96,.23,.07,INK)
+		for j in 8: box(-.37+j*.106,2.63,i*3.611,.074,.105,.025,GOLD)
+	return finish()

@@ -1,0 +1,341 @@
+extends Node2D
+var g
+var font=SystemFont.new()
+var navy=Color("101633")
+var lemon=Color("ffed42")
+var mint=Color("49ffda")
+var pink=Color("ff345d")
+var w=1280.0
+var h=720.0
+
+func _ready():
+	font.font_names=["Arial","Roboto","Microsoft YaHei","Noto Sans CJK SC"]
+	font.font_weight=900
+
+func label(x,y,t,sz,c=Color.WHITE,center=false,stroke=0):
+	var pos=Vector2(x,y)
+	if center: pos.x-=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x/2
+	draw_set_transform_matrix(Transform2D(0,Vector2.ONE,.14,pos))
+	if stroke: draw_string_outline(font,Vector2.ZERO,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,stroke,navy)
+	draw_string(font,Vector2.ZERO,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
+	draw_set_transform(Vector2.ZERO)
+
+func slab(x,y,b,a,c):
+	draw_colored_polygon(PackedVector2Array([Vector2(x+12,y),Vector2(x+b+12,y),Vector2(x+b,y+a),Vector2(x,y+a)]),c)
+
+func pad():
+	return Vector2(181,h-147)
+
+func route_map():
+	var origin=Vector2(142,236)
+	draw_circle(origin,84,Color("101633d9"))
+	draw_arc(origin,60,0,TAU,60,Color("8193bd"),5,true)
+	draw_arc(origin,60,-PI/2,-PI/2+TAU*minf(1,g.s/g.END),60,mint,5,true)
+	for k in range(1,5):
+		if k in [2,3] and not (g.sky_ready or g.route==k): continue
+		if k==4 and not g.spring_key: continue
+		var pts=PackedVector2Array()
+		for i in 25:
+			var d=lerpf(g.Track.START[k],g.Track.STOP[k],i/24.0)
+			pts.append(origin+Vector2.from_angle(TAU*d/g.END-PI/2)*(60+g.Track.offset(d,k).x*.46))
+		draw_polyline(pts,[mint,mint,lemon,lemon,pink][k],4,true)
+	var player=origin+Vector2.from_angle(TAU*g.s/g.END-PI/2)*(60+g.Track.offset(g.s,g.route).x*.46)
+	draw_circle(player,9,navy)
+	draw_circle(player,6,Color.WHITE)
+	label(origin.x,origin.y+4,"%d / 3"%g.stars,20,lemon,true)
+	label(origin.x,origin.y+26,"路线",14,Color.WHITE,true)
+
+func controls():
+	var p=pad()
+	var r=g.ride
+	var active=g.joystick!=-9
+	var balancing=g.grind or g.manual
+	var line=mint if balancing or r.braking else Color("ffffffbb")
+	draw_circle(p,94,Color("081d3c55"))
+	draw_arc(p,94,0,TAU,50,line,2,true)
+	for d in [-1,1]:
+		var center=p+Vector2(74*d,0)
+		draw_polyline(PackedVector2Array([center+Vector2(-d*10,-13),center,center+Vector2(-d*10,13)]),line,6,true)
+	var knob=p+g.stick*68
+	draw_circle(knob,43,Color("07142ac9"))
+	draw_circle(knob,40,line)
+	draw_circle(knob,34,mint if active else Color("17213c"))
+	draw_line(knob-Vector2(12,0),knob+Vector2(12,0),navy if active else Color.WHITE,4,true)
+	var b=buttons()
+	var j=b[2]
+	var air=g.air>0
+	var jp=not r.touch_trick.is_empty() or g.charge_id!=-9
+	var radius=69 if jp else 77
+	var color=mint if air else lemon
+	draw_circle(j+Vector2(0,5),radius+4,navy)
+	draw_circle(j,radius,color)
+	draw_circle(j,radius-6,navy,false,2,true)
+	for i in [-1,0,1]:
+		var a=i*.89-PI*.5
+		var n=Vector2.from_angle(a)
+		var f=n.orthogonal()
+		var c=j+n*(radius+13)
+		draw_polyline(PackedVector2Array([c-f*9,c+n*7,c+f*9]),color,4,true)
+	label(j.x,j.y+4,"TRICK" if air else "JUMP",28,navy,true)
+	label(j.x,j.y+30,"滑动特技" if air else "蓄力跳",17,navy,true)
+	if jp: draw_arc(j,radius+4,-PI*.5,TAU*g.charge/.6-PI*.5,50,mint,7,true)
+	var brake=b[3]
+	var down=not g.held.is_empty()
+	var by=brake.y-37+(5 if down else 0)
+	slab(brake.x-93,by+5,175,83,navy)
+	slab(brake.x-93,by,175,80,mint if down else Color("0b1436eb"))
+	slab(brake.x-94,by,5,80,pink if down else mint)
+	label(brake.x,by+36,"DRIFT",29,navy if down else Color.WHITE,true)
+	label(brake.x,by+62,"松手" if r.pulse and r.braking else "刹车漂移",16,navy if down else mint,true)
+	var z=b[4]
+	var ready=g.power>=35 or air
+	draw_circle(z,52,navy)
+	draw_arc(z,54,-PI*.5,TAU*g.power/100-PI*.5,52,mint if ready else Color("9dacbc"),6,true)
+	label(z.x,z.y+5,"SLAM" if air else "BOOST",20,Color.WHITE if ready else Color("a4b2c6"),true)
+	label(z.x,z.y+25,"砸地" if air else str(int(g.power))+"%",15,mint,true)
+	draw_circle(b[5],31,Color("091532c9"))
+	for i in [-1,1]: draw_line(b[5]+Vector2(i*6,-10),b[5]+Vector2(i*6,10),Color.WHITE,6,true)
+
+func drift_marker(v):
+	var m=absf(v)
+	if m<=12: return v/29.0
+	return signf(v)*lerpf(12.0/29.0,1,clampf((m-12)/32.0,0,1))
+
+func meter():
+	var r=g.ride
+	var balancing=g.manual or g.grind
+	var x=w*.5
+	var y=h*.305
+	var upcoming=r.target!=0 and r.distance>=0 and g.air<=0 and not g.wall and not r.latched
+	if r.braking or balancing:
+		var pos=g.balance if balancing else drift_marker(-r.distance)
+		var center=.31 if balancing else r.PERFECT/29.0
+		var amber=.76 if balancing else r.GOOD/29.0
+		var success=absf(pos)<=center
+		var span=179.0
+		slab(x-206,y-19,400,39,Color("081430de"))
+		for e in [[1.0,pink],[amber,lemon],[center,mint]]:
+			draw_line(Vector2(x-span*e[0],y),Vector2(x+span*e[0],y),e[1],12,true)
+		var px=x+pos*span
+		draw_line(Vector2(px,y-18),Vector2(px,y+18),navy,11,true)
+		draw_line(Vector2(px,y-18),Vector2(px,y+18),Color.WHITE,5,true)
+		var caption=""
+		if balancing:
+			caption="手动平衡" if g.manual else ("甜点区  x3" if success else "向左修正" if pos>0 else "向右修正")
+			if g.grind and g.s<280 and r.rail_time<2:
+				label(x,y+53,"横滑跳跃键   /   转体 180°",19,Color.WHITE,true,6)
+			if r.danger>0:
+				draw_line(Vector2(x-100,y+26),Vector2(x-100+200*r.danger/r.GRACE,y+26),pink,6)
+		else:
+			caption="松手！" if success else ("压左弯  /  青区松手" if r.direction<0 else "压右弯  /  青区松手") if r.distance>0 else "松手"
+		label(x,y-35,caption,32 if success else 25,mint if success else Color.WHITE,true,7)
+	elif r.feedback_t>.08 and not (g.s>106 and g.s<162):
+		label(x,y-26,r.feedback,35,lemon,true,8)
+	else:
+		var hint=g.route_hint()
+		if hint=="" and g.route==0 and g.upcoming<g.speed*1.2 and g.boost<=0 and g.air<=0:
+			hint="起跳     %02d m"%int(g.upcoming)
+		if g.s>99 and g.s<162 and hint!="": upcoming=false
+		if hint=="" and upcoming:
+			if r.distance>44: hint=("左弯" if r.direction<0 else "右弯")+"   /   准备刹车"
+			else: hint=("<<  左弯" if r.direction<0 else "右弯  >>")+"    按住漂移"
+		if hint=="" and g.wall: hint="WALL RIDE"
+		if hint=="" and g.air>0 and r.moves.size()>0: hint=" + ".join(r.moves)
+		if hint=="" and g.flash>0: hint=g.cue
+		if hint!="":
+			label(x,y-36,hint,26,lemon if upcoming else Color.WHITE,true,7)
+
+func streaks():
+	if g.calm: return
+	var r=g.ride
+	if g.boost>0 or g.stun>0:
+		for i in 27:
+			var d=Vector2(cos(i*2.4)*w,sin(i*2.4)*h)
+			var start=Vector2(w,h)*.5+d*(.38+fmod(i*.83+g.tick*1.32,.24))
+			draw_line(start,start+d*.16,Color("bfffffa1") if g.boost>0 else pink,1+i%3,true)
+	if g.landing>0 or absf(g.drift)>.25 or g.grind or g.wall or g.boost>0:
+		for i in [-1,1]:
+			var anchor=g.train.to_global(Vector3(i*.96,.32,2.85))
+			var p=g.cam.unproject_position(anchor)
+			for k in 10:
+				var t=fmod(k*.17+g.tick*3.2,1)
+				var v=Vector2(i*(50+k*12)+g.drift*107,65+sin(k*37)*66)
+				var col=mint if g.boost>0 or g.grind and g.sweet else (Color.WHITE if k%3==0 else Color("ffbc36"))
+				draw_line(p+v*t,p+v*(t+.13),col,4*(1-t)+.4,true)
+
+func race_hud():
+	var x=w*.5
+	var r=g.ride
+	streaks()
+	landing_guide()
+	controls()
+	var speed=int(g.speed*3.6)
+	label(55,89,"%03d"%speed,62,Color.WHITE,false,9)
+	label(191,85,"KM/H",18,lemon,false,5)
+	slab(52,103,191,5,navy)
+	slab(52,103,191*minf(1,speed/220.0),5,mint if g.boost>0 else lemon)
+	label(52,137,["海风环线","跨海支线","虹光线  x2","虹光线  x2","温泉秘境"][g.route]+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
+	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
+	if g.sky_ready and g.s<1400: label(52,201,"虹光线已开启",18,lemon,false,5)
+	var end=2140 if g.route==4 else g.LIMITS[g.practice]
+	var start=g.STAGES[g.practice]
+	var prog=clampf((g.s-start)/(end-start),0,1)
+	var a=x-166
+	slab(a,46,332,6,Color("182040b0"))
+	slab(a,46,maxf(1,332*prog),6,mint)
+	for d in [320,680,1120,1400,1920]:
+		if d<start or d>end: continue
+		var center=Vector2(a+6+(d-start)*332.0/(end-start),49)
+		draw_circle(center,6,navy)
+		draw_circle(center,4,lemon if g.s>=d else Color.WHITE)
+	label(x,81,"%04d   /   %d M"%[int(g.s),end],17,Color.WHITE,true,5)
+	var right=w-255
+	label(right,82,"%07d"%g.score,46,Color.WHITE,true,8)
+	if g.chain>0:
+		label(right,123,"%02d   COMBO"%g.chain,26,lemon,true,6)
+		slab(right-83,135,160,5,navy)
+		slab(right-83,135,maxf(1,160*g.combo_time/2.5),5,mint)
+	if g.trick_time>0:
+		label(right,186,g.last_trick,16 if g.last_trick.length()>16 else 22,Color.WHITE,true,6)
+		label(right,215,"LINK  %d   +%d"%[g.trick_count,g.last_points],19,mint,true,5)
+	meter()
+
+
+func buttons():
+	return [Vector2(117,h-116),Vector2(267,h-116),Vector2(w-133,h-137),Vector2(w-328,h-105),Vector2(w-244,h-285),Vector2(w-79,62)]
+
+func hit(p):
+	if g.state==g.State.HOME:
+		var dx=maxf(0,w-1280)*.22+72
+		if g.mode_select:
+			if p.y<130: return 10
+			for i in 5:
+				if Rect2(dx-35,138+99*i,595,98).has_point(p): return [16,12,13,14,15][i]
+			return -2
+		if Rect2(dx-36,567,330,85).has_point(p): return 11
+		return 2
+	if g.state in [g.State.PAUSED,g.State.FINISHED] and p.x<235 and p.y<140: return 10
+	if g.state==g.State.PAUSED:
+		for i in 4:
+			if Rect2(w*.5-434+i*220,397,214,104).has_point(p): return i+6
+		if absf(p.x-w*.5)<215 and absf(p.y-(h-145))<62: return 5
+		return -2
+	var b=buttons()
+	if Rect2(b[3]-Vector2(99,54),Vector2(198,108)).has_point(p): return 3
+	for i in [2,4,5]:
+		if b[i].distance_to(p)<[76,76,96,78,74,54][i]: return i
+	return -1
+
+func _draw():
+	w=get_viewport_rect().size.x
+	h=get_viewport_rect().size.y
+	if g.state==g.State.HOME:
+		front()
+		return
+	if g.state!=g.State.RUNNING:
+		draw_rect(Rect2(0,0,w,h),Color("34133666"))
+		var x=w*.5
+		slab(56,52,143,52,navy)
+		label(130,87,"<   主界面",22,mint,true)
+		slab(x-202,113,404,41,pink)
+		label(x,143,("练习   /   "+NAMES[g.practice]) if g.practice else ("ROUTE   %d / 3     •     %d M"%[g.stars,int(g.s)] if g.state==g.State.FINISHED else "01   /   SHIO BAY     •     2.16 KM"),22,Color.WHITE,true)
+		var title=["TIDAL RUSH","","PAUSED","ONSEN" if g.route==4 else "FINISH"][g.state]
+		label(x,303,title,139,lemon,true,26)
+		label(x,301,title,139,Color.WHITE,true,15)
+		if g.state==g.State.PAUSED:
+			route_map()
+			for i in 4:
+				var cx=x-330+220*i
+				var on=[g.quiet,g.calm,g.eco,false][i]
+				slab(cx-102,400,195,92,mint if on else navy)
+				label(cx,438,["静音","减弱晃动","省电模式","重新发车"][i],25,navy if on else Color.WHITE,true)
+				label(cx,475,("30 FPS" if on else "60 FPS") if i==2 else ("RESTART" if i==3 else ("ON" if on else "OFF")),20,navy if on else lemon,true)
+		elif g.state==g.State.FINISHED:
+			slab(x-413,414,818,73,navy)
+			for i in 5:
+				var cx=x-320+i*160
+				label(cx,445,["%.2f s"%g.elapsed,str(g.peak),str(g.spins),str(g.ride.perfects),str(g.hits)][i],25,lemon,true)
+				label(cx,474,["用时","最高连击","转体","完美出弯","碰撞"][i],18,Color.WHITE,true)
+		else:
+			label(x,462,"环线目标   /   跨海支线     虹光空轨     温泉秘境",27,Color.WHITE,true,8)
+		slab(x-270,332,540,62,navy)
+		label(x,375,("练习得分  %07d    /    LINK  %d"%[g.score,g.trick_best] if g.practice and g.state==g.State.FINISHED else "潮 汐 快 线    //    海 风 高 架" if g.state!=g.State.FINISHED else "%07d    /    BEST  %07d"%[g.score,g.best]),29,mint,true)
+		slab(x-178,h-179,364,84,navy)
+		slab(x-185,h-187,364,84,lemon)
+		label(x,h-132,["点击发车   >>","","继续行驶   >>","再来一趟   >>"][g.state],34,navy,true)
+		if g.state==g.State.FINISHED and g.practice:
+			var tip=TIPS[g.practice]
+			if g.practice==5:
+				var e=g.ride.exit_error
+				var timing="本次错过弯道" if absf(e)>80 else ("提前" if e<0 else "晚了")+" %.1f m"%absf(e)
+				tip=timing+"     /     磨轨 %.2f s     /     甜点区 %d%%"%[g.ride.rail_total,roundi(g.ride.rail_gold/maxf(.001,g.ride.rail_total)*100)]
+			label(x,h-45,tip,23,mint,true,6)
+		elif g.state==g.State.FINISHED:
+			for i in 3:
+				var done=[g.sea_done,g.sky_done,g.route==4][i]
+				label(x-243+i*243,h-45,["跨海支线","虹光线","温泉秘境"][i]+("   GET" if done else "   --"),22,mint if done else Color.WHITE,true,6)
+		else:
+			label(x,h-45,"青区松漂移    /    磨轨左右调平衡    /    滑动跳跃键做特技",22,Color.WHITE,true,7)
+		return
+	race_hud()
+
+const ART=preload("res://assets/ui/departure.png")
+const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨"]
+const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","按住漂移，青区松手，左跳上蓝轨"]
+
+func front():
+	var dx=maxf(0,w-1280)*.22+72
+	draw_rect(Rect2(0,0,w,h),Color("031135"))
+	var width=h*ART.get_width()/float(ART.get_height())
+	draw_texture_rect(ART,Rect2(w-width,0,width,h),false)
+	if g.mode_select:
+		draw_rect(Rect2(0,0,w,h),Color("06153362"))
+		slab(dx-16,63,92,47,mint)
+		label(dx+34,95,"返回",22,navy,true)
+		label(dx+114,103,"分段练习",37,Color.WHITE)
+		for j in 5:
+			var i=[5,1,2,3,4][j]
+			var y=141+j*99
+			slab(dx-13,y+5,555,87,pink if j>0 else mint)
+			slab(dx-19,y,555,87,navy)
+			label(dx+9,y+59,"0%d"%(j+1),42,lemon)
+			label(dx+106,y+35,NAMES[i],27,Color.WHITE)
+			label(dx+106,y+68,TIPS[i],19,mint)
+			label(dx+505,y+55,">",28,lemon,true)
+		label(dx,678,"练习成绩不计入环线纪录",20,Color.WHITE,false,4)
+		return
+	label(dx+6,93,"SHIO BAY    /    01      +      2.16 KM",19,mint)
+	slab(dx+4,113,64,6,pink)
+	slab(dx+78,113,193,6,Color("345582"))
+	for i in 2:
+		var x=dx+25*i
+		var y=242+105*i
+		var word=["TIDAL","RUSH"][i]
+		label(x-3,y+9,word,139,pink,false,8)
+		label(x,y,word,139,Color.WHITE if i==0 else lemon,false,7)
+	label(dx+24,411,"潮  汐  快  线",37,Color.WHITE,false,4)
+	slab(dx-7,478,340,83,pink)
+	slab(dx-14,470,340,83,lemon)
+	label(dx+20,524,"环线发车",32,navy)
+	label(dx+277+sin(g.tick*5)*5,524,">>",32,navy,true)
+	slab(dx-14,577,281,64,Color("132653"))
+	label(dx+17,618,"分段练习    /    05",24,mint)
+	label(dx,680,"BEST     %07d"%g.best,18,Color.WHITE,false,4)
+
+func landing_guide():
+	if g.air<=.22 or g.state!=g.State.RUNNING: return
+	var aim=g.landing_target()
+	if aim.x>g.LIMITS[g.practice]: return
+	var point=g.Track.point(aim.x,g.route,aim.y,aim.z+.23)
+	if g.cam.is_position_behind(point): return
+	var p=g.cam.unproject_position(point)
+	var tint=pink if aim.x>1336 and aim.x<1352 else mint
+	if aim.z>0: tint=lemon
+	var radius=clampf(540.0/g.cam.global_position.distance_to(point),11,28)
+	for i in 4:
+		var a=i*PI/2+.13
+		draw_arc(p,radius,a,a+1.26,9,navy,6,true)
+		draw_arc(p,radius,a,a+1.26,9,tint,3,true)
+	draw_circle(p,4,tint)
+	if (g.dropping or aim.z>0) and g.air>.32:
+		label(p.x,p.y-radius-10,("悬线" if aim.z>4 else "磨轨") if aim.z>0 else "主线",17,tint,true,5)

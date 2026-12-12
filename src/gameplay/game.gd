@@ -1,0 +1,849 @@
+extends Node3D
+
+enum State { HOME, RUNNING, PAUSED, FINISHED }
+const Track=preload("res://src/world/track.gd")
+const Ride=preload("res://src/gameplay/riding.gd")
+const END=Track.LENGTH
+const STAGES=[0,250,600,1050,1730,0]
+const LIMITS=[END,610,1085,1380,END,300]
+
+# Scene and presentation
+var cam=Camera3D.new()
+var hud=preload("res://src/ui/hud.gd").new()
+var audio=preload("res://src/audio/train_audio.gd").new()
+var sky_strip
+var shadow
+var train
+var chunks=[]
+var branches=[null]
+var items=[]
+var cursor=0
+var frame=0
+var tick=0.0
+
+# Run and practice selection
+var state=State.HOME
+var practice=0
+var mode_select=false
+var elapsed=0.0
+var quiet=false
+var calm=false
+var eco=false
+var best=0
+
+# Track position and branch objectives
+var s=0.0
+var speed=31.0
+var lane=0
+var side=0.0
+var route=0
+var upcoming=0.0
+var sky_ready=false
+var sky_done=false
+var spring_key=false
+var sea_done=false
+var on_gap=false
+var gap_failed=false
+var stars=0
+var dropping=false
+var from_line=0
+var drop_at=0.0
+var drop_x=0.0
+var drop_y=0.0
+var transfers=0
+
+# Touch ownership and charge
+var held={}
+var touches={}
+var joystick=-9
+var stick=Vector2.ZERO
+var step_dir=0
+var charge_id=-9
+var charge=0.0
+
+# Motion and contact
+var ride=Ride.new()
+var air=0.0
+var height=0.0
+var vy=0.0
+var landing=0.0
+var power=45.0
+var boost=0.0
+var drift=0.0
+var drift_charge=0.0
+var stun=0.0
+var guard=0.0
+var pounding=false
+var smash=0.0
+var wire=false
+var grind=false
+var wall=false
+var manual=false
+var balance=0.0
+var sweet=false
+
+# Tricks and scoring
+var spin_left=0.0
+var spin_duration=0.0
+var spinning=false
+var buffered=0.0
+var roll_sign=1
+var spins=0
+var peak=0
+var hits=0
+var perfect=0
+var score=0
+var chain=0
+var combo_time=0.0
+var cue=""
+var flash=0.0
+var trick_count=0
+var trick_best=0
+var last_trick=""
+var last_points=0
+var trick_time=0.0
+var pickup_flash=0.0
+
+func _ready():
+	setup_environment()
+	setup_course()
+	setup_interface()
+	add_child(audio)
+	update_view(1)
+	get_viewport().disable_3d=true
+
+func setup_environment():
+	var sky=CanvasLayer.new()
+	sky.layer=-1
+	add_child(sky)
+	sky_strip=preload("res://src/visuals/sky.gd").new()
+	sky.add_child(sky_strip)
+	var env=Environment.new()
+	env.background_mode=Environment.BG_CANVAS
+	env.background_canvas_max_layer=-1
+	env.fog_enabled=true
+	env.fog_light_color=Color("abeaff")
+	env.fog_density=.003
+	env.fog_sky_affect=0
+	var world=WorldEnvironment.new()
+	world.environment=env
+	add_child(world)
+	cam.far=242
+	add_child(cam)
+
+func setup_course():
+	var c=preload("res://src/world/coast.gd").new()
+	c.box(0,.146,0,2.93,.012,7.25,"292947")
+	shadow=c.finish()
+	add_child(shadow)
+	train=preload("res://src/visuals/train.gd").new().train()
+	add_child(train)
+	c.box(-Track.R,-8.1,0,1200,.1,1200,"1fc4d9")
+	var sea=c.finish()
+	var water=ShaderMaterial.new()
+	water.shader=preload("res://assets/shaders/water.gdshader")
+	sea.material_override=water
+	add_child(sea)
+	var cache=load(Track.CACHE) if not OS.get_cmdline_user_args().has("uncached") and ResourceLoader.exists(Track.CACHE) else null
+	for i in range(Track.CHUNKS):
+		var m
+		if cache:
+			m=MeshInstance3D.new()
+			m.mesh=cache.get_item_mesh(i+1)
+			m.material_override=c.mat
+		else:
+			m=c.segment(i*Track.CHUNK_LENGTH)
+		m.visible=false
+		chunks.append(m)
+		add_child(m)
+	for k in range(1,Track.START.size()):
+		var bridge
+		if cache:
+			bridge=MeshInstance3D.new()
+			bridge.mesh=cache.get_item_mesh(Track.BRANCH_BASE+k)
+			bridge.material_override=c.mat
+		else: bridge=c.branch(k)
+		bridge.visible=false
+		add_child(bridge)
+		branches.append(bridge)
+	# The open rail sections are trick surfaces. Only three jump tests remain.
+	var templates=[c.token(0),c.token(1)]
+	for d in Track.HURDLES:
+		for l in [-1,0,1]: place(templates,1,l,d)
+	for entry in Track.PICKUPS:
+		place(templates,0,entry[1],entry[0],entry[2])
+	for m in templates: m.free()
+	items.sort_custom(func(a,b): return a[0]<b[0])
+
+func setup_interface():
+	var layer=CanvasLayer.new()
+	add_child(layer)
+	hud.g=self
+	layer.add_child(hud)
+	var save=ConfigFile.new()
+	save.load("user://record.cfg")
+	best=save.get_value("game","best14",0)
+	quiet=save.get_value("game","quiet",false)
+	calm=save.get_value("game","calm",false)
+	eco=save.get_value("game","eco",false)
+	apply_settings()
+
+func place(t,k,l,d,line=0):
+	if d>=1336 and d<=1352: return
+	var m=t[k].duplicate()
+	add_child(m)
+	m.position=Track.point(d,line,4*l)
+	m.rotation.y=d/Track.R
+	m.visible=false
+	items.append([d,l,k,m,false,line])
+
+func play(i):
+	audio.play(i)
+
+func apply_settings():
+	AudioServer.set_bus_mute(0,quiet)
+	Engine.max_fps=30 if eco else 60
+	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if eco else Viewport.MSAA_2X
+
+func persist():
+	var save=ConfigFile.new()
+	save.load("user://record.cfg")
+	save.set_value("game","best14",best)
+	save.set_value("game","calm",calm)
+	save.set_value("game","quiet",quiet)
+	save.set_value("game","eco",eco)
+	save.save("user://record.cfg")
+
+func start():
+	ride=Ride.new()
+	reset_motion()
+	held.clear()
+	touches.clear()
+	cursor=0
+	spin_left=0
+	spinning=false
+	buffered=0
+	landing=0
+	spins=0
+	peak=0
+	hits=0
+	perfect=0
+	elapsed=0
+	upcoming=534
+	get_viewport().disable_3d=false
+	audio.pause_all(false)
+	s=0
+	speed=31
+	lane=0
+	side=0
+	air=0
+	power=45
+	boost=0
+	stun=0
+	drift=0
+	score=0
+	chain=0
+	flash=0
+	state=State.RUNNING
+	for a in items:
+		a[4]=false
+		a[3].visible=false
+	play(3)
+
+func pause_run():
+	ride.touch_trick.clear()
+	ride.clear_brake()
+	joystick=-9
+	stick=Vector2.ZERO
+	step_dir=0
+	charge_id=-9
+	charge=0
+	state=State.PAUSED if state==State.RUNNING else State.RUNNING
+	audio.pause_all(state==State.PAUSED)
+	hud.queue_redraw()
+	held.clear()
+	touches.clear()
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state==State.RUNNING: pause_run()
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		if state in [State.RUNNING,State.PAUSED]: pause_run()
+		elif state==State.FINISHED or mode_select: go_home()
+		else: get_tree().quit()
+
+func action(key,id):
+	if state!=State.RUNNING:
+		if key==10:
+			go_home()
+			return
+		if state==State.HOME and key==11:
+			mode_select=true
+			hud.queue_redraw()
+			return
+		if state==State.HOME and key>=12:
+			begin_stage(key-11)
+			return
+		if state==State.PAUSED:
+			match key:
+				6: quiet=not quiet
+				7: calm=not calm
+				8: eco=not eco
+				9: begin_stage(practice)
+				_: pause_run()
+			if key in [6,7,8]:
+				apply_settings()
+				persist()
+				hud.queue_redraw()
+		else: begin_stage(practice)
+		return
+	match key:
+		0,1:
+			var target=clampi(lane+key*2-1,-1,1)
+			if key==0 and air>0 and can_drop():
+				leave_bridge()
+				return
+			if target==lane or (air<=0 and route!=0 and (s-Track.START[route]<36 or (route!=4 and Track.STOP[route]-s<43))): return
+			lane=target
+			play(3)
+		2:
+			if air<=0: jump()
+			else: ride.aerial(self,0)
+		3: held[id]=true
+		4:
+			if air>0:
+				if dropping and s-drop_at<14: return
+				pounding=true
+				spinning=false
+				spin_left=0
+				vy=-44
+				play(2)
+			elif power>=35 and boost<=0:
+				power-=35
+				boost=1.65
+				popup("FULL THROTTLE")
+				play(5)
+		5: pause_run()
+
+func begin_stage(which):
+	start()
+	practice=which
+	s=float(STAGES[which])
+	if which==2:
+		sky_ready=true
+		power=100
+	while cursor<items.size() and items[cursor][0]<s: cursor+=1
+	sync_gate()
+	update_view(1)
+
+func sync_gate():
+	ride.scan(self)
+	upcoming=999
+	for d in Track.HURDLES:
+		if d>s:
+			upcoming=d-s
+			break
+
+func go_home():
+	start()
+	state=State.HOME
+	audio.pause_motion(true)
+	get_viewport().disable_3d=true
+	mode_select=false
+	hud.queue_redraw()
+
+func can_drop():
+	if route not in [1,2,3]: return false
+	var mid=(Track.START[route]+Track.STOP[route])*.5
+	return s>=mid+6 and s<=mid+57 and Track.offset(s,route).y>8
+
+func leave_bridge():
+	if not can_drop() or air<=0 or pounding: return
+	var p=Track.offset(s,route)
+	dropping=true
+	from_line=route
+	drop_at=s
+	drop_x=p.x+side
+	drop_y=p.y
+	route=0
+	side=drop_x
+	lane=-1
+	height+=p.y
+	air=(vy+sqrt(vy*vy+62*height))/31
+	sync_gate()
+	combo_time=maxf(combo_time,2.5)
+	popup("DIVE!")
+	play(6)
+
+func landing_target():
+	var t=air
+	var level=0.0
+	var x=lane*4.0
+	if not pounding and route==0 and lane<=0:
+		var rail=2.8 if lane<0 else 5.78
+		var disc=vy*vy+62*(height-rail)
+		if disc>=0:
+			var when=(vy+sqrt(disc))/31.0
+			var dist=s+when*speed
+			if when>0 and Track.pipe(dist,lane==0):
+				level=rail
+				t=when
+	var d=s+speed*t
+	if route==0 and Track.deck(s)>=0:
+		x=clampf(side+ride.slide_v*.075+ride.steer(self)*10*maxf(0,t-.075),-4.42,4.42)
+		if Track.deck(d)<0: x=roundf(x/4.0)*4
+	return Vector3(d,x,level)
+
+func trick(name_text,base):
+	if name_text!=last_trick and combo_time>0: trick_count=mini(5,trick_count+1)
+	else: trick_count=1
+	trick_best=maxi(trick_best,trick_count)
+	last_trick=name_text
+	last_points=int(base*(1+.25*(trick_count-1)))
+	trick_time=1.18
+	return last_points
+
+func reset_flight():
+	dropping=false
+	practice=0
+	transfers=0
+	from_line=0
+	trick_count=0
+	trick_best=0
+	last_trick=""
+	trick_time=0
+	pickup_flash=0
+	guard=0
+	mode_select=false
+
+
+func reset_motion():
+	reset_flight()
+	route=0
+	sky_ready=false
+	sky_done=false
+	sea_done=false
+	spring_key=false
+	charge_id=-9
+	charge=0
+	joystick=-9
+	stick=Vector2.ZERO
+	step_dir=0
+	height=0
+	vy=0
+	pounding=false
+	smash=0
+	grind=false
+	wire=false
+	wall=false
+	manual=false
+	balance=0
+	combo_time=0
+	drift_charge=0
+	on_gap=false
+	gap_failed=false
+	stars=0
+	sweet=false
+	
+
+func jump(force=0.0):
+	vy=14.2+force*7.6
+	air=(vy+sqrt(vy*vy+62*height))/31
+	grind=false
+	wire=false
+	wall=false
+	manual=false
+	pounding=false
+	spinning=false
+	spin_left=0
+	buffered=0
+	if stick.x<-.38 and can_drop(): leave_bridge()
+	play(1)
+
+func press(k,id):
+	if state==State.RUNNING and k==2 and air>0:
+		ride.touch_trick[id]=hud.buttons()[2]
+		return
+	if state==State.RUNNING and k==2 and air<=0:
+		if charge_id==-9:
+			charge_id=id
+			charge=0
+	else: action(k,id)
+
+func release(id,cancel=false):
+	if id==joystick:
+		joystick=-9
+		stick=Vector2.ZERO
+		step_dir=0
+	if charge_id==id:
+		charge_id=-9
+		if state==State.RUNNING and not cancel and air<=0: jump(clampf((charge-.1)/.5,0,1))
+		charge=0
+	if ride.touch_trick.has(id):
+		if not cancel and state==State.RUNNING and air>0: ride.aerial(self,0)
+		ride.touch_trick.erase(id)
+	if held.has(id):
+		held.erase(id)
+		if held.is_empty(): ride.release(self,cancel or state!=State.RUNNING)
+	touches.erase(id)
+
+func steer_to(p,id):
+	stick=((p-hud.pad())/89).limit_length()
+	var dir=signi(int(stick.x*10)) if absf(stick.x)>.38 else 0
+	if (route!=0 or Track.deck(s)<0) and not grind and not manual and (held.is_empty() or air>0) and dir!=0 and dir!=step_dir: action(1 if dir>0 else 0,id)
+	step_dir=dir
+
+func _input(e):
+	if e is InputEventKey and not e.echo:
+		if state==State.RUNNING and e.pressed and e.keycode in [KEY_Q,KEY_E,KEY_F]:
+			var x=-1 if e.keycode==KEY_Q else 1
+			if grind: ride.rail_flick(self,x)
+			else: ride.aerial(self,2 if e.keycode==KEY_F else x)
+			return
+		if state==State.RUNNING and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT] and (grind or manual or ride.braking): return
+		var k=[KEY_LEFT,KEY_RIGHT,KEY_SPACE,KEY_SHIFT,KEY_UP,KEY_ESCAPE,KEY_DOWN].find(e.keycode)
+		if k>=0:
+			if e.pressed: press(4 if k==6 else k,-20-k)
+			else: release(-20-k)
+	if e is InputEventScreenTouch or e is InputEventMouseButton:
+		var id=e.index if e is InputEventScreenTouch else -1
+		var cancel=e is InputEventScreenTouch and e.canceled
+		if e.pressed and not cancel:
+			var k=hud.hit(e.position)
+			if state==State.RUNNING and e.position.distance_to(hud.pad())<146 and joystick==-9:
+				joystick=id
+				steer_to(e.position,id)
+			elif k==-2: return
+			elif k>=0 or state!=State.RUNNING: press(k,id)
+			else: touches[id]=e.position
+		else: release(id,cancel)
+	if e is InputEventScreenDrag or e is InputEventMouseMotion:
+		var id=e.index if e is InputEventScreenDrag else -1
+		if id==joystick:
+			steer_to(e.position,id)
+		elif ride.touch_trick.has(id):
+			var v=e.position-ride.touch_trick[id]
+			if v.length()>54:
+				ride.touch_trick.erase(id)
+				if absf(v.x)>absf(v.y): ride.aerial(self,1 if v.x>0 else -1)
+				elif v.y<0: ride.aerial(self,2)
+				else: action(4,id)
+		elif held.has(id) and air<=0 and hud.buttons()[3].y-e.position.y>79:
+			release(id)
+			jump(.25)
+		elif id==charge_id and grind and absf(e.position.x-hud.buttons()[2].x)>65:
+			charge_id=-9
+			charge=0
+			ride.rail_flick(self,1 if e.position.x>hud.buttons()[2].x else -1)
+		elif touches.has(id):
+			var v=e.position-touches[id]
+			if v.length_squared()>34*34:
+				if grind and absf(v.x)>absf(v.y): ride.rail_flick(self,signi(int(v.x)))
+				elif air>0 and v.y< -absf(v.x): ride.aerial(self,2)
+				elif air>0 and absf(v.x)>absf(v.y) and e.position.x>hud.w*.5: ride.aerial(self,signi(int(v.x)))
+				else: action((1 if v.x>0 else 0) if abs(v.x)>abs(v.y) else (2 if v.y<0 else 4),id)
+				touches.erase(id)
+
+func update_air(dt):
+	if charge_id!=-9: charge=minf(.6,charge+dt)
+	smash=maxf(0,smash-dt)
+	if grind and (not Track.pipe(s,wire) or (absf(side)>1.4 if wire else side>-2.6)):
+		grind=false
+		air=.44
+		vy=0
+	if wall and (s>=1304 or side<2.6 or held.is_empty()):
+		wall=false
+		air=.44
+		vy=0
+	if air<=0: return
+	var prev=height
+	vy-=31*dt
+	height+=vy*dt
+	air=maxf(.001,(vy+sqrt(maxf(0,vy*vy+62*height)))/31)
+	if Track.pipe(s,false) and not pounding:
+		if Track.pipe(s,true) and prev>=5.78 and height<=5.78 and absf(side)<1.5:
+			grind=true
+			wire=true
+			height=5.78
+			sweet=absf(side)<.42 and absf(vy)<11
+			reward("WIRE  x3" if sweet else "WIRE",450 if sweet else 150)
+		elif prev>=2.8 and height<=2.8 and side<-2.6:
+			wire=false
+			grind=true
+			height=2.8
+			sweet=absf(side+4)<.42 and absf(vy)<8
+			reward("SWEET  x3" if sweet else "GRIND",300 if sweet else 100)
+		if s>=1120 and side>2.6 and height>=2.35 and not held.is_empty():
+			wall=true
+			height=2.6
+			reward("WALL RIDE",250)
+	if height<=0 or grind or wall:
+		if dropping:
+			dropping=false
+			transfers+=1
+			guard=.44
+			reward("SKY LINK",650)
+		if not grind and not wall: height=0
+		air=0
+		vy=0
+		landing=.22
+		if pounding:
+			smash=.35
+			if s>=1800 and s<=1880:
+				spring_key=true
+				reward("ONSEN KEY",600)
+			else: popup("SMASH")
+		ride.land(self)
+		pounding=false
+		spinning=false
+		spin_left=0
+		play(2)
+		if buffered>0: jump()
+
+func junctions(prev):
+	var plaza=Track.deck(prev)
+	if route==0 and plaza>=0 and prev<plaza+47 and s>=plaza+47 and air<=0 and absf(side-Track.kicker(plaza))<1.6:
+		jump(1)
+		ride.takeoffs+=1
+		vy=24.5
+		air=vy*2/31
+		ride.launch=.54
+		reward("KICKER",180)
+	if power>=99.99 and not dropping: sky_ready=true
+	if route!=0 and s-Track.START[route]<35 and air<=0:
+		lane=1 if route==4 else -1
+	if route!=0 and route!=4 and Track.STOP[route]-s<52:
+		lane=1
+	if route!=0 and route!=4 and s>=Track.STOP[route]:
+		route=0
+		popup("REJOIN")
+	for k in range(1,Track.START.size()):
+		var d=Track.START[k]
+		if prev>=d or s<d: continue
+		if k==1 and side<-2:
+			lane=-1
+			sea_done=true
+			route=1
+			reward("BAY LINK",300)
+		elif k in [2,3] and sky_ready and side<-2 and height>1.0:
+			route=k
+			lane=-1
+			sky_ready=false
+			sky_done=true
+			power=0
+			reward("PRISM  x2",500)
+		elif k==4 and spring_key and side>2:
+			lane=1
+			route=4
+			reward("ONSEN",1200)
+	if s>=1336 and s<1352:
+		on_gap=true
+		if height<.1 and not gap_failed:
+			gap_failed=true
+			hits+=1
+			chain=0
+			stun=.9
+			popup("RECOVERY")
+	elif on_gap:
+		on_gap=false
+		if not gap_failed: reward("GAP CLEAR",350)
+	stars=int(sea_done)+int(sky_done)+int(route==4)
+
+func route_hint():
+	var deck=Track.deck(s)
+	if route==0 and deck>=0 and not dropping:
+		if s<deck+47 and air==0: return "自由滑行   /   "+("向右对准跳台  >>" if Track.kicker(deck)>0 else "<<  向左对准跳台")
+		if air>0: return "横滑侧翻    /    上滑空翻"
+	if dropping: return "空中切轨    /    瞄准落点"
+	if can_drop(): return "跳起向左拨    /    飞跃回主线"
+	if route in [1,2,3]:
+		var mid=(Track.START[route]+Track.STOP[route])*.5
+		if mid-42<s and s<mid+6: return "前方交叉    /    准备跳回主线"
+	if s>99 and s<162 and not grind and air==0:
+		if side> -2: return "拨向左轨    /    准备磨轨"
+		return "轻点跳跃    /    上蓝轨" if s>132 else "对准蓝轨"
+	if s>263 and s<320: return "左轨   /   跨海支线"
+	for d in [680,1400]:
+		if sky_ready and d-s>0 and d-s<85 and not (s>=1270 and s<1352):
+			return "左轨起跳   /   虹光线  x2    %d m"%int(d-s)
+	if (grind or wall) and s<1270: return ""
+	if s>1050 and s<1160: return "左跳磨轨   /   中蓄力   /   右跳漂移"
+	if s>=1270 and s<1336 and air<=0:
+		if 5<1336-s and 1336-s<speed*.76-16: return "现在起跳！"
+		return "断轨   /   跳跃    %d m"%int(1336-s)
+	if s>=1756 and s<1880 and not spring_key: return "橙色机关   /   跳起后下滑砸地"
+	if spring_key and s>=1880 and s<1920: return "右轨   /   温泉出口"
+	return ""
+
+
+func popup(t):
+	cue=t
+	flash=.74
+
+func reward(t,points):
+	if t=="":
+		pickup_flash=.19
+		power=minf(100,power+15)
+		play(4)
+		return
+	points=trick(t,points)
+	chain+=1
+	peak=maxi(peak,chain)
+	combo_time=2.5
+	var earned=points*mini(chain,10)*(2 if route in [2,3] else 1)
+	score+=earned
+	last_points=earned
+	power=minf(100,power+4)
+	popup(t)
+	play([0,4,5,6][chain%4])
+
+func curve():
+	return clampf((Track.road(s+15)+Track.road(s-15)-2*Track.road(s))*.32,-1,1)
+
+func _physics_process(dt):
+	if state!=State.RUNNING: return
+	elapsed+=dt
+	guard=maxf(0,guard-dt)
+	trick_time=maxf(0,trick_time-dt)
+	pickup_flash=maxf(0,pickup_flash-dt)
+	if chain==0:
+		trick_count=0
+		last_trick=""
+		trick_time=0
+	buffered=maxf(0,buffered-dt)
+	spin_left=maxf(0,spin_left-dt)
+	ride.tick_air(self)
+	boost=maxf(0,boost-dt)
+	stun=maxf(0,stun-dt)
+	landing=maxf(0,landing-dt)
+	update_air(dt)
+	flash=maxf(0,flash-dt)
+	if dropping:
+		var u=smoothstep(0,27,s-drop_at)
+		side=lerpf(drop_x,float(lane*4),u)
+	else: ride.shift(self,dt)
+	ride.step(self,dt)
+	ride.propulsion(self,dt)
+	var prev=s
+	s+=speed*dt
+	junctions(prev)
+	upcoming=999
+	for barrier in Track.HURDLES:
+		if barrier>s:
+			upcoming=barrier-s
+			break
+	var obstacle_resolved=false
+	while cursor<items.size() and items[cursor][0]<=s:
+		var a=items[cursor]
+		cursor+=1
+		if not a[4]:
+			a[4]=true
+			a[3].visible=false
+			if a[5]!=route: continue
+			if absf(side-a[1]*4)<(2.1 if a[2] else 1.8):
+				if a[2]==0:
+					if height<2.4 or grind or wall: reward("",0)
+				elif obstacle_resolved: continue
+				elif guard>0: reward("LINK BREAK",450)
+				elif smash>0 or pounding: reward("SMASH!",400)
+				elif boost>0: reward("BREAK!",300)
+				elif absf(vy)<3.3 and height>2:
+					perfect+=1
+					reward("PERFECT!",500)
+				elif height>1.15: reward("AIR CLEAR",250)
+				elif stun<=0:
+					hits+=1
+					stun=.86
+					chain=0
+					popup("IMPACT")
+					play(2)
+					if not calm and OS.has_feature("mobile"): Input.vibrate_handheld(45)
+				if a[2]==1: obstacle_resolved=true
+	if s>=(2140 if route==4 else LIMITS[practice]):
+		state=State.FINISHED
+		audio.pause_motion(true)
+		held.clear()
+		if practice==0:
+			best=maxi(score,best)
+			persist()
+		play(6)
+
+func update_view(dt):
+	var y=height
+	if on_gap and gap_failed: y=-2.6*sin(PI*(s-1336)/16)
+	var x=Track.point(s,route,side)
+	var tangent=(Track.point(s+3,route)-Track.point(s-3,route)).normalized()
+	var yaw=atan2(-tangent.x,-tangent.z)
+	var blend=1.0
+	if dropping:
+		blend=smoothstep(0,21,s-drop_at)
+		var initial=(Track.point(drop_at+3,from_line)-Track.point(drop_at-3,from_line)).normalized()
+		tangent=initial.lerp(tangent,blend).normalized()
+		yaw=atan2(-tangent.x,-tangent.z)
+	
+	shadow.visible=not on_gap
+	shadow.position=x+Vector3.UP*(height if grind else 0.0)
+	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
+	var yaw_offset=-drift*.94-ride.slide_v*.008
+	var jump_squat=charge*.16
+	var settle=.11*sin(landing/.22*PI) if landing>0 else 0.0
+	var hop=.16*sin(ride.hop*PI/.12)
+	var bank=ride.roll
+	var tilt=asin(tangent.y)+clampf(vy*.011,-.21,.22)+(.17 if manual else 0.0)
+	var turn=ride.rail_rot
+	if spin_left>0:
+		var p=1-spin_left/spin_duration
+		var angle=TAU*(p-sin(TAU*p)*.095)*roll_sign
+		match absi(ride.spinning_axis):
+			0: turn+=angle
+			1: bank+=angle
+			2: tilt+=angle
+	var suspension=absf(ride.roll)*.22+hop-jump_squat-settle
+	var pivot=Vector3.UP*1.52
+	train.rotation=Vector3(tilt,yaw+yaw_offset+turn,bank)
+	train.position=x+Vector3.UP*(y+.042+suspension)+pivot-train.basis*pivot
+	shadow.rotation.y=yaw+yaw_offset
+	var shake=0.0 if calm else sin(tick*74)*stun*.115
+	var follow=y*(.74 if grind or wall else .42)
+	var pitch=-5.84+y*.07
+	if dropping:
+		follow=y-minf(1.8,maxf(0,y-drop_y)*.38)
+		pitch=-5.84-minf(height*.19,4.2)*blend
+	var eye=Track.point(s,route,side*(1.0 if dropping else .82)+shake,7.05+follow-landing*(0 if calm else 1.15))
+	var right=tangent.cross(Vector3.UP).normalized()
+	var angle=absf(drift)
+	var lead=(Track.point(s+17,route)-Track.point(s,route)).normalized()
+	if dropping: lead=tangent
+	var kick=0.0 if calm else ride.launch
+	var arm=13.65+angle*1.15+kick*.8
+	cam.position=eye-tangent*arm+right*(.28 if calm else 1.0)*ride.camera_shift
+	cam.position.y-=angle*.87+kick*.48
+	var look=eye+lead*5+tangent*9+Vector3.UP*(pitch-angle*.55)-right*(side*.27+ride.camera_shift*.28)
+	cam.look_at(look)
+	if not calm: cam.rotation.z+=drift*.078+shake*.2+ride.slide_v*.0008
+	var lens=51.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
+	if dropping: lens=maxf(lens,59)
+	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))
+	sky_strip.track(s/Track.R,cam.rotation.x)
+	for i in chunks.size():
+		var show=absf(wrapf(i*Track.CHUNK_LENGTH-s-86,-END*.5,END*.5))<144
+		if chunks[i].visible!=show: chunks[i].visible=show
+	for k in range(1,Track.START.size()):
+		var enabled=(dropping and k==from_line) or k==1 or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
+		branches[k].visible=enabled and s>Track.START[k]-195 and s<Track.STOP[k]+15
+	for i in range(cursor,items.size()):
+		var a=items[i]
+		if a[0]-s>=170: break
+		var show=a[5]==0 or branches[a[5]].visible
+		a[3].visible=show
+		if show and a[2]==0: a[3].rotation.y=a[0]/Track.R+sin(tick*4+a[0]*.03)*.73
+
+func _process(dt):
+	frame+=1
+	if state==State.PAUSED: return
+	tick+=dt
+	if state==State.HOME:
+		if frame%3==0: hud.queue_redraw()
+		return
+	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air)
+	update_view(dt)
+	hud.queue_redraw()

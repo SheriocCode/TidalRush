@@ -1,0 +1,13 @@
+/.godot/
+/.build/
+/dist/*
+!/dist/.gdignore
+/releases/*
+!/releases/.gdignore
+*.log
+*.keystore
+*.jks
+*.idsig
+*.apk
+*.aab
+export_credentials.cfg

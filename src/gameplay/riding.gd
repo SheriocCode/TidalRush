@@ -1,0 +1,302 @@
+extends RefCounted
+
+# Signed release distances. Negative means a left turn. Calibrated from
+# the change in horizontal track tangent over 22 m on each side of the apex.
+const CORNERS=[
+	[-83,207,-288,-494,624,-740,-918,1032,-1164,-1576,1704,-1818,-1999,2112],
+	[404,-523],[820,-948,1060],[1494,-1627],[-2028,2116]]
+const PERFECT=5.4
+const GOOD=12.0
+const LEAD=44.0
+const GRACE=.72
+var target=0
+var distance=999.0
+var direction=0
+var consumed=0
+var braking=false
+var latched=false
+var loaded=0.0
+var torque=0.0
+var yaw=0.0
+var yaw_v=0.0
+var correction=0.0
+var danger=0.0
+var rail_time=0.0
+var rail_turn=0.0
+var rail_dir=1
+var rail_rot=0.0
+var rail_base=0.0
+var rail_pending=false
+var spinning_axis=0
+var trick_queue=[]
+var moves=[]
+var feedback=""
+var feedback_t=0.0
+var perfects=0
+var rail_total=0.0
+var rail_gold=0.0
+var best_line=0
+var roll=0.0
+var camera_shift=0.0
+var hop=0.0
+var tap=0.0
+var launch=0.0
+var slide_v=0.0
+var takeoffs=0
+var pulse=false
+var manual_time=0.0
+var exit_error=999.0
+var touch_trick={}
+var safe=false
+
+func scan(g):
+	target=0
+	distance=999
+	direction=0
+	for d in CORNERS[g.route]:
+		var gap=absf(d)-g.s
+		if gap < -GOOD or d==consumed: continue
+		if gap<75:
+			target=d
+			direction=signi(d)
+			distance=gap
+		break
+
+func buzz(g,ms):
+	if OS.has_feature("mobile") and not g.calm: Input.vibrate_handheld(ms)
+
+func message(t):
+	feedback=t
+	feedback_t=.74
+
+func clear_brake():
+	braking=false
+	loaded=0
+	latched=false
+	torque=0
+	pulse=false
+
+func release(g,cancel):
+	if braking and not cancel and not latched and g.air<=0 and not g.grind:
+		exit_error=-distance
+		var delta=absf(distance)
+		if loaded>=.22 and delta<=GOOD and target!=0:
+			var gold=delta<=PERFECT and torque>=.29
+			consumed=target
+			if gold: perfects+=1
+			var impulse=(15.0 if gold else 7.0)+torque*7.0
+			g.speed=minf(62,g.speed+impulse)
+			g.boost=maxf(g.boost,1.14+torque*.45 if gold else .55)
+			g.power=minf(100,g.power+(25 if gold else 10))
+			g.reward("PERFECT EXIT" if gold else "CLEAN EXIT",640 if gold else 250)
+			message("完美出弯" if gold else "顺利出弯")
+			launch=1.0 if gold else .5
+			yaw_v=-yaw*9
+			buzz(g,32 if gold else 15)
+		else: message("松早了" if distance>0 or loaded<.22 else "松晚了")
+	clear_brake()
+
+func steer(g):
+	var axis=g.stick.x
+	if Input.is_key_pressed(KEY_LEFT): axis=-1
+	if Input.is_key_pressed(KEY_RIGHT): axis=1
+	return axis
+
+func step(g,dt):
+	feedback_t=maxf(0,feedback_t-dt)
+	tap=maxf(0,tap-dt*6)
+	launch=maxf(0,launch-dt*2.25)
+	scan(g)
+	var held=not g.held.is_empty()
+	var grounded=g.air<=0 and not g.grind and not g.wall
+	var axis=steer(g)
+	var manual_input=g.stick.y>.55 or Input.is_key_pressed(KEY_S)
+	if not held or not grounded:
+		clear_brake()
+	elif braking and (distance>LEAD+1 or target==0):
+		message("松晚了")
+		exit_error=13
+		clear_brake()
+		latched=true
+	elif not latched and target!=0 and distance<=LEAD and not manual_input:
+		if not braking:
+			buzz(g,12)
+			g.play(3)
+		braking=true
+		loaded+=dt
+		var trim=axis*direction
+		torque=minf(1,torque+dt*(.88+.38*trim))
+		g.power=minf(100,g.power+dt*(12+7*trim))
+		if absf(distance)<=PERFECT and not pulse and loaded>.22:
+			pulse=true
+			buzz(g,19)
+			g.play(5)
+	var turn=0.0
+	if braking:
+		turn=direction*clampf(.51+torque*.4+axis*direction*.28,.26,1.13)
+	# Damped yaw response. On release the tail crosses center before settling.
+	yaw_v+=((turn-yaw)*142-yaw_v*(16 if braking else 12))*dt
+	yaw=clampf(yaw+yaw_v*dt,-1.24,1.24)
+	g.drift=yaw
+	g.drift_charge=torque
+	var manual_request=grounded and held and not braking and not latched and (manual_input or g.landing>0 or g.manual)
+	g.manual=manual_request
+	if g.manual: manual_time+=dt
+	else: manual_time=0
+	if g.grind or g.manual: balance_step(g,dt,axis)
+	else:
+		g.balance=0
+		correction=0
+		danger=0
+		rail_time=0
+		rail_rot=lerp_angle(rail_rot,0,1-exp(-dt*14))
+		rail_base=rail_rot
+		rail_turn=0
+		rail_pending=false
+		safe=false
+	if braking or g.wall or g.grind or g.manual or g.spinning or g.dropping:
+		g.combo_time=2.5
+		g.score+=(6 if g.grind and g.sweet else 2)*(2 if g.route in [2,3] else 1)
+	else:
+		g.combo_time=maxf(0,g.combo_time-dt)
+		if g.combo_time==0: g.chain=0
+	var aim=0.0
+	if g.grind: aim=g.balance*.34
+	elif g.wall: aim=.98
+	elif g.manual: aim=g.balance*.18
+	else: aim=yaw*.21-slide_v*.007
+	roll=lerpf(roll,aim,1-exp(-dt*14))
+	var bank=-yaw*1.95+slide_v*.035
+	camera_shift=lerpf(camera_shift,bank,1-exp(-dt*6))
+	return braking
+
+func balance_step(g,dt,axis):
+	var start=rail_time==0
+	rail_time+=dt
+	if start:
+		correction=0
+		g.balance=clampf(g.balance,-.38,.38)
+		buzz(g,14)
+	var pressure=axis
+	if absf(pressure)<.09 and g.grind: pressure=g.stick.y
+	if Input.is_key_pressed(KEY_W): pressure=-1
+	if Input.is_key_pressed(KEY_S) and g.grind: pressure=1
+	var disturbance=.85*sin(rail_time*4.2)+.9*g.curve()+.6*sin(rail_time*2.7)
+	if rail_time<.28: disturbance*=.24
+	correction+=(pressure*7.3+disturbance*2.55+g.balance*2.5-correction*4.6)*dt
+	g.balance=clampf(g.balance+correction*dt,-1,1)
+	if absf(g.balance)>.76: danger+=dt
+	else: danger=maxf(0,danger-dt*4)
+	var centered=absf(g.balance)<.31
+	if g.grind:
+		g.sweet=centered
+		rail_total+=dt
+		if centered: rail_gold+=dt
+		if centered and not safe and not start: g.play(4)
+		safe=centered
+		g.power=minf(100,g.power+dt*(10 if centered else 2))
+		if rail_turn>0:
+			rail_turn=maxf(0,rail_turn-dt)
+			rail_rot=rail_base+rail_dir*PI*smoothstep(0,1,1-rail_turn/.38)
+			if rail_turn==0 and rail_pending:
+				rail_pending=false
+				g.reward("RAIL 180",390 if centered else 210)
+				g.speed=minf(62,g.speed+3)
+		else: rail_base=rail_rot
+	if danger>=GRACE or (g.manual and manual_time>2.1):
+		if danger>=GRACE:
+			g.chain=0
+			message("失去平衡")
+			g.speed=maxf(18,g.speed-7)
+			buzz(g,40)
+		else: g.reward("MANUAL",120)
+		if g.grind:
+			g.grind=false
+			g.air=.4
+			g.vy=-1.6
+			g.height-=.06
+		g.manual=false
+		latched=true
+		g.balance=0
+		danger=0
+
+func rail_flick(g,sign_x):
+	if rail_turn>0 or not g.grind: return
+	rail_dir=sign_x
+	rail_turn=.38
+	rail_pending=true
+	g.balance=clampf(g.balance+.39*sign_x,-1,1)
+	correction+=.48*sign_x
+	g.play(6)
+	buzz(g,11)
+
+func aerial(g,axis):
+	if g.pounding or g.air<=0: return
+	if g.spinning:
+		if g.spin_left<.19 and trick_queue.is_empty(): trick_queue.append(axis)
+		return
+	if g.air<.33:
+		if g.air<.14: g.buffered=.16
+		return
+	spinning_axis=axis
+	g.spinning=true
+	g.spin_duration=minf(.42 if axis==0 else .47,g.air-.024)
+	g.spin_left=g.spin_duration
+	g.roll_sign=-1 if axis<0 or (axis==0 and g.lane<0) else 1
+	g.play(6)
+
+func tick_air(g):
+	if not g.spinning or g.spin_left>0: return
+	g.spinning=false
+	moves.append(["SPIN","ROLL","FLIP"][absi(spinning_axis)])
+	g.play(4)
+	if not trick_queue.is_empty(): aerial(g,trick_queue.pop_front())
+
+func land(g):
+	if moves.size()>0 and g.stun<=0:
+		g.spins+=moves.size()
+		var unique={}
+		for m in moves: unique[m]=true
+		best_line=maxi(best_line,moves.size())
+		var name_text=" + ".join(moves)
+		g.reward(name_text,160*moves.size()+120*(unique.size()-1))
+		g.speed=minf(60,g.speed+1.8*moves.size())
+		buzz(g,15)
+	moves.clear()
+	trick_queue.clear()
+	g.spinning=false
+	g.spin_left=0
+
+func shift(g,dt):
+	if g.route==0 and g.Track.deck(g.s)>=0 and not g.dropping:
+		var force=steer(g)
+		if absf(force)<.1: force=0
+		slide_v=lerpf(slide_v,force*(12.5 if g.air<=0 else 10.0),1-exp(-dt*10))
+		g.side=clampf(g.side+slide_v*dt,-4.42,4.42)
+		if absf(g.side)>=4.42: slide_v=0
+		g.lane=clampi(roundi(g.side/4.0),-1,1)
+		return
+	var goal=float(g.lane*4)
+	var gap=goal-g.side
+	var before=g.side
+	# Spring moves both directions from the present velocity, even on reversals.
+	slide_v+=(gap*535-slide_v*38)*dt
+	slide_v=clampf(slide_v,-24,24)
+	g.side=clampf(g.side+slide_v*dt,-4,4)
+	if absf(goal-g.side)<.014 and absf(slide_v)<.6:
+		g.side=goal
+		slide_v=0
+	if absf(goal-before)>.15 and absf(goal-g.side)<=.15 and g.air<=0: hop=.12
+	hop=maxf(0,hop-dt)
+
+func propulsion(g,dt):
+	var base=34+g.s*.003
+	if g.stun>0: g.speed=move_toward(g.speed,16,dt*52)
+	elif g.boost>0: g.speed=move_toward(g.speed,56+launch*4,dt*48)
+	elif g.grind or g.wall: g.speed=move_toward(g.speed,45 if g.sweet or g.wall else 36,dt*8)
+	elif braking:
+		var target_speed=base-7+4*steer(g)*direction
+		g.speed=move_toward(g.speed,target_speed,dt*16)
+	elif g.air>0: g.speed=move_toward(g.speed,base,dt*3)
+	elif not g.held.is_empty() and not g.manual: g.speed=move_toward(g.speed,21,dt*18)
+	else: g.speed=move_toward(g.speed,base,dt*(10 if g.speed>base else 15))

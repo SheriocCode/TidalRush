@@ -1,0 +1,222 @@
+extends "res://src/visuals/mesh_builder.gd"
+
+const PALETTE=["ff5177","ff9b34","fff264","53ffbe","4adfff","8676ff","f67eff"]
+func branch(k):
+	line=k
+	wrapping=true
+	bent=true
+	var sky=k in [2,3]
+	var tint="46ffe8" if k==1 else "ff819b"
+	for d in range(Track.START[k],Track.STOP[k],4):
+		var z=-d-2
+		var idx=int(d/4.0)
+		var col=PALETTE[idx%7] if sky else tint
+		var departing=d-Track.START[k]<40
+		var merging=Track.STOP[k]-d<=40 and k!=4
+		var lead=4 if k==4 or merging else -4
+		var narrow=departing or merging
+		var middle=lead if narrow else 0
+		var width=1.8 if narrow else 5.85
+		box(middle,-.48,z,width*2,.65,4,"323261" if sky else "244664")
+		for j in ([lead] if narrow else [-4,0,4]):
+			box(j,-.13,z,3.55,.075,4,PALETTE[(idx+j+7)%7] if sky else "4e7096")
+			for i in [-1,1]: box(j+i*.87,.045,z,.19,.16,4,ICE)
+		for i in [-1,1]:
+			box(middle+i*width,.15,z,.27,.58,4,col)
+			if not narrow and idx%4==0:
+				box(i*5.85,1,z,.2,2,.3,INK)
+				box(i*5.85,2,z,.25,.6,.35,col)
+		if sky and not narrow and idx%9==0:
+			for j in 11:
+				var a=PI*j/10
+				box(7*cos(a),.5+7*sin(a),z,.42,2.25,.47,PALETTE[(idx+j)%7],a)
+		if k==1 and not narrow and idx%6==0 and absf(Track.offset(d,k).x)>10: box(0,-10,z,2,19,2,"406691")
+		if k==4 and d>=2060 and idx%3==0:
+			for i in [-1,1]:
+				box(i*9,1,z,6,4,10,"b76049")
+				for j in 5: box(i*9,3+j*.53,z,8-j*1.3,.61,12-j,INK)
+				for j in 4: box(i*5.95,1.6,z-3+j*2,.16,1.6,1.45,GOLD)
+				box(i*5,3,z,.85,1.35,.85,RED)
+	if k==4:
+		box(0,-.5,-2152,25,.8,24,"49ebda")
+		for i in [-1,1]:
+			box(i*5,3,-2143,.6,7,.6,RED)
+			for j in 6: box(i*(2+j*.43),1+j*.77,-2150-j,1.6,1.3,2,"d7ffff",.4)
+		box(0,6.6,-2143,13,.7,.6,RED)
+		box(0,7,-2143,14,.3,.9,INK)
+	line=0
+	wrapping=false
+	bent=false
+	return finish()
+
+func token(kind):
+	if kind==0:
+		for i in 4:
+			var a=i*PI/2+PI/4
+			box(.43*cos(a),1.48+.43*sin(a),0,.19,.98,.22,GOLD,a)
+		box(0,1.48,0,.46,.46,.28,ICE,PI/4)
+	elif kind==1:
+		box(0,.6,0,3.65,1.2,.65,INK)
+		for j in 7: box(-1.5+j*.5,.6,.35,.26,1,.06,"ff5c39",-.4)
+		for i in [-1,1]: box(i*1.56,1.26,0,.4,.14,.6,GOLD)
+	else:
+		for i in [-1,1]:
+			box(i*6,4,0,.4,9,.5,INK)
+			box(i*2,7,0,4,.42,.65,"28ffeb")
+		box(0,7,0,.55,.55,.7,ICE,PI/4)
+	return finish()
+
+func segment(s):
+	wrapping=true
+	bent=true
+	for n in 12:
+		var z=-s-n*4-2
+		if 1336<=-z and -z<1352: continue
+		if 156<=-z and -z<280:
+			box(-4,2.48,z,.52,.48,4,"0791c9")
+			box(-4,2.75,z,.27,.09,4,ICE)
+			box(-4,2.25,z,.62,.12,4,INK)
+			if n%3==0:
+				box(-4,1.12,z,.22,2.22,.3,"2675a4")
+				box(-4,2.44,z,.59,.58,.23,GOLD)
+		if 1120<=-z and -z<1304:
+			box(0,5.62,z,.22,.23,4,"ff3e94")
+			box(0,5.76,z,.11,.05,4,"fff1a5")
+			if n%6==0:
+				box(6.25,4,z,.19,9,.32,INK)
+				box(3.3,8.39,z,6,.15,.25,INK)
+				box(.45,7.1,z,.08,2.6,.16,GOLD)
+			box(-4,2.48,z,.49,.47,4,"13dfff")
+			box(-4,2.75,z,.23,.09,4,ICE)
+			box(-4,2.25,z,.61,.12,4,INK)
+			box(6.2,3,z,.32,6,4,"26285a")
+			box(6,3,z,.16,1,4,"ff4a88")
+			for i in [-1,1]: box(6,3+i*2.4,z,.19,.19,4,GOLD)
+		if 1800<=-z and -z<1880:
+			box(0,.121,z,11.8,.02,4,"ff4b73" if n%2 else "ffa133")
+			for i in [-4,0,4]: box(i,.14,z,1.2,.018,1.1,ICE)
+		if 1312<=-z and -z<1336:
+			for i in [-4,0,4]: box(i,.13,z,1,.02,2,GOLD)
+		box(0,-.63,z,13,1,4,"586184")
+		for corner in [-83,207,-288,-494,624,-740,-918,1032,-1164,-1576,1704,-1818,-1999,2112]:
+			var ahead=abs(corner)+z
+			if ahead< -9 or ahead>43: continue
+			var outside=-signi(corner)
+			var color="43ffd5" if abs(ahead)<6 else GOLD
+			box(5.96*outside,.65,z,.085,.42,3.65,color)
+			if n%2==0:
+				box(6.51*outside,2,z,.12,3,.14,INK)
+				box(6.35*outside,3.15,z,1.62,1.74,.17,INK)
+				for j in [-1,1]:
+					box(6.28*outside,3.15+j*.34,z+.12,.21,1,.13,color,-outside*j*.74)
+			break
+		var plaza=Track.deck(-z)
+		if plaza>=0:
+			box(0,-.04,z,12.1,.22,4,"52679b" if n%3==0 else "495a8d")
+			for flank in [-1,1]:
+				box(5.7*flank,.09,z,.22,.02,4,"43ffe1")
+				if n%2==0: box(5.29*flank,.09,z,.16,.02,2.2,ICE)
+			var delta=-z-plaza
+			var pad=Track.kicker(plaza)
+			if delta<48:
+				box(pad,.09,z,3.3,.03,4,"213459")
+				for flank in [-1,1]:
+					box(pad+flank*1.54,.12,z,.16,.05,4,GOLD)
+					var p=pad+flank*.68
+					face(Track.point(-z+1,0,pad,.14),Track.point(-z,0,pad,.14),Track.point(-z-1,0,pad+flank*1.36,.14),Track.point(-z,0,pad+flank*1.36,.14),GOLD if delta<36 else "44fff4")
+				if delta>36:
+					for i in 4: box(pad,.14+(delta-38+i)*.055,z+1.5-i,3.28,.17,1,"21dfdd" if i%2==0 else "3170a7")
+		for lane in ([] if plaza>=0 else [-4,0,4]):
+			for j in 3: box(lane,-.09,z-1.33+j*1.33,2.86,.12,.29,"393b62")
+			for i in [-1,1]:
+				box(lane+i*.87,.02,z,.17,.19,4,"d1e6f5")
+		for i in [-1,1]:
+			box(i*6.2,.12,z,.42,.56,4,"e8eee9" if n%4 else "394170")
+			box(i*6.2,1,z,.12,.14,4,"47527b")
+			box(i*6.2,.66,z,.12,.8,.15,INK)
+		if s<144: box(0,10.32,z,.043,.044,4,INK)
+		if n%6==0 and s<144:
+			for i in [-1,1]:
+				box(i*6,5.45,z,.2,10.9,.24,"363867")
+				box(i*6,3,z,.24,1,.28,GOLD)
+			box(0,10.86,z,12.25,.25,.35,INK)
+			for i in [-4,0,4]: box(i,10.55,z,1.7,.32,.22,"42446b")
+		if n%3==0:
+			var clear=(300<=-z and -z<620) or (666<=-z and -z<1100) or -z>1380
+			var x=rng.randf_range(14,27)+(50 if clear else 0)
+			var h=rng.randf_range(2,19)
+			box(x,h/2-4,z,10,h+8,11,["fff2da","ffa683","b4d7ed","fed384"][rng.randi()%4])
+			box(x,h+.2,z,10.4,.41,11.45,"456396")
+			box(x,h+1,z,4,2,5,"e4ecee")
+			for j in int(h/2.8):
+				for l in 4: box(x-5.04,h-j*2.8-1.6,z+l*2.55-3.8,.12,1.5,1.95,"385885")
+			if n==0:
+				box(x-5.5,h-1,z+4,.85,5,1.1,RED)
+				for b in 4: box(x-5.5,h+.6-b*1.04,z+4.58,.56,.52,.1,ICE,.25)
+			if n==3 and not clear:
+				box(10,3,z,.4,9,.5,"653e62")
+				for j in 10: box(10+rng.randf_range(-2,2),7+rng.randf_range(-1,1),z+rng.randf_range(-3,3),3.8,2.6,3.6,["ff91ac","ffd5d9","ffbacb"][j%3],j*.45)
+	# Sea arch section and checkerboard terminal
+		if s>=768 and s<912 and n%3==1:
+			for i in [-1,1]:
+				box(i*6.7,4.5,z,.54,10,.68,RED)
+				box(i*6.7,1.4,z,.66,3,.8,INK)
+				box(i*5.5,8.4,z,.22,3.7,.42,GOLD,-i*.75)
+			box(0,9.6,z,16,.67,1,RED)
+			box(0,10,z,17,.24,1.2,INK)
+		if n==2 and s in [240,624,1344,1872]:
+			var direction=1 if s==1872 else -1
+			for q in 3:
+				for sign_y in [-1,1]:
+					box(direction*(6.8+q*1.1),3+sign_y*.45,z,.31,1.5,.3,GOLD,direction*sign_y*.78)
+		if s==0 and n==0:
+			for i in [-1,1]: box(i*6.4,4,z,.65,8,.65,GOLD)
+			for row in 3:
+				for col in 22:
+					box(-6.3+col*.6,6.2+row*.6,z,.6,.6,.5,ICE if (col+row)%2 else INK)
+	bent=false
+	if s in [144,1008,1728]:
+		var x=Track.road(s)-57
+		box(x,-6,-s,47,6,14,"3a689a")
+		box(x,-2.85,-s,48,.4,15,ICE)
+		for j in [-1,1]:
+			box(x+j*5,8,-s,1.05,26,2,ICE,j*.41)
+		for j in 36:
+			var a=j*TAU/36
+			for r in [18,20]:
+				box(x+r*cos(a),20+r*sin(a),-s,.44,r*.18,.65,RED if r==20 else ICE,a)
+			if j%2==0:
+				box(x+9*cos(a),20+9*sin(a),-s,.24,18,.31,ICE,a-PI/2)
+				var u=x+20*cos(a)
+				var v=19+20*sin(a)
+				box(u,v,-s+1,2.4,2.4,2,PALETTE[j%7])
+				box(u,v+.32,-s+1,2.49,1.05,2.05,INK)
+				box(u,v+1.2,-s+1,2.6,.23,2.2,ICE)
+		box(x,20,-s,4,4,3,RED,PI/4)
+		box(x,20,-s+1.7,2.6,2.6,.6,GOLD,PI/4)
+	if s%240==0 and s not in [480,720,1440]:
+		var x=Track.road(s)-48
+		box(x,-6,-s,15,6,12,"6382a1")
+		for j in 6: box(x,-2+j*3,-s,5-j*.37,3,5-j*.37,ICE if j%2 else RED)
+		box(x,15,-s,5,.5,5,INK)
+		box(x,16.5,-s,3,2.5,3,GOLD)
+		box(x,18,-s,4,.7,4,RED)
+		box(x,19,-s,.24,2,.24,INK)
+	if s%96==0:
+		for j in 2:
+			var x=Track.road(s)-rng.randf_range(30,79)
+			var z=-s-14-j*21
+			box(x,-7.7,z,6,.86,2,INK)
+			box(x,-7,z,5.4,.64,1.9,RED)
+			box(x,-3,z,.14,8,.14,INK)
+			for k in 9: box(x-1.65+k*.18,-6.2+k*.73,z,3.3-k*.36,.74,.14,ICE)
+	if s%144==0:
+		var x=Track.road(s)-102
+		for j in 8:
+			var radius=18-j*1.9
+			box(x,-7+j*1.35,-s,radius*2,1.8,radius*1.6,["fce5b2","39c49d","2eb998","29ad9f"][mini(3,j)],.04)
+		for j in 4:
+			box(x+j*3,5,-s+j,2,.9,3,"fff5cd")
+			box(x+j*3,5.8,-s+j,2.4,.75,3.4,RED)
+	for j in 30: box(rng.randf_range(-145,15),-8,-s-rng.randf_range(0,48),rng.randf_range(1,12),.05,.42,"97f6f7")
+	return finish()
