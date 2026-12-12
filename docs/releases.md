@@ -12,9 +12,12 @@
 
 # 重新构建并发布；首次运行会创建公开的二进制仓库
 ./tools/release.ps1 -Publish
+
+# 如果仅上传失败，复核同版本清单、哈希和签名后重试
+./tools/release.ps1 -Publish -ReuseBuild
 ~~~
 
-发布时以 project.godot 中的 config/version 和 config/build_code 为准，并检查 export_presets.cfg 的 version/name、version/code、包名和网络权限。下次发布例如 1.6 时将两处版本改为 1.6，两个版本号改为 7。不要复用已发布的标签。使用 gh release create 前会核对签名指纹。构建脚本不推送源码。发布失败时先检查 GitHub 的草稿和附件，避免重复发布。
+发布时以 project.godot 中的 config/version 和 config/build_code 为准，并检查 export_presets.cfg 的 version/name、version/code、包名和网络权限。下次发布例如 1.7 时将两处版本改为 1.7，两个版本号改为 8。不要复用已发布的标签。使用 gh release create 前会核对签名指纹。构建脚本不推送源码。发布失败时先检查 GitHub 的草稿和附件，避免重复发布。
 
 ## 更新流程
 

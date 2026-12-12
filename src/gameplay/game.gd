@@ -11,6 +11,8 @@ const LIMITS=[END,610,1085,1380,END,390]
 var cam=Camera3D.new()
 var hud=preload("res://src/ui/hud.gd").new()
 var audio=preload("res://src/audio/train_audio.gd").new()
+var trails=preload("res://src/visuals/rail_trails.gd").new()
+var camera_lift=0.0
 var sky_strip
 var shadow
 var train
@@ -140,6 +142,7 @@ func setup_course():
 	add_child(shadow)
 	train=preload("res://src/visuals/train.gd").new().train()
 	add_child(train)
+	add_child(trails)
 	c.box(-Track.R,-8.1,0,1200,.1,1200,"1fc4d9")
 	var sea=c.finish()
 	var water=ShaderMaterial.new()
@@ -217,6 +220,8 @@ func persist():
 	save.save("user://record.cfg")
 
 func start():
+	trails.reset()
+	camera_lift=0.0
 	ride=Ride.new()
 	reset_motion()
 	held.clear()
@@ -817,16 +822,20 @@ func update_view(dt):
 	train.rotation=Vector3(tilt,yaw+yaw_offset+turn,bank)
 	train.position=x+Vector3.UP*(y+.042+suspension)+pivot-train.basis*pivot
 	shadow.rotation.y=yaw+yaw_offset
+	trails.follow(self,dt)
 	var shake=0.0 if calm else sin(tick*74)*stun*.115
 	var follow=y*(.74 if grind or wall else .42)
 	var pitch=-5.84+y*.07
 	if dropping:
 		follow=y-minf(1.8,maxf(0,y-drop_y)*.38)
 		pitch=-5.84-minf(height*.19,4.2)*blend
-	var eye=Track.point(s,route,side*(1.0 if dropping else .82)+shake,7.05+follow-landing*(0 if calm else 1.15))
+	# Dampen the height change as a pipe, wire or wall lets go.
+	camera_lift=lerpf(camera_lift,follow,1-exp(-dt*(9 if calm else 15)))
+	var eye=Track.point(s,route,side*(1.0 if dropping else .82)+shake,7.05+camera_lift-settle*(0 if calm else 2.1))
 	var right=tangent.cross(Vector3.UP).normalized()
 	var angle=absf(drift)
-	var lead=(Track.point(s+17,route)-Track.point(s,route)).normalized()
+	var lookahead=17.0+clampf((speed-34)*.27,0,7)
+	var lead=(Track.point(s+lookahead,route)-Track.point(s,route)).normalized()
 	if dropping: lead=tangent
 	var kick=0.0 if calm else ride.launch
 	var arm=13.65+angle*1.15+kick*.8

@@ -63,5 +63,25 @@ func run():
 	game.release(4)
 	assert(game.ride.perfects==1 and game.ride.last_exit_ms<0)
 	assert(game.ride.perfect_radius(game)<=7.14)
+	setup_rail(1289)
+	game.calm=false
+	game.eco=false
+	game.sweet=true
+	game.update_view(1.0)
+	for i in 18:
+		game.s+=.4
+		game.update_view(1.0/60)
+	assert(game.trails.count==game.trails.COUNT and game.trails.visible)
+	var lift=game.camera_lift
+	game.action(2,1)
+	game.update_view(1.0/60)
+	assert(absf(game.camera_lift-lift)<.3)
+	game.eco=true
+	game.update_view(1.0/60)
+	assert(not game.trails.visible and game.trails.count==0)
+	game.eco=false
+	game.calm=true
+	game.update_view(1.0/60)
+	assert(not game.trails.visible)
 	print("FLOW PASS")
 	quit()
