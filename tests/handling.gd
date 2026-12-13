@@ -122,6 +122,11 @@ func check():
 	assert(g.air>0 and not g.wall and g.boost>0)
 	g.advance_to(2320)
 	assert(g.grind and g.wire)
+	for j in 2:
+		g.go_home()
+		tap(1,Vector2(191,606))
+		tap(1,Vector2(760,180+j*113))
+		assert(g.practice==7+j and g.state==g.State.RUNNING)
 	check_controls(b)
 	print("TOUCH DRIFT / GRIND / FLICK / PRACTICE PASS")
 	quit()

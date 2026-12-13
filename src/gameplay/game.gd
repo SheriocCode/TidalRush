@@ -4,8 +4,8 @@ enum State { HOME, RUNNING, PAUSED, FINISHED }
 const Track=preload("res://src/world/track.gd")
 const Ride=preload("res://src/gameplay/riding.gd")
 const END=Track.LENGTH
-const STAGES=[0,250,600,1050,1730,0,2080]
-const LIMITS=[END,610,1085,1380,2140,390,END]
+const STAGES=[0,250,600,1050,1730,0,2080,2880,3952]
+const LIMITS=[END,610,1085,1380,2140,390,2880,3952,END]
 
 # Scene and presentation
 var cam=Camera3D.new()
@@ -52,6 +52,11 @@ var speed=31.0
 var lane=0
 var side=0.0
 var route=0
+var city_spins=0
+var aurora_taken=false
+var rings_hit=0
+var bridge_taken=false
+var city_taken=false
 var upcoming=0.0
 var sky_ready=false
 var sky_done=false
@@ -172,7 +177,7 @@ func setup_course():
 	train.material_override=coast_paint
 	add_child(train)
 	add_child(trails)
-	c.box(-Track.R,-8.1,0,3800,.1,3800,"1fc4d9")
+	c.box(-Track.R,-8.1,0,6100,.1,6100,"1fc4d9")
 	var sea=c.finish()
 	var water=ShaderMaterial.new()
 	water.shader=preload("res://assets/shaders/water.gdshader")
@@ -365,7 +370,7 @@ func action(key,id):
 	match key:
 		0,1:
 			var target=clampi(lane+key*2-1,-1,1)
-			if key==0 and air>0 and can_drop():
+			if key==(1 if route==7 else 0) and air>0 and can_drop():
 				leave_bridge()
 				return
 			if target==lane or (air<=0 and route!=0 and (s-Track.START[route]<36 or (route!=4 and Track.STOP[route]-s<43))): return
@@ -427,7 +432,7 @@ func go_home():
 	hud.queue_redraw()
 
 func can_drop():
-	if route not in [1,2,3]: return false
+	if route not in [1,2,3,5,7]: return false
 	var mid=(Track.START[route]+Track.STOP[route])*.5
 	return s>=mid+6 and s<=mid+57 and Track.offset(s,route).y>8
 
@@ -441,7 +446,7 @@ func leave_bridge():
 	drop_y=p.y
 	route=0
 	side=drop_x
-	lane=-1
+	lane=1 if from_line==7 else -1
 	height+=p.y
 	air=(vy+sqrt(vy*vy+62*height))/31
 	sync_gate()
@@ -501,6 +506,11 @@ func reset_flight():
 
 
 func reset_motion():
+	city_spins=0
+	rings_hit=0
+	aurora_taken=false
+	city_taken=false
+	bridge_taken=false
 	wall_lock=0
 	wall_hits=0
 	wall_time=0
@@ -576,7 +586,7 @@ func jump(force=0.0,vaulting=false):
 	spinning=false
 	spin_left=0
 	buffered=0
-	if stick.x<-.38 and can_drop(): leave_bridge()
+	if stick.x*(1 if route==7 else -1)>.38 and can_drop(): leave_bridge()
 	play(1)
 
 func press(k,id,origin=null):
@@ -753,7 +763,7 @@ func update_air(dt):
 	vy-=(gravity if vy<=0 else 31.0)*dt
 	height+=vy*dt
 	air=maxf(.001,ride.touchdown(self,0))
-	if Track.pipe(s,false) and not pounding:
+	if route==0 and Track.pipe(s,false) and not pounding:
 		if Track.pipe(s,true) and prev>=5.78 and height<=5.78 and absf(side)<1.5 and absf(side+rail_shift-Track.rail_x(s,true))<1.6:
 			grind=true
 			wire=true
@@ -809,11 +819,11 @@ func junctions(prev):
 		reward("KICKER",180)
 	if power>=99.99 and not dropping: sky_ready=true
 	if route!=0 and s-Track.START[route]<35 and air<=0:
-		lane=1 if route==4 else -1
+		lane=Track.Layout.ENTRY[route]
 	if route!=0 and route!=4 and Track.STOP[route]-s<52:
-		lane=1
+		lane=-Track.Layout.ENTRY[route]
 	if route!=0 and route!=4 and s>=Track.STOP[route]:
-		route=0
+		route=5 if route==6 else 0
 		popup("REJOIN")
 	for k in range(1,Track.START.size()):
 		var d=Track.START[k]
@@ -834,6 +844,29 @@ func junctions(prev):
 			lane=1
 			route=4
 			reward("ONSEN",1200)
+		elif k==5 and route==0 and side< -2:
+			route=5
+			lane=-1
+			city_taken=true
+			city_spins=spins
+			reward("PORT LINK",350)
+		elif k==6 and route==5 and spins>city_spins and side>2 and height>1.0 and not pounding:
+			route=6
+			lane=1
+			aurora_taken=true
+			reward("AURORA",460)
+		elif k==7 and route==0 and side>2:
+			route=7
+			lane=1
+			bridge_taken=true
+			reward("OCEAN EXPRESS",420)
+	if route==6:
+		for gate in Track.Layout.RINGS:
+			if prev<gate[0] and s>=gate[0] and absf(side-gate[1]*4)<1.55 and height>1.25 and not pounding:
+				rings_hit+=1
+				ride.buzz(self,19)
+				boost=maxf(boost,.55)
+				reward("TRIPLE SKY" if rings_hit==3 else "SKY RING",800 if rings_hit==3 else 260)
 	if s>=1336 and s<1352:
 		on_gap=true
 		if height<.1 and not gap_failed:
@@ -847,7 +880,32 @@ func junctions(prev):
 		if not gap_failed: reward("GAP CLEAR",350)
 	stars=int(sea_done)+int(sky_done)+int(route==4)
 
+func interchange_hint():
+	if route==0:
+		if s>=2880 and s<3000: return "左轨上港城高架   /   直行进隧道    %d m"%ceili(3000-s)
+		if s>=3978 and s<4056: return "右轨上跨海桥   /   直行走崖岸    %d m"%ceili(4056-s)
+		if Track.crest(s) and air<=0: return "中线起跳接粉轨"
+		if Track.pipe(s,true) and not grind: return ("左墙" if Track.flank(s)<0 else "右墙")+"   /   跳起按住漂移"
+	elif route==5 and s<3260:
+		if spins<=city_spins: return "跳起做特技并落地   /   解锁极光线"
+		if 3260-s<speed*.55 and air<=0: return "右轨现在起跳！"
+		return "极光线已解锁   /   右轨起跳    %d m"%ceili(3260-s)
+	elif route==6:
+		for gate in Track.Layout.RINGS:
+			var gap=gate[0]-s
+			if gap<=0: continue
+			var dir=["左","中","右"][gate[1]+1]
+			return "%s轨起跳！"%dir if gap<speed*.56 and air<=0 else "%s轨跳环  %d m    /    %d OF 3"%[dir,ceili(gap),rings_hit]
+		return "极光线   /   命中 %d OF 3   /   回到高架"%rings_hit
+	elif route in [5,7]:
+		var mid=(Track.START[route]+Track.STOP[route])*.5
+		if mid-60<s and s<=mid+57: return ("向左" if route==5 else "向右")+"起跳回主线   /   直行留在桥上" if can_drop() else "前方立交   /   准备跳回主线"
+	return ""
+
 func route_hint():
+	if s>=2880 and not wall and not dropping:
+		var guidance=interchange_hint()
+		if guidance!="": return guidance
 	if wall:
 		var run=Track.section(s)
 		if run.is_empty(): return ""
@@ -869,7 +927,7 @@ func route_hint():
 		if s<deck+47 and air==0: return "自由滑行   /   "+("向右对准跳台  >>" if Track.kicker(deck)>0 else "<<  向左对准跳台")
 		if air>0: return "横滑侧翻    /    上滑空翻"
 	if dropping: return "空中切轨    /    瞄准落点"
-	if can_drop(): return "跳起向左拨    /    飞跃回主线"
+	if can_drop(): return "跳起向右拨回主线" if route==7 else "跳起向左拨回主线"
 	if route in [1,2,3]:
 		var mid=(Track.START[route]+Track.STOP[route])*.5
 		if mid-42<s and s<mid+6: return "前方交叉    /    准备跳回主线"
@@ -917,7 +975,7 @@ func reward(t,points):
 	chain+=1
 	peak=maxi(peak,chain)
 	combo_time=2.5
-	var earned=points*mini(chain,10)*(2 if route in [2,3] else 1)
+	var earned=points*mini(chain,10)*Track.multiplier(route)
 	score+=earned
 	last_points=earned
 	power=minf(100,power+4)
@@ -960,7 +1018,7 @@ func _physics_process(dt):
 	if ride.braking and ride.target!=0: ride.distance=absf(ride.target)-s
 	upcoming=999
 	for barrier in Track.HURDLES:
-		if barrier>s:
+		if route==0 and barrier>s:
 			upcoming=barrier-s
 			break
 	var obstacle_resolved=false
@@ -1064,7 +1122,7 @@ func update_view(dt):
 		var envelope=smoothstep(0,.20,minf(phase,1.0-phase))
 		extent=maxf(extent,lerpf(1.65,4.37,envelope))
 	var run=Track.section(s,12)
-	if not run.is_empty() and height<5.5 and transfer*run[2]<=0:
+	if route==0 and not run.is_empty() and height<5.5 and transfer*run[2]<=0:
 		# Shift the model inwards as it turns broadside, without changing lane input.
 		var proximity=smoothstep(run[0]-12,run[0]-5,s)*(1.0-smoothstep(run[1]+5,run[1]+12,s))
 		var spacing=right.dot(Track.point(s,0,1)-Track.point(s,0))
@@ -1138,7 +1196,7 @@ func update_view(dt):
 			var show=Track.detail_visible(cell*Track.CHUNK_LENGTH,i,eco)
 			if chunks[i].visible!=show: chunks[i].visible=show
 	for k in range(1,Track.START.size()):
-		var enabled=(dropping and k==from_line) or k==1 or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
+		var enabled=(dropping and k==from_line) or k in [1,5,6,7] or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
 		branches[k].visible=enabled
 	for i in range(cursor,items.size()):
 		var a=items[i]

@@ -4,7 +4,9 @@ extends RefCounted
 # the change in horizontal track tangent over 22 m on each side of the apex.
 const CORNERS=[
 	preload("res://src/world/track.gd").CORNERS,
-	[404,-523],[820,-948,1060],[1494,-1627],[-2028,2116]]
+	[404,-523],[820,-948,1060],[1494,-1627],[-2028,2116],
+	[-3092,3210,-3372,3516,-3704,3832],[3324,-3440,3568],
+	[4144,-4260,4392,-4512,4656,-4776,4900]]
 const PERFECT=5.4
 const GOOD=12.0
 const LEAD=44.0
@@ -252,7 +254,7 @@ func step(g,dt):
 		safe=false
 	if braking or g.wall or g.grind or g.manual or g.spinning or g.dropping:
 		g.combo_time=2.5
-		g.score+=(6 if g.grind and g.sweet else 2)*(2 if g.route in [2,3] else 1)
+		g.score+=(6 if g.grind and g.sweet else 2)*g.Track.multiplier(g.route)
 	else:
 		g.combo_time=maxf(0,g.combo_time-dt)
 		if g.combo_time==0: g.chain=0
@@ -467,7 +469,8 @@ func shift(g,dt):
 	hop=maxf(0,hop-dt)
 
 func propulsion(g,dt):
-	var base=34+g.s*.003
+	var base=34+minf(g.s,3200)*.003
+	if g.route in [5,6,7]: base+=6 if g.route==6 else 4
 	if g.s>=2112 and g.route==0:
 		var slope=(g.Track.elevation(g.s+2)-g.Track.elevation(g.s-2))*.25
 		base+=clampf(-slope*48,-5,9)

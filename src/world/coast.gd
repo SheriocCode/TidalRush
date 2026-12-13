@@ -6,14 +6,14 @@ func branch(k):
 	wrapping=true
 	bent=true
 	var sky=k in [2,3]
-	var tint="46ffe8" if k==1 else "ff819b"
+	var tint="46ffe8" if k in [1,5] else GOLD if k==7 else "ff819b"
 	for d in range(Track.START[k],Track.STOP[k],4):
 		var z=-d-2
 		var idx=int(d/4.0)
 		var col=PALETTE[idx%7] if sky else tint
 		var departing=d-Track.START[k]<40
 		var merging=Track.STOP[k]-d<=40 and k!=4
-		var lead=4 if k==4 or merging else -4
+		var lead=4*Track.Layout.ENTRY[k]*(-1 if merging else 1)
 		var narrow=departing or merging
 		var middle=lead if narrow else 0
 		var width=1.8 if narrow else 5.85
@@ -26,6 +26,28 @@ func branch(k):
 			if not narrow and idx%4==0:
 				box(i*5.85,1,z,.2,2,.3,INK)
 				box(i*5.85,2,z,.25,.6,.35,col)
+		if k>=5 and not narrow:
+			if k==6:
+				for side in [-1,1]:
+					box(side*5.44,.05,z,.44,.06,4,PALETTE[int(idx/3)%7])
+			if k==5 and d>=3212 and d<3260 and idx%3==0:
+				for wing in [-1,1]: box(4+wing*.45,.22,z,1.26,.1,.36,"ff49ac")
+			if k==7 and d>=4180 and d<=4860:
+				var phase=fposmod(d-4180,136)/136.0
+				var height=3+18*pow(2*phase-1,2)
+				for side in [-1,1]:
+					box(side*7.6,height,z,.52,.65,4.25,RED)
+					if idx%2==0: box(side*7.6,height*.5,z,.21,height,.24,ICE)
+					if phase==0:
+						box(side*7.6,10,z,1.65,25,2.2,RED)
+						box(side*7.6,21,z,1.9,.95,2.44,ICE)
+				if phase==0:
+					box(0,17,z,16.5,1.85,2.2,RED)
+					box(0,16,z,16.5,.24,2.3,INK)
+			if k in [5,7] and idx%10==0 and absf(Track.offset(d,k).x)>24:
+				var depth=Track.offset(d,k).y+Track.elevation(d)+9
+				box(0,-depth*.5,z,3.2,depth,3.4,"465279")
+				box(0,-1.52,z,11.8,1.46,3.7,INK)
 		if sky and not narrow and idx%9==0:
 			for j in 11:
 				var a=PI*j/10
@@ -37,6 +59,13 @@ func branch(k):
 				for j in 5: box(i*9,3+j*.53,z,8-j*1.3,.61,12-j,INK)
 				for j in 4: box(i*5.95,1.6,z-3+j*2,.16,1.6,1.45,GOLD)
 				box(i*5,3,z,.85,1.35,.85,RED)
+	if k==6:
+		for gate in Track.Layout.RINGS:
+			for i in 18:
+				var a=TAU*i/18
+				box(gate[1]*4+3.35*cos(a),5.8+3.35*sin(a),-gate[0],.34,1.04,.33,GOLD if i%3 else ICE,a)
+			for step in 4:
+				box(gate[1]*4,.2,18+step*4-gate[0],2.66,.06,.85,GOLD if step<2 else "ff408f")
 	if k==4:
 		box(0,-.5,-2152,25,.8,24,"49ebda")
 		for i in [-1,1]:
@@ -129,6 +158,40 @@ func blossom(x,y,z,size,tint):
 # Both layers use the same vertices and RNG pass. No duplicate road surface.
 var world_batch=preload("res://src/visuals/mesh_builder.gd").new()
 
+func district(d,n):
+	var z=-d
+	for span in Track.Layout.GALLERIES:
+		if d<span[0] or d>=span[1]: continue
+		# Open sea side, continuous overhead roof above a full jump and camera arm.
+		world_batch.box(0,16,z,19,1.22,4,"263663")
+		world_batch.box(9,7.5,z,1,16,4,"414674")
+		if n%3==0:
+			for sign_x in [-1,1]:
+				world_batch.box(8.6*sign_x,7.5,z,.82,16,.86,INK)
+				world_batch.box(8.12*sign_x,7.5,z,.12,16,.73,"42ffe3")
+			world_batch.box(0,15.25,z,17.1,.24,.92,ICE)
+		world_batch.box(8.32,2.35,z,.21,.53,4,"fa4693")
+	if d>=3000 and d<3900 and n%6==0:
+		# Port cranes on an independent quay, clear of both viaducts.
+		var x=80
+		world_batch.box(x,-4,z,29,7,24,"324374")
+		for i in 3:
+			world_batch.box(x-8,1+i*3,z,5.2,2.9,17,PALETTE[(int(d/24)+i)%7])
+		if int(d/24)%4==0:
+			for side in [-1,1]: world_batch.box(x+side*3,11,z,1.3,24,2,GOLD,-side*.21)
+			world_batch.box(x-7,23,z,34,1.5,2.35,GOLD)
+			world_batch.box(x-19,18,z,.2,10,.25,INK)
+			world_batch.box(x-19,13,z,4,2,6,RED)
+	if d>=4070 and d<4960 and n%4==0:
+		var h=13+9*sin(d*.027)
+		for tier in 3:
+			world_batch.box(81+tier*4,h*.5-7+tier*4,z,32-tier*6,h+7,18,["33476c","497287","25bd97"][tier])
+	if n%3==0 and ((d>=2936 and d<3000) or (d>=3992 and d<4056)):
+		var dir=-1 if d<3000 else 1
+		world_batch.box(dir*7.5,3.2,z,2.5,2.9,.31,INK)
+		for j in [-1,1]: world_batch.box(dir*7.5,3.2+j*.45,z+.21,.36,1.67,.18,"46ffe8" if dir<0 else GOLD,-dir*j*.8)
+		world_batch.box(dir*7.5,1,z,.34,2,.32,INK)
+
 func segment(s):
 	world_batch.wrapping=true
 	world_batch.bent=true
@@ -136,6 +199,7 @@ func segment(s):
 	bent=true
 	for n in 12:
 		var z=-s-n*4-2
+		if -z>=2880: district(-z,n)
 		if 1336<=-z and -z<1352: continue
 		if 156<=-z and -z<280:
 			world_batch.box(-4,2.48,z,.52,.48,4,"0791c9")
@@ -220,7 +284,7 @@ func segment(s):
 				world_batch.box(i*6,3,z,.24,1,.28,GOLD)
 			world_batch.box(0,10.86,z,12.25,.25,.35,INK)
 			for i in [-4,0,4]: world_batch.box(i,10.55,z,1.7,.32,.22,"42446b")
-		if n%3==0:
+		if n%3==0 and (-z<3000 or -z>=4960 or (-z>=3900 and -z<4070)):
 			var clear=(300<=-z and -z<620) or (666<=-z and -z<1100) or -z>1380
 			var x=rng.randf_range(14,27)+(50 if clear else 0)
 			if -z>=1080 and -z<1350: x+=9
@@ -283,7 +347,7 @@ func segment(s):
 				world_batch.box(u,v+1.2,-s+1,2.6,.23,2.2,ICE)
 		world_batch.box(x,20,-s,4,4,3,RED,PI/4)
 		world_batch.box(x,20,-s+1.7,2.6,2.6,.6,GOLD,PI/4)
-	if s%240==0 and s not in [480,720,1440]:
+	if s<2880 and s%240==0 and s not in [480,720,1440]:
 		var x=Track.road(s)-48
 		world_batch.box(x,-6,-s,15,6,12,"6382a1")
 		for j in 6: world_batch.box(x,-2+j*3,-s,5-j*.37,3,5-j*.37,ICE if j%2 else RED)

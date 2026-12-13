@@ -34,14 +34,14 @@ func route_map():
 	draw_circle(origin,84,Color("101633d9"))
 	draw_arc(origin,60,0,TAU,60,Color("8193bd"),5,true)
 	draw_arc(origin,60,-PI/2,-PI/2+TAU*minf(1,g.s/g.END),60,mint,5,true)
-	for k in range(1,5):
+	for k in range(1,g.Track.START.size()):
 		if k in [2,3] and not (g.sky_ready or g.route==k): continue
 		if k==4 and not g.spring_key: continue
 		var pts=PackedVector2Array()
 		for i in 25:
 			var d=lerpf(g.Track.START[k],g.Track.STOP[k],i/24.0)
 			pts.append(origin+Vector2.from_angle(TAU*d/g.END-PI/2)*(60+g.Track.offset(d,k).x*.46))
-		draw_polyline(pts,[mint,mint,lemon,lemon,pink][k],4,true)
+		draw_polyline(pts,[mint,mint,lemon,lemon,pink,mint,pink,lemon][k],4,true)
 	var player=origin+Vector2.from_angle(TAU*g.s/g.END-PI/2)*(60+g.Track.offset(g.s,g.route).x*.46)
 	draw_circle(player,9,navy)
 	draw_circle(player,6,Color.WHITE)
@@ -295,7 +295,7 @@ func race_hud():
 	label(191,85,"KM/H",18,lemon,false,5)
 	slab(52,103,191,5,navy)
 	slab(52,103,191*minf(1,speed/220.0),5,mint if g.boost>0 else lemon)
-	label(52,137,["海风环线","跨海支线","虹光线  x2","虹光线  x2","温泉秘境"][g.route]+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
+	label(52,137,g.Track.Layout.TITLES[g.route]+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
 	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
 	if g.sky_ready and g.s<1400: label(52,201,"虹光线已开启",18,lemon,false,5)
 	var end=2140 if g.route==4 else g.LIMITS[g.practice]
@@ -305,7 +305,7 @@ func race_hud():
 	slab(a-4,43,340,12,navy)
 	slab(a,46,332,6,Color.WHITE)
 	slab(a,46,maxf(1,332*prog),6,mint)
-	for d in [320,680,1120,1400,1920,2216,2536]:
+	for d in [320,680,1120,1400,1920,2216,2536,3000,3260,4056]:
 		if d<start or d>end: continue
 		var center=Vector2(a+6+(d-start)*332.0/(end-start),49)
 		for radius in [12,7]:
@@ -339,6 +339,8 @@ func hit(p):
 		var dx=maxf(0,w-1280)*.22+72
 		if g.mode_select:
 			if p.y<130: return 10
+			for j in 2:
+				if Rect2(dx+575,135+j*113,470,105).has_point(p): return 18+j
 			for i in 6:
 				if Rect2(dx-35,132+85*i,595,84).has_point(p): return [16,12,13,14,15,17][i]
 			return -2
@@ -369,7 +371,7 @@ func _draw():
 		slab(56,52,143,52,navy)
 		label(130,87,"<   主界面",22,mint,true)
 		slab(x-202,113,404,41,pink)
-		label(x,143,("练习   /   "+NAMES[g.practice]) if g.practice else ("ROUTE   %d / 3     •     %d M"%[g.stars,int(g.s)] if g.state==g.State.FINISHED else "01   /   SHIO BAY     •     2.88 KM"),22,Color.WHITE,true)
+		label(x,143,("练习   /   "+NAMES[g.practice]) if g.practice else ("ROUTE   %d / 3     •     %d M"%[g.stars,int(g.s)] if g.state==g.State.FINISHED else "01   /   SHIO BAY     •     5.184 KM"),22,Color.WHITE,true)
 		var title=["TIDAL RUSH","","PAUSED","ONSEN" if g.route==4 else "FINISH"][g.state]
 		label(x,303,title,139,lemon,true,26)
 		label(x,301,title,139,Color.WHITE,true,15)
@@ -396,6 +398,8 @@ func _draw():
 		label(x,h-132,["点击发车   >>","","继续行驶   >>","再来一趟   >>"][g.state],34,navy,true)
 		if g.state==g.State.FINISHED and g.practice:
 			var tip=TIPS[g.practice]
+			if g.practice==7: tip="港城高架 %s    /    极光线 %s    /    跳环 %d OF 3"%["✓" if g.city_taken else "—","✓" if g.aurora_taken else "—",g.rings_hit]
+			if g.practice==8: tip="跨海大桥 %s    /    飞跃回主线 %d"%["✓" if g.bridge_taken else "—",g.transfers]
 			if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
 			if g.practice==5:
 				var e=g.ride.exit_error
@@ -412,8 +416,8 @@ func _draw():
 		return
 	race_hud()
 
-const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙"]
-const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨"]
+const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙","港城三层立交","跨海大桥"]
+const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨","左轨上高架，特技落地后右跳","右轨上桥，交叉处向右跳回主线"]
 
 func front():
 	var dx=maxf(0,w-1280)*.22+72
@@ -439,6 +443,12 @@ func front():
 			label(dx+106,y+35,NAMES[i],27,Color.WHITE)
 			label(dx+106,y+63,TIPS[i],19,mint)
 			label(dx+505,y+55,">",28,lemon,true)
+		for j in 2:
+			var y=135+j*113
+			slab(dx+580,y+6,464,96,mint if j==0 else lemon)
+			slab(dx+574,y,464,96,navy)
+			label(dx+596,y+42,"0%d    "%(j+7)+NAMES[j+7],26,lemon)
+			label(dx+596,y+76,TIPS[j+7],19,Color.WHITE)
 		label(dx,678,"练习成绩不计入环线纪录",20,Color.WHITE,false,4)
 		return
 	var u=g.updates
@@ -447,7 +457,7 @@ func front():
 	if u.available:
 		slab(w-351,105,299,43,navy)
 		label(w-195,134,"Android  /  %.1f MB"%(u.apk_bytes/1048576.0),18,Color.WHITE,true)
-	label(dx+6,93,"SHIO BAY    /    01      +      2.88 KM",19,mint)
+	label(dx+6,93,"SHIO BAY    /    01      +      5.184 KM",19,mint)
 	slab(dx+4,113,64,6,pink)
 	slab(dx+78,113,193,6,Color("345582"))
 	for i in 2:

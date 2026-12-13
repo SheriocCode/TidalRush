@@ -150,6 +150,7 @@ func test_flight():
 func smoke_test():
 	test_flight()
 	test_routes()
+	test_interchanges()
 	start()
 	action(1,0)
 	action(3,1)
@@ -187,7 +188,7 @@ func smoke_test():
 	for i in 30: _physics_process(1.0/60)
 	assert(perfect==1 and hits==0)
 	start()
-	for i in 6500:
+	for i in 11000:
 		if upcoming>14 and upcoming<17 and air==0: action(2,1)
 		_physics_process(1.0/60)
 		if state==State.FINISHED: break
@@ -257,3 +258,67 @@ func test_riding():
 	for i in 67: _physics_process(1.0/60)
 	assert(spins==2 and ride.best_line==2)
 	print("RAIL AND AIR TESTS OK")
+
+func test_interchanges():
+	for k in [5,6,7]:
+		var parent=5 if k==6 else 0
+		for d in [Track.START[k],Track.STOP[k]]:
+			assert(Track.point(d,k).distance_to(Track.point(d,parent))<.01)
+		var mid=(Track.START[k]+Track.STOP[k])*.5
+		assert(Track.point(mid,k).y-Track.point(mid,parent).y>15)
+	assert(Track.point(3460,6).y>38)
+	scenario(2990,-1)
+	advance_to(3190)
+	assert(route==5)
+	action(1,7)
+	advance_to(3210)
+	action(1,7)
+	advance_to(3245)
+	jump()
+	advance_to(3262)
+	assert(route==5 and not aurora_taken)
+	advance_to(3472)
+	assert(can_drop())
+	jump()
+	action(0,7)
+	advance_to(3610)
+	assert(route==0 and transfers==1)
+	begin_stage(7)
+	action(0,7)
+	advance_to(3070)
+	assert(route==5)
+	jump()
+	ride.aerial(self,1)
+	advance_to(3150)
+	assert(spins==1)
+	action(1,7)
+	advance_to(3170)
+	action(1,7)
+	advance_to(3244)
+	jump()
+	advance_to(3265)
+	assert(route==6 and aurora_taken)
+	advance_to(3304)
+	for ring in Track.Layout.RINGS:
+		while lane!=ring[1]:
+			action(1 if lane<ring[1] else 0,7)
+			advance_to(s+11)
+		advance_to(ring[0]-20)
+		jump()
+		advance_to(ring[0]+30)
+	assert(rings_hit==3)
+	advance_to(3662)
+	assert(route==5)
+	advance_to(3930)
+	assert(route==0)
+	for dive in [false,true]:
+		scenario(4046,1)
+		advance_to(4528)
+		assert(route==7 and bridge_taken and can_drop())
+		if dive:
+			jump()
+			action(1,7)
+			assert(dropping and lane==1)
+		advance_to(4982)
+		assert(route==0 and transfers==int(dive))
+	print("INTERCHANGE PASS")
