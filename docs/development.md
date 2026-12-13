@@ -8,7 +8,7 @@ Main.tscn 的根节点挂载 game.gd。节点维护本局状态，接收输入�
 
 ## 地图资源
 
-轨迹计算在 src/world/track.gd，几何生成在 src/world/coast.gd。assets/world/bay.res 是提交到工程的预烘焙网格，启动时优先读取。单独改车体、界面或音频不需要烘焙。修改轨迹或场景几何后，在 Godot 完成首次导入后运行以下命令。godot 表示本机的 Godot 4.6.1 控制台程序。
+轨迹计算在 src/world/track.gd，几何生成在 src/world/coast.gd。assets/world/bay.res 是提交到工程的预烘焙网格，首项名称和 Track.CACHE_VERSION 一致时直接读取，版本不符时走程序生成路径。改动分块几何时更新版本标记。打包脚本在隔离目录重新烘焙，导出已通过测试的缓存。单独改车体、界面或音频不需要烘焙。修改轨迹或场景几何后，在 Godot 完成首次导入后运行以下命令。godot 表示本机的 Godot 4.6.1 控制台程序。
 
 ~~~sh
 godot -- uncached

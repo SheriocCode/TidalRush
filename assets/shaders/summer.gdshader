@@ -30,6 +30,8 @@ void sky() {
 		float k=floor(u);
 		float variation=cos(k*2.61799388);
 		vec2 p=vec2((fract(u)-.5)*.72,(y-.042-.018*variation)/(.73+.31*variation));
+		// Break the cloud edge into smaller sunlit lobes, retaining the ink rim.
+		p.y+=.008*sin(48.*p.x+variation)+.005*sin(97.*p.x-variation);
 		float cloud=cumulus(p);
 		if(cloud<.00042) {
 			col=vec3(.055,.21,.54);
@@ -42,7 +44,10 @@ void sky() {
 		float streak=y-.28-.055*sin(3.*a);
 		if(abs(streak)<.006*max(0.,sin(8.*a)) || abs(streak-.024)<.0025*max(0.,sin(7.*a))) {col=vec3(.88,.99,1.);}
 		float ridge=.031+.025*abs(sin(13.*a))+.016*sin(31.*a)+.009*cos(63.*a);
-		if(y<ridge) {col=vec3(.31,.64,.9);}
+		if(y<ridge) {
+			col=vec3(.29,.59,.88);
+			if(y>ridge*.75+.008*sin(38.*a)) {col=vec3(.52,.77,.98);}
+		}
 		if(y<.014+.018*sin(21.*a)+.012*cos(42.*a)) {col=vec3(.15,.49,.74);}
 		if(y<-.012) {col=vec3(.1,.73,.9);}
 	}

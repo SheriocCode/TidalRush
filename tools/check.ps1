@@ -47,14 +47,14 @@ Write-Output $work
 Push-Location -LiteralPath $stage
 try {
     Invoke-RushCheck 'import' @('--import') 'Godot Engine'
+    Invoke-RushCheck 'uncached' @('-s','tests/run_lap.gd','--quit-after','4','--','uncached') 'FINISH TEST OK'
+    Invoke-RushCheck 'bake' @('-s','tools/bake.gd') 'BAKE 0'
     Invoke-RushCheck 'boot' @('--quit-after','6') 'Godot Engine'
     Invoke-RushCheck 'lap' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
     Invoke-RushCheck 'touch' @('-s','tests/handling.gd','--quit-after','4') 'PRACTICE PASS'
     Invoke-RushCheck 'input' @('-s','tests/multitouch.gd','--quit-after','4') 'MULTITOUCH TEST PASSED'
     Invoke-RushCheck 'flow' @('-s','tests/flow.gd','--quit-after','6') 'FLOW PASS'
     Invoke-RushCheck 'updates' @('-s','tests/updates.gd','--quit-after','6') 'UPDATES PASS'
-    Invoke-RushCheck 'bake' @('-s','tools/bake.gd') 'BAKE 0'
-    Invoke-RushCheck 'rebaked' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
     # Keep the freshly validated mesh in the isolated export directory.
     if ($Android) {
         $apk = Join-Path $stage 'dist/TidalRush-debug.apk'

@@ -1,8 +1,12 @@
 # 潮汐快线 · Tidal Rush
 
-Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.9
+Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.10
 
 用 Godot 导入根目录的 `project.godot`，等待资源导入完成后按 F5。入口为 `scenes/Main.tscn`。开始练习可选「漂移接磨轨」。操作和调校依据见[驾驶指南](docs/handling.md)。
+
+## 1.10 海风商店街
+
+沿海楼房加入阳台、檐影和分色遮阳篷，列车增加雨刷、门框和 01 方向牌。赛道几何与沿线装饰一起烘焙，触控与计分沿用 1.9。工作区的旧缓存若与 Track.CACHE_VERSION 不匹配，F5 会直接生成地图。发布脚本自动在独立目录烘焙。
 
 ## 1.9 夏日海岸
 
@@ -51,7 +55,7 @@ Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.9
 ./tools/check.ps1 -Godot 'E:\develop\Godot_v4.6.1\Godot_v4.6.1-stable_win64_console.exe'
 ~~~
 
-脚本生成源码快照，在独立目录中导入、启动、跑整圈和双指测试，再重新烘焙并跑第二次整圈。全部通过后，源码包写入 `dist/TidalRush-Source.zip`。脚本不会替换工作区的地图缓存。日志保存在本次检查输出的目录中。
+脚本生成源码快照，在独立目录中导入、跑程序生成地图的整圈测试，再烘焙新地图，检查启动、整圈和双指操作。全部通过后，源码包写入 `dist/TidalRush-Source.zip`。脚本不会替换工作区的地图缓存。日志保存在本次检查输出的目录中。
 
 配置好 Android SDK、JDK、调试签名和 Godot 导出模板后，运行 `./tools/check.ps1 -Android`，额外生成 `dist/TidalRush-debug.apk`。当前开发机可用 `./tools/check.ps1 -Android -LocalTemplate`，依赖本机已有的调试模板和签名工具。该模式只修改临时副本里的导出预设。
 

@@ -84,16 +84,15 @@ func shop(x,h,z,style):
 	for edge in [[a,b],[end,c]]:
 		panel(edge[0],edge[1],0,-3,.012,h+3,INK)
 		panel(edge[0],edge[1],.988,-3,.012,h+3,INK)
-		panel(edge[0],edge[1],0,h-.52,1,.51,"67618d")
+		panel(edge[0],edge[1],0,h-.52,1,.36,"67618d")
 		panel(edge[0],edge[1],0,h-.16,1,.15,INK)
+	# Move glazing towards the approaching train along the track tangent.
+	var pane=(Track.point(-z-5.7,0,x)-Track.point(-z-5.6,0,x)).normalized()*.045
 	for floor_idx in int(h/2.8):
 		var y=h-floor_idx*2.8-2.38
 		for col in 3:
 			var u=.057+col*.313
 			panel(end,c,u,y,.247,1.59,INK)
-			
-			# Move glazing towards the approaching train along the track tangent.
-			var pane=(Track.point(-z-5.7,0,x)-Track.point(-z-5.6,0,x)).normalized()*.045
 			panel(end+pane,c+pane,u+.012,y+.13,.104,1.3,"1b537b")
 			panel(end+pane,c+pane,u+.128,y+.13,.104,1.3,"4794b5")
 			panel(end,c,u-.017,y-.15,.282,.14,ICE)
@@ -102,7 +101,7 @@ func shop(x,h,z,style):
 			box(x-5.91,y+.17,z,.11,.43,9.66,ICE)
 			box(x-5.92,y+.51,z,.14,.095,9.7,INK)
 			for k in 5: box(x-5.92,y+.36,z-4.72+k*2.36,.10,.32,.08,INK)
-	# Striped canvas and a projecting station flag.
+	# Striped canvas and rooftop fittings.
 	box(x-5.72,1.34,z,1.49,.16,8.6,INK,.18)
 	for k in 9:
 		var tint=accent if k%2==0 else ICE

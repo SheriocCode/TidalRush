@@ -34,6 +34,7 @@ jobs:
             grep -Fq "$marker" "$RUNNER_TEMP/run.log"
           }
           check "Godot Engine" --import
+          check "FINISH TEST OK" -s tests/run_lap.gd --quit-after 4 -- uncached
           check "BAKE 0" -s tools/bake.gd
           check "Godot Engine" --quit-after 6
           check "FINISH TEST OK" -s tests/run_lap.gd --quit-after 4
