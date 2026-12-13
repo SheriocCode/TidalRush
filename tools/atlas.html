@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐快线 · 线路工坊</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d151f;color:#e7f1ff;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden;--mint:#4fe5cc;--line:#2d3a48}header,nav,.row,footer{display:flex;align-items:center;gap:10px}header{height:64px;padding:0 20px;border-bottom:1px solid var(--line)}b{font-weight:800}em{font:bold italic 21px Arial;letter-spacing:-1px;color:var(--mint)}small,.muted{color:#98afc7;font-size:12px}.space{flex:1}button,input,select,textarea{font:inherit;color:inherit;background:#192633;border:1px solid #344458;padding:8px 11px;border-radius:6px;min-width:0}button{cursor:pointer}button:hover,.on{color:var(--mint);border-color:var(--mint)}.primary{color:#062420;background:var(--mint);border:0;font-weight:bold}.primary:hover{color:#071c23;background:white}main{display:grid;grid-template-columns:265px 1fr 260px;height:calc(100dvh - 64px)}aside{padding:15px;overflow:auto;scrollbar-width:thin;scrollbar-color:#334455 transparent}aside:first-child{border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px}aside:last-child{border-left:1px solid var(--line)}section{position:relative;overflow:hidden;background:#143443}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}nav,footer,#badge,#help{position:absolute;background:#0b1521ee;border:1px solid #33495b;padding:8px;border-radius:10px}nav{top:14px;left:14px;gap:4px}nav button{padding:6px 11px}footer{left:14px;right:14px;bottom:14px}#track{flex:1}#distance{width:78px}#badge{left:14px;top:76px;pointer-events:none;padding:10px 15px}#badge b{font-size:18px}#help{bottom:80px;left:14px;color:#c7dcef;font-size:12px;pointer-events:none}#list{overflow:auto;flex:1}#list button{background:none;border:none;border-radius:0;border-bottom:1px solid #223040;display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:12px 4px}#list button.on{background:#183a40;border-left:3px solid var(--mint);padding-left:8px}h3{font-size:13px;letter-spacing:1px;color:#a9c2d8;margin:0 0 10px}hr{border:none;border-top:1px solid var(--line);margin:16px 0}input{accent-color:var(--mint)}label{display:block;margin:6px 0}textarea{width:100%;resize:vertical;height:82px;margin:8px 0}code{font-size:12px;color:var(--mint);overflow-wrap:anywhere}#info{font-size:17px}#source{display:block;margin:5px 0 8px}#loading{position:absolute;inset:0;background:#12202e;display:grid;place-items:center;text-align:center;z-index:4}#notice{font-size:12px;color:#ffd665}#pinName{width:100%}#pins{margin-top:9px}#pins button{padding:5px 8px}#pins .row{margin:5px 0}#pins .space{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}#stats{font-variant-numeric:tabular-nums}#tour{width:72px}#file{display:none}@media(max-width:1100px){main{grid-template-columns:210px 1fr 211px}aside{padding:10px}#help{display:none}header small{display:none}}@media(max-width:810px){main{grid-template-columns:170px 1fr}aside:last-child{position:absolute;right:0;background:#0d151f;top:64px;bottom:0;width:234px;display:none}aside.open:last-child{display:block}header{padding:0 8px}header b,#stats{display:none}nav{flex-wrap:wrap}nav button{padding:4px}footer{gap:4px}#distance{width:65px}}
+</style>
+<header><em>TIDAL / ATLAS</em><b>线路工坊</b><small id="stats"></small><span class="space"></span><button id="manage">资源笔记</button><button id="imp">导入</button><input type="file" id="file" accept=".json"><button id="exp">导出清单</button></header>
+<main><aside><h3>定位资源</h3><input id="search" placeholder="搜索街区、轨道或文件"><select id="kind"><option value="">全部类别</option></select><div id="list"></div><small id="count"></small></aside>
+<section><canvas id="map"></canvas><nav><button id="all">全图</button><button id="top">俯视</button><button id="orbit">环视</button><button id="ride">车头</button><button id="tour" class="primary">巡航</button></nav>
+<div id="badge"><small id="zone"></small><br><b id="position"></b></div><div id="help">左拖旋转 · 右拖平移 · 滚轮缩放 · 双击定位最近线路 · WASD 飞行 · Q/E 升降</div>
+<footer><input id="track" type="range" min="0" step="1"><input id="distance" type="number" min="0">m <select id="line"></select></footer><div id="loading">正在解压 Godot 网格…</div></section>
+<aside id="side"><h3>显示图层</h3><div id="layers"></div><hr><h3>资源来源</h3><b id="info"></b><code id="source"></code><small id="detail"></small><hr><h3>位置收藏与标注</h3><input id="pinName" placeholder="标记名称"><textarea id="memo" placeholder="例如：入口护栏向外移 0.5 米"></textarea><button class="primary" id="save">保存当前位置</button><div id="notice"></div><div id="pins"></div><hr><small>笔记仅保存在浏览器，换版本前请导出。清单包含资源索引和标注，不改写游戏工程。</small></aside></main>
+<script>
+'use strict'
+const D=/*ATLAS_DATA*/null
+const $=id=>document.getElementById(id), el=(tag,txt)=>{let n=document.createElement(tag);n.textContent=txt;return n}
+const C=$('map'),gl=C.getContext('webgl2',{antialias:true,alpha:false}),PI=Math.PI
+const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,k)=>a.map(v=>v*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1)),clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
+const up=[0,1,0],layers=['地形、建筑与主轨','轨枕与近景细节','支线桥面','磨轨与弹射标','线路高亮','障碍与收集点'],enabled=[true,true,true,true,true,true],batches=[],items=[]
+let dist=0,line=0,mode='all',yaw=0,pitch=1.12,range=4400,target=[-D.radius,0,0],playing=false,dirty=true,chosen=null,cam,frame=0
+function point(d,k=line){let points=D.paths[k],t=clamp((d-D.start[k])/4,0,points.length-1),i=Math.floor(t);return add(points[i],mul(sub(points[Math.min(points.length-1,i+1)],points[i]),t-i))}
+function item(name,kind,d,end,src='coast',branch=0,lane=0){items.push({lane,name,kind,d,end,branch,src:'src/world/'+src+'.gd'})}
+D.districts.forEach(([d,n],i)=>item(n,'街区',d,D.districts[i+1]?.[0]||D.length,d>=5184?'highlands':'coast'))
+D.titles.forEach((n,k)=>{item(n,'线路',D.start[k],D.stop[k],'track',k);$('line').append(new Option(n,k))})
+D.runs.forEach(([d,z,f])=>item((f>0?'右':'左')+'墙 · 磨轨','特技',d,z))
+D.decks.forEach(d=>item('跳台','特技',d,d+108))
+D.tunnels.forEach(([d,z])=>item('隧道穿线','地形',d,z,d>=5184?'highlands':'coast'))
+for(let [d,n] of [[144,'海湾摩天轮'],[1008,'远洋客轮'],[1728,'朱塔'],[2052,'温泉鸟居'],[2448,'风车群'],[3216,'港口塔'],[4056,'跨海桥'],[8850,'星钟大钟楼'],[9698,'弧光双塔']])item(n,'地标',d,d,d>=5184?'highlands':[144,2052,4056].includes(d)?'coast':'landmarks',d===2052?4:d===4056?7:0)
+for(let [group,name] of [[D.snow,'雪旗'],[D.rings,'极光环'],[D.flags,'风旗'],[D.pickups,'收集点']])for(let a of group)item(name+' · '+['左','中','右'][a[1]+1],'目标',a[0],a[0],'shio_bay',group===D.flags?8:group===D.rings?6:a[2]||0,a[1])
+D.hurdles.forEach(d=>item('障碍','目标',d,d,'shio_bay'))
+items.sort((a,b)=>a.d-b.d)
+
+const palette=D.colors.map(s=>s.match(/../g).map(v=>parseInt(v,16)))
+function shader(type,src){
+ let s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\n'+src);gl.compileShader(s)
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s
+}
+function upload(pos,rgb,idx,kind,layer,branch,d){
+ const vao=gl.createVertexArray();gl.bindVertexArray(vao)
+ for(let [i,data,type] of [[0,pos,gl.FLOAT],[1,rgb,gl.UNSIGNED_BYTE]]){
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,type,i===1,0,0)
+ }
+ if(idx){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW)}
+ batches.push({vao,kind,layer,branch,d,count:idx?idx.length:pos.length/3})
+}
+async function unpack(part){
+ const [l,d,k,n,m,b]=part
+ const stream=new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
+ const a=await new Response(stream).arrayBuffer()
+ if(a.byteLength!==15*n+4*m)throw Error('网格长度异常 '+d)
+ upload(new Float32Array(a,0,n*3),new Uint8Array(a,12*n+4*m),new Uint32Array(a,12*n,m),gl.TRIANGLES,l,k,d);part[5]=''
+}
+let program
+const uniform=name=>gl.getUniformLocation(program,name)
+async function boot(){
+ if(!gl||!window.DecompressionStream)throw Error('需要支持 WebGL 2 与 gzip 的新版 Chrome 或 Edge')
+ program=gl.createProgram()
+ gl.attachShader(program,shader(gl.VERTEX_SHADER,`layout(location=0) in vec3 p;
+ layout(location=1) in vec3 color;
+ uniform vec3 eye,r,u,f; uniform float aspect,nearZ;
+ out vec3 tint,world;
+ void main(){
+ vec3 q=p-eye;float z=dot(q,f);float farZ=18000.;
+ gl_Position=vec4(dot(q,r)*1.8/aspect,dot(q,u)*1.8,z+(2.*nearZ*(z-farZ))/(farZ-nearZ),z);
+ gl_PointSize=8.;tint=color;world=q;}`))
+ gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`precision highp float;
+ in vec3 tint,world;uniform int lit;out vec4 frag;
+ void main(){vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+ float v=lit==1?(.72+.28*step(.32,dot(n,vec3(.36,.82,.44)))):1.;
+ frag=vec4(tint*v,1.);}`))
+ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ gl.useProgram(program)
+ for(let i=0;i<D.parts.length;i+=12){
+  await Promise.all(D.parts.slice(i,i+12).map(unpack))
+  $('loading').textContent='加载场景  '+batches.length+' / '+D.parts.length
+ }
+ D.paths.forEach((p,k)=>upload(new Float32Array(p.flat()),new Uint8Array(p.flatMap(()=>palette[k])),null,gl.LINE_STRIP,4,k,0))
+ for(let a of items.filter(a=>a.kind==='目标')){
+  let p=point(a.d,a.branch),dir=norm(sub(point(a.d+2,a.branch),point(a.d-2,a.branch)))
+  upload(new Float32Array(add(add(p,mul(cross(dir,up),4*(a.lane||0))),[0,2,0])),new Uint8Array(a.name==='障碍'?[255,80,87]:[255,226,57]),null,gl.POINTS,5,a.branch,a.d)
+ }
+ $('stats').textContent='v'+D.version+'   /   '+D.length+' m   /   '+D.districts.length+' 区   /   '+D.triangles.toLocaleString()+' 三角面'
+ overview();draw()
+ if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL 绘制异常')
+ $('loading').remove();document.body.dataset.ready='ok';requestAnimationFrame(tick)
+}
+function draw(){
+ const scale=Math.min(2,devicePixelRatio),w=Math.max(1,Math.round(C.clientWidth*scale)),h=Math.max(1,Math.round(C.clientHeight*scale))
+ if(C.width!==w||C.height!==h){C.width=w;C.height=h}
+ gl.viewport(0,0,w,h);gl.clearColor(.045,.147,.205,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+ const ride=mode==='ride',v=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)]
+ let eye=ride?add(point(dist-13),[0,6,0]):add(target,mul(v,range))
+ let f=norm(sub(ride?add(point(dist+18),[0,2,0]):target,eye)),r=norm(cross(f,up)),u=cross(r,f)
+ cam={eye,f,r,u}
+ for(let [name,value] of Object.entries(cam))gl.uniform3fv(uniform(name),value)
+ gl.uniform1f(uniform('aspect'),w/h);gl.uniform1f(uniform('nearZ'),ride?.13:Math.max(.1,range*.001))
+ gl.enable(gl.DEPTH_TEST);gl.uniform1i(uniform('lit'),1)
+ let surface=true
+ for(let b of batches){
+  if(!enabled[b.layer])continue
+  if(b.layer>=4&&surface){surface=false;gl.uniform1i(uniform('lit'),0);if(!ride&&range>550)gl.disable(gl.DEPTH_TEST)}
+  gl.bindVertexArray(b.vao)
+  if(b.kind===gl.TRIANGLES)gl.drawElements(b.kind,b.count,gl.UNSIGNED_INT,0)
+  else gl.drawArrays(b.kind,0,b.count)
+ }
+ dirty=false
+}
+function focus(){
+ target=point(dist);let dir=sub(point(dist+5),point(dist-5));yaw=Math.atan2(-dir[0],-dir[2]);pitch=.43;range=125;mode='orbit';dirty=true
+}
+function overview(){
+ playing=false;mode='all';yaw=0;pitch=1.21;range=2.26*D.radius*Math.max(1,C.clientHeight/C.clientWidth);target=[-D.radius,0,0];dirty=true;sync()
+}
+function sync(){
+ $('zone').textContent=D.districts.filter(a=>a[0]<=dist).at(-1)[1]+'  /  '+D.titles[line]
+ $('position').textContent=Math.round(dist)+' m   ·   Y '+point(dist)[1].toFixed(1)
+ $('line').value=line
+ for(let id of ['track','distance']){let n=$(id);n.min=D.start[line];n.max=D.stop[line];n.value=Math.round(dist)}
+ for(let id of ['all','top','orbit','ride'])$(id).classList.toggle('on',mode===id)
+ $('tour').textContent=playing?'暂停':'巡航';dirty=true
+}
+function locate(d,k=0,a=null){
+ playing=false;line=k;dist=clamp(d,D.start[k],D.stop[k]);chosen=a
+ let ride=mode==='ride'&&!a;focus();if(ride)mode='ride'
+ let i=a||items.find(i=>i.kind==='街区'&&i.d<=dist&&dist<i.end)||items[0]
+ $('info').textContent=i.name;$('source').textContent=i.src
+ $('detail').textContent=i.kind+'  /  '+i.d+(i.end>i.d?' – '+i.end:'')+' m'
+ sync()
+}
+$('all').onclick=overview
+$('top').onclick=()=>{overview();pitch=PI/2-.001;mode='top';sync()}
+$('orbit').onclick=()=>{playing=false;focus();sync()}
+$('ride').onclick=()=>{mode='ride';sync()}
+$('tour').onclick=()=>{playing=!playing;mode='ride';sync()}
+$('track').oninput=$('distance').onchange=e=>locate(+e.target.value,line)
+$('line').onchange=e=>{let k=+e.target.value;locate(k?D.start[k]:dist,k)}
+function list(){
+ let q=$('search').value.toLowerCase().trim(),k=$('kind').value,box=$('list');box.replaceChildren()
+ for(let a of items){
+  if((k&&a.kind!==k)||![a.src,a.name,a.kind,a.d].join(' ').toLowerCase().includes(q))continue
+  let b=el('button',a.name);b.append(el('small',a.d+' m'));b.classList.toggle('on',a===chosen)
+  b.onclick=()=>{locate(a.d,a.branch,a);list()};box.append(b)
+ }
+ $('count').textContent=box.childElementCount+' / '+items.length+' 项资源'
+}
+for(let k of new Set(items.map(i=>i.kind)))$('kind').append(new Option(k,k))
+$('search').oninput=$('kind').onchange=list
+layers.forEach((name,i)=>{let label=el('label',''),box=el('input','');box.type='checkbox';box.checked=true;box.onchange=()=>{enabled[i]=box.checked;dirty=true};label.append(box,' '+name);$('layers').append(label)})
+
+let drag,keys=new Set(),last=0
+function free(){playing=false;if(mode==='ride'){focus();range=17;pitch=.25}mode='orbit';sync()}
+C.oncontextmenu=e=>e.preventDefault()
+C.onpointerdown=e=>{document.activeElement.blur();C.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,e.button]}
+C.onlostpointercapture=()=>drag=null
+C.onpointermove=e=>{
+ if(!drag||!cam)return
+ let dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY,drag[2]];free()
+ if(drag[2]||e.shiftKey)target=add(target,mul(sub(mul(cam.u,dy),mul(cam.r,dx)),range/(.9*C.clientHeight)))
+ else{yaw-=dx*.006;pitch=clamp(pitch+dy*.006,-1.55,1.57)}
+}
+C.onwheel=e=>{e.preventDefault();free();range=clamp(range*Math.exp(e.deltaY*.001),2,12500)}
+C.ondblclick=e=>{
+ let rect=C.getBoundingClientRect(),best=Infinity,pick
+ D.paths.forEach((path,k)=>path.forEach((p,i)=>{
+  let q=sub(p,cam.eye),dot=v=>q.reduce((s,x,j)=>s+x*v[j],0),z=dot(cam.f)
+  if(z<=0)return
+  let r=Math.hypot(rect.width/2+.9*rect.height*dot(cam.r)/z-e.clientX+rect.left,rect.height/2-.9*rect.height*dot(cam.u)/z-e.clientY+rect.top)
+  if(r<best){best=r;pick=[D.start[k]+4*i,k]}
+ }))
+ if(pick)locate(...pick)
+}
+window.onkeydown=e=>{if(!e.target.matches('input,textarea,select')&&/^(Key[WASDQE]|ShiftLeft)$/.test(e.code))keys.add(e.code)}
+window.onkeyup=e=>keys.delete(e.code);window.onblur=()=>keys.clear()
+window.onresize=()=>{if(mode==='all')overview();else dirty=true}
+function tick(t){
+ let dt=Math.min(.1,(t-last)/1000);last=t
+ if(keys.size&&cam){
+  free();let speed=dt*Math.max(12,range*.65)*(keys.has('ShiftLeft')?3:1)
+  for(let [v,p,n] of [[cam.f,'W','S'],[cam.r,'D','A'],[up,'E','Q']])target=add(target,mul(v,speed*(keys.has('Key'+p)-keys.has('Key'+n))))
+ }
+ if(playing){dist+=dt*55;if(dist>=D.stop[line]){line=0;dist%=D.length}sync()}
+ if(dirty)draw();requestAnimationFrame(tick)
+}
+let pins=[],key='TidalRush.atlas.notes'
+function validate(arr){
+ if(!Array.isArray(arr)||arr.length>2000||!arr.every(p=>p&&typeof p.name==='string'&&typeof p.memo==='string'&&Number.isInteger(p.line)&&p.line>=0&&p.line<D.paths.length&&Number.isFinite(p.d)&&p.d>=D.start[p.line]&&p.d<=D.stop[p.line]&&Array.isArray(p.target)&&p.target.length===3&&[...p.target,p.yaw,p.pitch,p.range].every(Number.isFinite)))throw Error('无效清单')
+ return arr
+}
+function showPins(save=false){
+ if(save)try{localStorage.setItem(key,JSON.stringify(pins));$('notice').textContent='已在此浏览器保存'}catch{$('notice').textContent='本地存储不可用，请导出清单'}
+ $('pins').replaceChildren()
+ pins.forEach((p,i)=>{
+  let row=el('div',''),b=el('button',p.name+' · '+Math.round(p.d)+' m'),del=el('button','×')
+  b.title=p.memo;b.className='space';row.className='row';del.title='删除'
+  b.onclick=()=>{locate(p.d,p.line);target=p.target;yaw=p.yaw;pitch=p.pitch;range=p.range;mode=p.ride?'ride':'orbit';sync();$('pinName').value=p.name;$('memo').value=p.memo}
+  del.onclick=()=>{if(confirm('删除 '+p.name+'？')){pins.splice(i,1);showPins(true)}}
+  row.append(b,del);$('pins').append(row)
+ })
+}
+$('manage').onclick=()=>{$('side').classList.toggle('open');$('pinName').focus()}
+$('save').onclick=()=>{
+ let name=$('pinName').value.trim()||$('zone').textContent+' '+Math.round(dist)
+ let pin={name,memo:$('memo').value,d:dist,line,target,yaw,pitch,range,ride:mode==='ride'}
+ let i=pins.findIndex(p=>p.name===name)
+ if(i<0)pins.push(pin);else if(confirm('更新同名标注？'))pins[i]=pin;else return
+ showPins(true);$('pinName').value=$('memo').value=''
+}
+$('exp').onclick=()=>{
+ let a=el('a',''),url=URL.createObjectURL(new Blob([JSON.stringify({version:D.version,items,pins},null,2)],{type:'application/json'}))
+ a.href=url;a.download='TidalRush-Atlas.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
+$('imp').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ try{let arr=validate(JSON.parse(await e.target.files[0].text()).pins)
+ pins=validate([...new Map([...pins,...arr].map(p=>[p.name,p])).values()]);showPins(true)}catch{alert('请使用有效的线路工坊清单')}
+ e.target.value=''
+}
+try{pins=validate(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
+showPins();locate(0);list()
+boot().catch(e=>{$('loading').textContent='地图加载失败 · '+e.message;console.error(e)})
+</script></html>

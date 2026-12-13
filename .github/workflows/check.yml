@@ -42,6 +42,22 @@ jobs:
           check "MULTITOUCH TEST PASSED" -s tests/multitouch.gd --quit-after 4
           check "FLOW PASS" -s tests/flow.gd --quit-after 6
           check "UPDATES PASS" -s tests/updates.gd --quit-after 6
+      - name: Export offline developer atlas
+        run: |
+          set -euo pipefail
+          check_log="$RUNNER_TEMP/atlas.log"
+          "$GODOT" --headless -s tools/atlas.gd --quit-after 4 2>&1 | tee "$check_log"
+          grep -q 'ATLAS PASS' "$check_log"
+          if grep -E 'ERROR:|SCRIPT ERROR' "$check_log"; then exit 1; fi
+          google-chrome --headless --enable-unsafe-swiftshader --user-data-dir="$RUNNER_TEMP/atlas-profile" --virtual-time-budget=20000 --dump-dom "file://$PWD/dist/TidalRush-Atlas.html" > "$RUNNER_TEMP/atlas-dom"
+          grep -q 'data-ready="ok"' "$RUNNER_TEMP/atlas-dom" || { grep -o '<div id="loading">[^<]*' "$RUNNER_TEMP/atlas-dom" | cut -c 1-160; exit 1; }
+      - name: Keep private developer atlas
+        uses: actions/upload-artifact@v4
+        with:
+          name: TidalRush-Atlas
+          path: dist/TidalRush-Atlas.html
+          if-no-files-found: error
+          retention-days: 30
       - name: Render title and gameplay with software OpenGL
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

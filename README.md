@@ -1,6 +1,14 @@
 # 潮汐快线 · Tidal Rush
 
-Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.28
+Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.29
+
+## 1.29 山海环线与线路工坊
+
+温泉回到主环，整圈 10.368 公里。练习 09–12 直达山口、雨林、雪岭与城市。
+
+运行 `tools/check.ps1` 后使用新版 Chrome / Edge 打开 `dist/TidalRush-Atlas.html`。也可依次运行 Godot 4.6.1 的 `--headless -s tools/bake.gd` 和 `--headless -s tools/atlas.gd`。每次改图后重新生成网页。
+
+网页内嵌烘焙场景与静态轨道。动态车辆、天气、实时材质及操作判定请在游戏中检查。双击定位，按住 Shift 加速飞行。资源清单支持 JSON 导入标注，同名覆盖，换网页前先导出。
 
 用 Godot 导入根目录的 `project.godot`，等待资源导入完成后按 F5。入口为 `scenes/Main.tscn`。开始练习可选「漂移接磨轨」。操作和调校依据见[驾驶指南](docs/handling.md)。
 

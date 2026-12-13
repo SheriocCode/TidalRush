@@ -231,10 +231,6 @@ func run():
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross",174:"sweet-sparks",175:"edge-sparks",860:"gulls",-2:"training",-3:"pause",-4:"finish",-5:"practice-finish",2030:"onsen",2170:"onsen-return",5420:"maple",5924:"portal",6030:"bore",6520:"jungle",6900:"forest-ramp",7810:"summit-snow",7970:"slalom",8760:"clock",9570:"towers",10280:"home"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
-		if d in [-2,2030,2170,5420,5924,6030,6520,7810,7970,8760,9570]:
-			var thumb=shot.duplicate()
-			thumb.resize(480,270,Image.INTERPOLATE_BILINEAR)
-			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.85)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
@@ -250,7 +246,7 @@ func run():
 		assert(actual.origin.distance_to(h.car_pose(car).origin)<.002)
 	var position=h.express.to_global(h.express.multimesh.get_instance_transform(1).origin)
 	var outward=Vector3(position.x+game.Track.R,0,position.z).normalized()
-	game.cam.position=position+outward*88+Vector3.UP*14
+	game.cam.position=position-outward*70+Vector3.UP*12
 	game.cam.look_at(position+Vector3.UP*2)
 	var prior
 	for i in 2:

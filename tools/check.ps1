@@ -25,7 +25,7 @@ try {
     }
     foreach ($f in $files) {
         $name = [IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
-        if ($name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|gdshaderinc|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|editorconfig))$') {
+        if ($name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|gdshaderinc|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|html|editorconfig))$') {
             throw "Review new file type before packaging $name"
         }
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$f.FullName,$name)
@@ -49,6 +49,8 @@ try {
     Invoke-RushCheck 'import' @('--import') 'Godot Engine'
     Invoke-RushCheck 'uncached' @('-s','tests/run_lap.gd','--quit-after','4','--','uncached') 'FINISH TEST OK'
     Invoke-RushCheck 'bake' @('-s','tools/bake.gd') 'BAKE 0'
+    Invoke-RushCheck 'atlas' @('-s','tools/atlas.gd','--quit-after','4') 'ATLAS PASS'
+    Copy-Item -LiteralPath (Join-Path $stage 'dist/TidalRush-Atlas.html') -Destination $dist
     Invoke-RushCheck 'boot' @('--quit-after','6') 'Godot Engine'
     Invoke-RushCheck 'lap' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
     Invoke-RushCheck 'touch' @('-s','tests/handling.gd','--quit-after','4') 'PRACTICE PASS'
