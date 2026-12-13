@@ -37,6 +37,9 @@ func _init(number):
 
 func deal():
 	var pool=range(leg*4,leg*4+4)
+	if leg==1:
+		if cards[0]==0: pool.erase(6)
+		if cards[0]==2: pool.erase(5)
 	offers.clear()
 	for i in 3: offers.append(pool.pop_at(rng.randi_range(0,pool.size()-1)))
 	side=0

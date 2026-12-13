@@ -150,8 +150,8 @@ func controls():
 		var tour=g.tour
 		slab(z.x-66,z.y-106,127,31,navy)
 		label(z.x,z.y-84,tour.CARDS[tour.cards[0]][0],17,mint,true)
-		for j in (1 if 11 in tour.cards else 2):
-			slab(z.x-54+j*55,z.y-74,104 if 11 in tour.cards else 49,7,lemon if j<tour.cells else navy)
+		for cell in (1 if 11 in tour.cards else 2):
+			slab(z.x-54+cell*55,z.y-74,104 if 11 in tour.cards else 49,7,lemon if cell<tour.cells else navy)
 		if over_ready:
 			draw_circle(z,rad,lemon)
 			mode="超频"
