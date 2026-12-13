@@ -899,7 +899,7 @@ func update_elevated(tangent,center,lateral,extent,y):
 		var rail=elevated[i]
 		rail.visible=active
 		if not active: continue
-		var dx=absf(lateral-(-4.0 if i==0 else 0.0))
+		var dx=absf(lateral+4.0) if i==0 else absf(lateral)
 		var level=2.8 if i==0 else 5.78
 		var beside=smoothstep(extent+.20,extent+1.25,dx)
 		var above=smoothstep(level-.72,level,y)
@@ -946,6 +946,12 @@ func update_view(dt):
 	var right=tangent.cross(Vector3.UP).normalized()
 	var lateral=side
 	var extent=cab_extent(right)
+	# Reserve one uninterrupted sweep through a spin, including the half-turn
+	# where the car is narrow again for only a few frames.
+	if spin_left>0 and ride.spinning_axis==0:
+		var phase=spin_left/spin_duration
+		var envelope=smoothstep(0,.20,minf(phase,1.0-phase))
+		extent=maxf(extent,lerpf(1.65,4.37,envelope))
 	if s>1108 and s<1316:
 		# Shift the model inwards as it turns broadside, without changing lane input.
 		var proximity=smoothstep(1108,1115,s)*(1.0-smoothstep(1309,1316,s))

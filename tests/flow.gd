@@ -110,6 +110,7 @@ func run():
 			var wall=game.Track.point(d,0,5.9)
 			assert((wall-pivot).dot(normal)>=game.cab_extent(normal)-.001)
 			assert(game.side==4 and game.lane==1)
+			if j>=5 and j<=19: assert(upper.get_shader_parameter("clearance")==0.0)
 		game.spin_left=0
 	game.scenario(1181,1)
 	game.update_view(1)
