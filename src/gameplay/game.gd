@@ -378,7 +378,7 @@ func action(key,id):
 			if air<=0: jump()
 			else: ride.aerial(self,0)
 		3:
-			if air>0 and not pounding and held.is_empty() and vy<0:
+			if held.is_empty() and ride.landing_prompt(self):
 				ride.landing_tap=ride.TOUCHDOWN
 			held[id]=true
 		4:
@@ -534,7 +534,7 @@ func reset_motion():
 	sweet=false
 	
 
-func jump(force=0.0):
+func jump(force=0.0,vaulting=false):
 	ride.landing_tap=0
 	ride.takeoff_surface="wall" if wall else "wire" if grind and wire else "pipe" if grind else ""
 	ride.wall_return=false
@@ -558,7 +558,7 @@ func jump(force=0.0):
 			boost=maxf(boost,.65 if clean else .24)
 			ride.launch=.55
 			ride.buzz(self,22)
-	elif grind and not held.is_empty() and Track.pipe(s,false):
+	elif grind and not vaulting and not held.is_empty() and Track.pipe(s,false):
 		lane=Track.flank(s)
 		wall_lock=.45
 	elif route==0 and Track.crest(s) and height<=0:
@@ -857,6 +857,9 @@ func route_hint():
 		if next>=run[1]-run[0] or wall_bonus>0:
 			return "漂移上划接粉轨   /   向场内划接青轨" if s>1120 else "漂移向左划接青轨"
 		return ("摇杆上推" if step%2==0 else "摇杆下拉")+"   /   绿区 %d m   /   跳跃蹬墙"%ceili(next-d)
+	if air>0 and not pounding and not dropping and air>.42 and ride.takeoff_surface=="" and Track.deck(s)<0 and not Track.pipe(s,false) and not on_gap and not sky_ready and upcoming>speed*1.2:
+		if absf(ride.air_trim)>.2: return "延长滑翔" if ride.air_trim<0 else "加速下降"
+		if practice==5 or practice==6: return "上推延长腾空   /   下拉提前着地"
 	if s>=2120 and s<2752 and not grind:
 		if Track.crest(s) and air<=0: return "坡顶起跳！   /   中线直上粉轨"
 		if s<2216 or (s>2448 and s<2536): return "坡顶跳跃   /   "+("左侧" if s<2216 else "右侧")+"跳起按漂移贴墙"

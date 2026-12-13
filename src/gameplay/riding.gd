@@ -56,6 +56,13 @@ var wall_return=false
 var links=0
 var takeoff_surface=""
 const TOUCHDOWN=.18
+const COUNTER_WINDOW=.55
+
+func can_counter(g):
+	return braking and turn_in and distance<g.speed*COUNTER_WINDOW and distance>0
+
+func landing_prompt(g):
+	return g.air>0 and g.vy<0 and not g.on_gap and not g.pounding and g.rail_contact_time()==INF
 var manual_time=0.0
 var exit_error=999.0
 var touch_trick={}
@@ -91,7 +98,7 @@ func vault(g):
 	if g.pounding or g.stun>0 or not (vault_ready(g) or edge_time>0): return false
 	edge_time=0
 	vaults+=1
-	g.jump(1)
+	g.jump(1,true)
 	g.speed=minf(62,g.speed+6)
 	g.boost=maxf(g.boost,.52)
 	g.reward("RAIL LAUNCH",520)
@@ -203,7 +210,7 @@ func step(g,dt):
 		loaded+=dt
 		var trim=axis*direction
 		if trim>.38 and loaded>=.14 and yaw*direction>.45: turn_in=true
-		if turn_in and distance<g.speed*.48 and trim<-.36:
+		if can_counter(g) and trim<-.36:
 			catch_time+=dt
 			if catch_time>=.075 and not counter_ready:
 				counter_ready=true
@@ -410,7 +417,7 @@ func land(g):
 				message("精准落地")
 				buzz(g,17)
 			else: landing_grade="normal"
-		if linked: message("换轨连击  ×%d"%links)
+		if linked: message("换轨连击  +1")
 	air_trim=0
 	if moves.size()>0 and g.stun<=0:
 		g.spins+=moves.size()

@@ -111,7 +111,7 @@ func controls():
 	if linked:
 		draw_arc(brake,72,PI*1.14,PI*1.86,24,mint,5,true)
 	var release_now=r.braking and absf(r.distance)<=r.perfect_radius(g) and r.torque>=.29 and r.loaded>=.22
-	var land_now=air and not g.pounding and g.vy<0 and g.air<=r.TOUCHDOWN and g.rail_contact_time()==INF
+	var land_now=g.air<=r.TOUCHDOWN and r.landing_prompt(g)
 	var by=brake.y-37+(5 if down else 0)
 	if release_now or land_now: slab(brake.x-99,by-6,187,94,lemon)
 	slab(brake.x-98,by-5,185,95,navy)
@@ -209,8 +209,8 @@ func meter():
 				draw_line(Vector2(x-90,y+23),Vector2(x+90,y+23),navy,6)
 				draw_line(Vector2(x-90,y+23),Vector2(x-90+180*fill,y+23),lemon,4)
 			if r.counter_ready:
-				caption="反打成功！松手" if success else "反打就绪"
-			elif r.turn_in and r.distance<g.speed*.60 and r.distance>0:
+				caption="反打！松手" if success else "反打就绪"
+			elif r.can_counter(g):
 				label(x,y+54,"向右反打  >>" if r.direction<0 else "<<  向左反打",22,lemon,true,5)
 			elif r.distance>r.perfect_radius(g):
 				label(x,y+54,"%.2f s   /   青区松手"%(r.distance/maxf(1,g.speed)),19,Color.WHITE,true,5)
@@ -400,6 +400,7 @@ func _draw():
 			if g.practice==5:
 				var e=g.ride.exit_error
 				var timing="未完成出弯" if absf(e)>80 or g.ride.last_exit_ms==9999 else "出弯 %+d ms"%g.ride.last_exit_ms
+				if g.ride.counters>0: timing="反打  "+timing
 				tip=timing+"   /   磨轨 %.2f s   /   居中 %d%%   /   弹射 %d"%[g.ride.rail_total,roundi(g.ride.rail_gold/maxf(.001,g.ride.rail_total)*100),g.ride.vaults]
 			label(x,h-45,tip,23,mint,true,6)
 		elif g.state==g.State.FINISHED:
@@ -470,7 +471,7 @@ func landing_guide():
 	if contact<.48:
 		rail_approach(contact)
 		return
-	if g.vy<0 and g.air<=.40 and not g.pounding and not g.on_gap:
+	if g.air<=.40 and g.ride.landing_prompt(g):
 		var x=w*.5
 		var y=h*.415
 		var radius=87.0
@@ -478,7 +479,8 @@ func landing_guide():
 		var color=mint if ready else lemon
 		var caption="落地已输入" if g.ride.landing_tap>0 else "点按漂移" if ready else "准备落地"
 		slab(x-105,y-12,209,24,navy)
-		slab(x-38,y-7,76,14,mint)
+		var window=radius*g.ride.TOUCHDOWN/.40
+		slab(x-window,y-7,window*2,14,mint)
 		for side in [-1,1]:
 			var px=x+side*radius*g.air/.40
 			draw_line(Vector2(px,y-13),Vector2(px,y+13),navy,10)
