@@ -44,6 +44,18 @@ var launch=0.0
 var slide_v=0.0
 var takeoffs=0
 var pulse=false
+var turn_in=false
+var catch_time=0.0
+var counter_ready=false
+var counters=0
+var air_trim=0.0
+var landing_tap=0.0
+var landing_grade=""
+var clean_landings=0
+var wall_return=false
+var links=0
+var takeoff_surface=""
+const TOUCHDOWN=.18
 var manual_time=0.0
 var exit_error=999.0
 var touch_trick={}
@@ -89,6 +101,8 @@ func vault(g):
 	return true
 
 func reset_inputs():
+	landing_tap=0
+	wall_return=false
 	approach_turn=0
 	approach_left=0
 	edge_time=0
@@ -119,6 +133,9 @@ func message(t):
 	feedback_t=.74
 
 func clear_brake():
+	turn_in=false
+	catch_time=0
+	counter_ready=false
 	braking=false
 	loaded=0
 	latched=false
@@ -137,14 +154,16 @@ func release(g,cancel):
 			var gold=delta<=perfect_radius(g) and torque>=.29
 			consumed=target
 			if gold: perfects+=1
-			var impulse=(15.0 if gold else 7.0)+torque*7.0
+			var caught=gold and counter_ready
+			if caught: counters+=1
+			var impulse=(15.0 if gold else 7.0)+torque*7.0+(4 if caught else 0)
 			g.speed=minf(62,g.speed+impulse)
-			g.boost=maxf(g.boost,1.14+torque*.45 if gold else .55)
+			g.boost=maxf(g.boost,1.14+torque*.45+(.36 if caught else 0) if gold else .55)
 			g.power=minf(100,g.power+(25 if gold else 10))
-			g.reward("PERFECT EXIT" if gold else "CLEAN EXIT",640 if gold else 250)
-			message("完美出弯" if gold else "顺利出弯")
+			g.reward("COUNTER EXIT" if caught else "PERFECT EXIT" if gold else "CLEAN EXIT",920 if caught else 640 if gold else 250)
+			message("反打出弯" if caught else "完美出弯" if gold else "顺利出弯")
 			launch=1.0 if gold else .5
-			yaw_v=-yaw*9
+			yaw_v=-yaw*(12 if caught else 9)
 			buzz(g,32 if gold else 15)
 		else: message("松早了" if distance>0 or loaded<.22 else "松晚了")
 	clear_brake()
@@ -183,6 +202,16 @@ func step(g,dt):
 		braking=true
 		loaded+=dt
 		var trim=axis*direction
+		if trim>.38 and loaded>=.14 and yaw*direction>.45: turn_in=true
+		if turn_in and distance<g.speed*.48 and trim<-.36:
+			catch_time+=dt
+			if catch_time>=.075 and not counter_ready:
+				counter_ready=true
+				buzz(g,10)
+		elif not counter_ready: catch_time=0
+		elif trim>.38:
+			counter_ready=false
+			catch_time=0
 		torque=minf(1,torque+dt*(.88+.38*trim))
 		g.power=minf(100,g.power+dt*(12+7*trim))
 		if absf(distance)<=perfect_radius(g) and not pulse and loaded>=.22 and torque>=.29:
@@ -192,6 +221,7 @@ func step(g,dt):
 	var turn=0.0
 	if braking:
 		turn=direction*clampf(.51+torque*.4+axis*direction*.28,.26,1.13)
+		if counter_ready: turn*=.55
 	# Damped yaw response. On release the tail crosses center before settling.
 	yaw_v+=((turn-yaw)*142-yaw_v*(16 if braking else 12))*dt
 	yaw=clampf(yaw+yaw_v*dt,-1.24,1.24)
@@ -225,7 +255,7 @@ func step(g,dt):
 	elif g.manual: aim=g.balance*.18
 	else: aim=yaw*.21-slide_v*.007
 	roll=lerpf(roll,aim,1-exp(-dt*14))
-	var bank=-yaw*1.95+slide_v*.035
+	var bank=-yaw*1.95+slide_v*.035-clampf(yaw_v*.075,-.45,.45)
 	camera_shift=lerpf(camera_shift,bank,1-exp(-dt*6))
 	return braking
 
@@ -331,7 +361,57 @@ func tick_air(g):
 	g.play(4)
 	if not trick_queue.is_empty(): aerial(g,trick_queue.pop_front(),true)
 
+# The ascent stays ballistic. The stick trims only the descending arc.
+func gravity(g):
+	if g.pounding or g.dropping or wall_return: return 31.0
+	var axis=g.stick.y
+	if Input.is_key_pressed(KEY_W): axis=-1
+	if Input.is_key_pressed(KEY_S): axis=1
+	if absf(axis)<.18: return 31.0
+	return 31.0+axis*(11.0 if axis>0 else 8.0)
+
+func touchdown(g,level):
+	var up=maxf(g.vy,0)
+	var apex=g.height+up*up/62.0
+	if apex<level: return INF
+	var v=minf(g.vy,0)
+	var acc=gravity(g)
+	return up/31.0+(v+sqrt(v*v+2*acc*(apex-level)))/acc
+
 func land(g):
+	var surface="wall" if g.wall else "wire" if g.grind and g.wire else "pipe" if g.grind else "road"
+	var linked=takeoff_surface!="" and surface!="road" and (takeoff_surface!=surface or wall_return)
+	takeoff_surface=""
+	wall_return=false
+	var tapped=landing_tap>0
+	landing_tap=0
+	landing_grade=""
+	if not g.pounding and g.stun<=0:
+		if linked:
+			links+=1
+			g.reward("SURFACE LINK",360)
+			g.speed=minf(62,g.speed+2)
+		if surface=="road" and not g.on_gap:
+			var error=absf(g.side-g.lane*4)
+			var deck=g.route==0 and g.Track.deck(g.s)>=0
+			var unstable=(g.spinning and g.spin_left>.085) or (not deck and error>1.35 and absf(slide_v)>9)
+			if unstable:
+				landing_grade="rough"
+				g.speed=maxf(18,g.speed-5)
+				g.boost=minf(g.boost,.10)
+				message("落地失衡")
+				buzz(g,28)
+			elif tapped and (deck or error<.55) and absf(slide_v)<6:
+				landing_grade="perfect"
+				clean_landings+=1
+				g.reward("PERFECT LAND",340)
+				g.speed=minf(62,g.speed+3)
+				g.boost=maxf(g.boost,.32)
+				message("精准落地")
+				buzz(g,17)
+			else: landing_grade="normal"
+		if linked: message("换轨连击  ×%d"%links)
+	air_trim=0
 	if moves.size()>0 and g.stun<=0:
 		g.spins+=moves.size()
 		var unique={}
@@ -360,10 +440,17 @@ func shift(g,dt):
 		g.lane=clampi(roundi(g.side/4.0),-1,1)
 		return
 	var goal=float(g.lane*4)
+	if wall_return and g.air>0:
+		# Peak displacement at the apex, back against the wall on descent.
+		goal*=1.0-.64*(1-smoothstep(0,12,absf(g.vy)))
 	var gap=goal-g.side
 	var before=g.side
 	# Spring moves both directions from the present velocity, even on reversals.
-	slide_v+=(gap*535-slide_v*38)*dt
+	if g.air>0:
+		# Less lateral grip than a wheelset. Preserve velocity through a reversal.
+		slide_v+=(gap*370-slide_v*31)*dt
+	else:
+		slide_v+=(gap*535-slide_v*38)*dt
 	slide_v=clampf(slide_v,-24,24)
 	g.side=clampf(g.side+slide_v*dt,-4,4)
 	if absf(goal-g.side)<.014 and absf(slide_v)<.6:

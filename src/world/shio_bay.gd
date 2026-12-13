@@ -1,0 +1,13 @@
+extends RefCounted
+
+# Shio Bay course distances (metres). Runs are [start, end, wall side].
+const LENGTH=2880
+const CHUNK_LENGTH=48
+const HURDLES=[534,972,1708,2444,2816]
+const PICKUPS=[[296,-1,0],[655,-1,0],[1102,-1,0],[1379,-1,0],[1899,1,0],[2176,-1,0],[2476,1,0],[2780,0,0],[430,0,1],[843,0,2],[1535,0,3]]
+const DECKS=[344,748,1416]
+const RUNS=[[156,280,1],[1120,1304,1],[2216,2392,-1],[2536,2752,1]]
+const CRESTS=[2200,2520]
+const CORNERS=[-83,207,-288,-494,624,-740,-918,1032,-1164,-1576,1704,-1818,-1999,2112,-2232,2368,-2488,2624,-2744,2840]
+const START=[0,320,680,1400,1920]
+const STOP=[LENGTH,608,1080,1760,2140]

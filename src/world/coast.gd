@@ -328,7 +328,7 @@ func launch_signs(end_m):
 					box(x+wing*.32,h-.4+j*.68,z+.17,.84,.22,.08,tint,-wing*.58)
 			for stripe in 3:
 				box(x,h-1.45-stripe*.27,z,.26,.13,.32,ICE)
-		if end_m==Track.PIPE_ENDS[0]: box(-4,2.81,z,.32,.035,.74,tint)
+		if end_m==Track.RUNS[0][1]: box(-4,2.81,z,.32,.035,.74,tint)
 	bent=false
 	return finish()
 

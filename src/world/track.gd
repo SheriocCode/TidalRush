@@ -1,9 +1,11 @@
 extends RefCounted
 
+const Layout=preload("res://src/world/shio_bay.gd")
+
 # Arc distances are metres. Cache slots 1..60 hold detail, 81..84 branches, 101..115 permanent scenery.
-const LENGTH=2880
-const CHUNK_LENGTH=48
-const CHUNKS=60
+const LENGTH=Layout.LENGTH
+const CHUNK_LENGTH=Layout.CHUNK_LENGTH
+const CHUNKS=int(LENGTH/float(CHUNK_LENGTH))
 const BRANCH_BASE=80
 const WORLD_BASE=100
 const GROUP_SIZE=4
@@ -18,10 +20,10 @@ static func detail_visible(d,index,eco):
 	return delta>=-96-CHUNK_LENGTH and delta<=detail_ahead(eco)
 
 const CACHE="res://assets/world/bay.res"
-const HURDLES=[534,972,1708,2444,2816]
+const HURDLES=Layout.HURDLES
 # Each pickup stores distance, lane and route.
-const PICKUPS=[[296,-1,0],[655,-1,0],[1102,-1,0],[1379,-1,0],[1899,1,0],[2176,-1,0],[2476,1,0],[2780,0,0],[430,0,1],[843,0,2],[1535,0,3]]
-const DECKS=[344,748,1416]
+const PICKUPS=Layout.PICKUPS
+const DECKS=Layout.DECKS
 static func deck(s):
 	for start in DECKS:
 		if s>=start and s<start+108: return start
@@ -33,10 +35,9 @@ static func kicker(s):
 const LOW_X=-8.7
 const HIGH_X=8.4
 # Start, end, wall side. First section has a single low pipe.
-const RUNS=[[156,280,1],[1120,1304,1],[2216,2392,-1],[2536,2752,1]]
-const PIPE_ENDS=[280,1304,2392,2752]
-const CRESTS=[2200,2520]
-const CORNERS=[-83,207,-288,-494,624,-740,-918,1032,-1164,-1576,1704,-1818,-1999,2112,-2232,2368,-2488,2624,-2744,2840]
+const RUNS=Layout.RUNS
+const CRESTS=Layout.CRESTS
+const CORNERS=Layout.CORNERS
 
 static func section(d,pad=0):
 	for run in RUNS:
@@ -44,8 +45,8 @@ static func section(d,pad=0):
 	return []
 
 static func pipe_end(s):
-	for end in PIPE_ENDS:
-		if s<end+4: return end
+	for run in RUNS:
+		if s<run[1]+4: return run[1]
 	return LENGTH
 
 static func pipe(s,wire):
@@ -84,8 +85,8 @@ static func road(s):
 	return 20*sin(TAU*6*d/2160.0)+9*sin(TAU*10*d/2160.0)
 
 const R=float(LENGTH)/TAU
-const START=[0,320,680,1400,1920]
-const STOP=[LENGTH,608,1080,1760,2140]
+const START=Layout.START
+const STOP=Layout.STOP
 static func ring(d,x,h):
 	var angle=d/R
 	return Vector3((R+x)*cos(angle)-R,h,-(R+x)*sin(angle))

@@ -27,9 +27,22 @@ func run():
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.set_process(false)
-	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550]:
+	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498]:
 		if d>=0:
 			game.scenario(d)
+			if d==77:
+				game.scenario(39)
+				game.action(3,1)
+				game.stick.x=-1
+				game.advance_to(73)
+				game.stick.x=1
+				game.advance_to(77)
+				assert(game.ride.counter_ready)
+			if d==498:
+				game.scenario(475)
+				game.jump()
+				for i in 46: game._physics_process(1.0/60)
+				assert(game.air>0 and game.air<=game.ride.TOUCHDOWN)
 			if d==2250:
 				game.side=-4
 				game.lane=-1
@@ -81,7 +94,7 @@ func run():
 		for i in 4: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
-		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit"}[d]
+		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))

@@ -207,7 +207,8 @@ func setup_course():
 			add_child(group)
 	# Attach the signs after loading so baked and procedural courses match.
 	var signs=preload("res://src/world/coast.gd").new()
-	for end_m in Track.PIPE_ENDS:
+	for run in Track.RUNS:
+		var end_m=run[1]
 		add_child(signs.launch_signs(end_m))
 	for k in range(1,Track.START.size()):
 		var bridge
@@ -369,13 +370,17 @@ func action(key,id):
 				return
 			if target==lane or (air<=0 and route!=0 and (s-Track.START[route]<36 or (route!=4 and Track.STOP[route]-s<43))): return
 			ride.approach_turn=0
+			ride.wall_return=false
 			lane=target
 			play(3)
 		2:
 			if ride.vault(self): return
 			if air<=0: jump()
 			else: ride.aerial(self,0)
-		3: held[id]=true
+		3:
+			if air>0 and not pounding and held.is_empty() and vy<0:
+				ride.landing_tap=ride.TOUCHDOWN
+			held[id]=true
 		4:
 			if air>0:
 				if dropping and s-drop_at<14: return
@@ -448,10 +453,8 @@ func leave_bridge():
 func rail_contact_time():
 	if air<=0 or pounding or route!=0 or lane*Track.flank(s)>0: return INF
 	var rail=2.8 if lane!=0 else 5.78
-	var disc=vy*vy+62*(height-rail)
-	if disc<0: return INF
-	var t=(vy+sqrt(disc))/31.0
-	if t<=0 or not Track.pipe(s+t*speed,lane==0): return INF
+	var t=ride.touchdown(self,rail)
+	if t==INF or t<=0 or not Track.pipe(s+t*speed,lane==0): return INF
 	# A last-tick lane change cannot catch a rail across the whole track.
 	if absf(side-lane*4.0)>1.4+24*t: return INF
 	if Track.pipe(s+t*speed,true):
@@ -460,7 +463,7 @@ func rail_contact_time():
 	return t
 
 func landing_target():
-	var t=air
+	var t=ride.touchdown(self,0)
 	var level=0.0
 	var x=lane*4.0
 	var contact=rail_contact_time()
@@ -532,26 +535,39 @@ func reset_motion():
 	
 
 func jump(force=0.0):
+	ride.landing_tap=0
+	ride.takeoff_surface="wall" if wall else "wire" if grind and wire else "pipe" if grind else ""
+	ride.wall_return=false
 	ride.edge_time=0
 	ride.approach_turn=0
 	ride.queued_turn=0
 	if wall:
 		wall_lock=.65
-		lane=0
-		force=maxf(force,.6)
+		var flank=Track.flank(s)
+		var aim=ride.steer(self)*flank
+		lane=-flank if aim<-.48 else 0
+		if aim>.48 and not held.is_empty():
+			# Rebound into the next wall band. A released DRIFT never reattaches.
+			lane=flank
+			ride.wall_return=true
+			force=0.0
+		else: force=maxf(force,.6)
 		if wall_time>.15:
 			var clean=wall_bonus>0
 			reward("WALL LINK" if clean else "WALL KICK",480 if clean else 180)
 			boost=maxf(boost,.65 if clean else .24)
 			ride.launch=.55
 			ride.buzz(self,22)
+	elif grind and not held.is_empty() and Track.pipe(s,false):
+		lane=Track.flank(s)
+		wall_lock=.45
 	elif route==0 and Track.crest(s) and height<=0:
 		force=1.0
 		reward("RIDGE AIR",320)
 		ride.launch=.62
 		ride.buzz(self,19)
 	vy=14.2+force*7.6
-	air=(vy+sqrt(vy*vy+62*height))/31
+	air=ride.touchdown(self,0)
 	grind=false
 	wire=false
 	wall=false
@@ -591,6 +607,7 @@ func release(id,cancel=false):
 		if not cancel and state==State.RUNNING and air>0: ride.aerial(self,0)
 		ride.touch_trick.erase(id)
 	if held.has(id):
+		if cancel: ride.landing_tap=0
 		held.erase(id)
 		if held.is_empty(): ride.release(self,cancel or state!=State.RUNNING)
 	touches.erase(id)
@@ -652,6 +669,13 @@ func _input(e):
 				elif absf(v.x)>absf(v.y): ride.aerial(self,1 if v.x>0 else -1)
 				elif v.y<0: ride.aerial(self,2)
 				else: action(4,id)
+		elif wall and held.has(id) and origins.has(id) and (origins[id].x-e.position.x)*Track.flank(s)>72 and absf(e.position.y-origins[id].y)<62:
+			# Swipe away from either wall to roll across to the opposite pipe.
+			var away=-Track.flank(s)
+			release(id)
+			jump(.6)
+			lane=away
+			ride.aerial(self,away)
 		elif held.has(id) and air<=0 and origins.has(id) and origins[id].y-e.position.y>72 and absf(e.position.x-origins[id].x)<origins[id].y-e.position.y:
 			release(id)
 			jump(.25)
@@ -724,9 +748,11 @@ func update_air(dt):
 	ride_wall(dt)
 	if air<=0: return
 	var prev=height
-	vy-=31*dt
+	var gravity=ride.gravity(self)
+	ride.air_trim=lerpf(ride.air_trim,(gravity-31)/11.0 if vy<=0 else 0.0,1-exp(-dt*10))
+	vy-=(gravity if vy<=0 else 31.0)*dt
 	height+=vy*dt
-	air=maxf(.001,(vy+sqrt(maxf(0,vy*vy+62*height)))/31)
+	air=maxf(.001,ride.touchdown(self,0))
 	if Track.pipe(s,false) and not pounding:
 		if Track.pipe(s,true) and prev>=5.78 and height<=5.78 and absf(side)<1.5 and absf(side+rail_shift-Track.rail_x(s,true))<1.6:
 			grind=true
@@ -828,7 +854,8 @@ func route_hint():
 		var d=s-run[0]
 		var step=maxi(0,ceili((d-36)/48.0))
 		var next=step*48+36
-		if next>=run[1]-run[0] or wall_bonus>0: return "跳跃蹬墙接空轨" if s>1120 else "跳跃蹬墙加速"
+		if next>=run[1]-run[0] or wall_bonus>0:
+			return "漂移上划接粉轨   /   向场内划接青轨" if s>1120 else "漂移向左划接青轨"
 		return ("摇杆上推" if step%2==0 else "摇杆下拉")+"   /   绿区 %d m   /   跳跃蹬墙"%ceili(next-d)
 	if s>=2120 and s<2752 and not grind:
 		if Track.crest(s) and air<=0: return "坡顶起跳！   /   中线直上粉轨"
@@ -869,6 +896,7 @@ func impact(word,title):
 
 func popup(t):
 	match t:
+		"COUNTER EXIT": impact("ズバッ!",t)
 		"PERFECT EXIT": impact("ギュン!",t)
 		"RAIL LAUNCH": impact("ビュン!",t)
 		"IMPACT": impact("ガン!",t)
@@ -913,6 +941,7 @@ func _physics_process(dt):
 	stun=maxf(0,stun-dt)
 	landing=maxf(0,landing-dt)
 	update_air(dt)
+	ride.landing_tap=maxf(0,ride.landing_tap-dt)
 	rail_shift=move_toward(rail_shift,rail_destination(),dt*SHIFT_SPEED)
 	flash=maxf(0,flash-dt)
 	if dropping:
@@ -1010,7 +1039,7 @@ func update_view(dt):
 	var settle=.11*sin(landing/.22*PI) if landing>0 else 0.0
 	var hop=.16*sin(ride.hop*PI/.12)
 	var bank=ride.roll
-	var tilt=asin(tangent.y)+clampf(vy*.011,-.21,.22)+(.17 if manual else 0.0)
+	var tilt=asin(tangent.y)-ride.air_trim*.14+clampf(vy*.011,-.21,.22)+(.17 if manual else 0.0)
 	var turn=ride.rail_rot
 	if spin_left>0:
 		var p=1-spin_left/spin_duration
@@ -1066,12 +1095,18 @@ func update_view(dt):
 	var eye=Track.point(s,route,camera_side+shake,7.05+camera_lift-settle*(0 if calm else 2.1))
 	var angle=absf(drift)
 	var lookahead=18.0+pace*11.0
+	if not calm: lookahead+=minf(9,height*.85)+angle*4
 	var lead=(Track.point(s+lookahead,route)-Track.point(s,route)).normalized()
 	if dropping: lead=tangent
+	elif not calm:
+		# Look through the corner and over crests, without following trick rotation.
+		var horizon=Track.point(s+lookahead*1.65,route)-Track.point(s,route)
+		lead=lead.lerp(horizon.normalized(),.24*pace+.15*angle).normalized()
 	if camera_lead==Vector3.ZERO or dt>=.5: camera_lead=lead
 	camera_lead=camera_lead.lerp(lead,1-exp(-dt*12)).normalized()
 	var kick=0.0 if calm else ride.launch
 	var arm=13.65+angle*1.15+kick*.8
+	if not calm: arm+=minf(1.7,height*.15)
 	if not calm: arm-=pace*.64
 	cam.position=eye-tangent*arm+right*(.28 if calm else 1.0)*ride.camera_shift
 	cam.position.y-=angle*.64+kick*.34
@@ -1082,7 +1117,7 @@ func update_view(dt):
 		var t=.48-burst_time
 		cam.position+=right*sin(t*112.0)*.15*(1.0-t/.17)
 	cam.look_at(look)
-	var bank_goal=clampf(drift*.059+ride.slide_v*.00065,-.075,.075)
+	var bank_goal=clampf(drift*.059+ride.slide_v*.00065+clampf(ride.yaw_v*.002,-.014,.014),-.075,.075)
 	camera_bank=lerpf(camera_bank,bank_goal,1-exp(-dt*11))
 	if not calm: cam.rotation.z+=camera_bank+shake*.16
 	var view_run=Track.section(s,55)

@@ -111,14 +111,15 @@ func controls():
 	if linked:
 		draw_arc(brake,72,PI*1.14,PI*1.86,24,mint,5,true)
 	var release_now=r.braking and absf(r.distance)<=r.perfect_radius(g) and r.torque>=.29 and r.loaded>=.22
+	var land_now=air and not g.pounding and g.vy<0 and g.air<=r.TOUCHDOWN and g.rail_contact_time()==INF
 	var by=brake.y-37+(5 if down else 0)
-	if release_now: slab(brake.x-99,by-6,187,94,lemon)
+	if release_now or land_now: slab(brake.x-99,by-6,187,94,lemon)
 	slab(brake.x-98,by-5,185,95,navy)
 	slab(brake.x-93,by,175,80,lemon if down else mint)
 	slab(brake.x-94,by,5,80,pink if down else mint)
 	if down and r.braking: slab(brake.x-86,by+72,161*clampf(r.torque,0,1),5,navy)
-	label(brake.x,by+36,"松手!" if release_now else "↑ FLIP" if linked else "DRIFT",29,navy,true)
-	label(brake.x,by+62,"完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy,true)
+	label(brake.x,by+36,"LAND" if land_now else "松手!" if release_now else "↑ FLIP" if linked else "DRIFT",29,navy,true)
+	label(brake.x,by+62,"点按落地" if land_now else "完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy,true)
 	var z=b[4]
 	var ready=g.power>=35 or air
 	draw_circle(z+Vector2(1,4),59,navy)
@@ -195,6 +196,8 @@ func meter():
 				label(x,y+61,"保持居中    /    轨尾 %.1f s"%maxf(0,r.rail_eta(g)),19,lemon,true,5)
 			elif r.queued_turn!=0:
 				label(x,y+53,"已衔接下一次转体",19,mint,true,5)
+			elif g.grind and g.s>=1120 and r.rail_time<2:
+				label(x,y+53,"按住漂移再跳   /   转入墙面",19,Color.WHITE,true,6)
 			elif g.grind and g.s<280 and r.rail_time<2:
 				label(x,y+53,"横滑跳跃键   /   转体 180°",19,Color.WHITE,true,6)
 			if r.danger>0:
@@ -205,7 +208,11 @@ func meter():
 			if fill<1:
 				draw_line(Vector2(x-90,y+23),Vector2(x+90,y+23),navy,6)
 				draw_line(Vector2(x-90,y+23),Vector2(x-90+180*fill,y+23),lemon,4)
-			if r.distance>r.perfect_radius(g):
+			if r.counter_ready:
+				caption="反打成功！松手" if success else "反打就绪"
+			elif r.turn_in and r.distance<g.speed*.60 and r.distance>0:
+				label(x,y+54,"向右反打  >>" if r.direction<0 else "<<  向左反打",22,lemon,true,5)
+			elif r.distance>r.perfect_radius(g):
 				label(x,y+54,"%.2f s   /   青区松手"%(r.distance/maxf(1,g.speed)),19,Color.WHITE,true,5)
 		label(x,y-35,caption,32 if success else 25,mint if success else Color.WHITE,true,7)
 	elif r.feedback_t>.08 and (g.burst_time<=0 or g.calm) and not (g.s>106 and g.s<162):
@@ -389,6 +396,7 @@ func _draw():
 		label(x,h-132,["点击发车   >>","","继续行驶   >>","再来一趟   >>"][g.state],34,navy,true)
 		if g.state==g.State.FINISHED and g.practice:
 			var tip=TIPS[g.practice]
+			if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
 			if g.practice==5:
 				var e=g.ride.exit_error
 				var timing="未完成出弯" if absf(e)>80 or g.ride.last_exit_ms==9999 else "出弯 %+d ms"%g.ride.last_exit_ms
@@ -404,7 +412,7 @@ func _draw():
 	race_hud()
 
 const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙"]
-const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","青区松手，左跳上轨，居中弹射","贴墙上下控高，命中绿区蹬墙接粉轨"]
+const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨"]
 
 func front():
 	var dx=maxf(0,w-1280)*.22+72
@@ -461,6 +469,21 @@ func landing_guide():
 	var contact=g.rail_contact_time()
 	if contact<.48:
 		rail_approach(contact)
+		return
+	if g.vy<0 and g.air<=.40 and not g.pounding and not g.on_gap:
+		var x=w*.5
+		var y=h*.415
+		var radius=87.0
+		var ready=g.air<=g.ride.TOUCHDOWN
+		var color=mint if ready else lemon
+		var caption="落地已输入" if g.ride.landing_tap>0 else "点按漂移" if ready else "准备落地"
+		slab(x-105,y-12,209,24,navy)
+		slab(x-38,y-7,76,14,mint)
+		for side in [-1,1]:
+			var px=x+side*radius*g.air/.40
+			draw_line(Vector2(px,y-13),Vector2(px,y+13),navy,10)
+			draw_line(Vector2(px,y-11),Vector2(px,y+11),Color.WHITE,5)
+		label(x,y-22,caption,21,color,true,5)
 		return
 	if g.air<=.22: return
 	var aim=g.landing_target()

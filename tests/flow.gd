@@ -209,5 +209,36 @@ func run():
 		game.pause_run()
 		game.advance_charge(.7)
 		assert(game.ride.pulses==[12] and game.charge==0)
+	for hz in [30,60,120]:
+		var times=[]
+		for axis in [-1,0,1]:
+			game.scenario(480)
+			game.stick.y=axis
+			game.jump()
+			var estimate=game.air
+			for frame in 2*hz:
+				game._physics_process(1.0/hz)
+				if game.air<=0: break
+			times.append(game.elapsed)
+			assert(absf(estimate-game.elapsed)<.055)
+			assert(game.ride.landing_grade=="normal")
+		assert(times[0]>times[1] and times[1]>times[2])
+		for kind in ["perfect","cancel","rough","early","slam"]:
+			game.scenario(480)
+			game.jump()
+			for frame in 2*hz:
+				if game.air<(.30 if kind=="early" else .105): break
+				game._physics_process(1.0/hz)
+			if kind=="rough": game.action(1,7)
+			elif kind=="slam": game.action(4,7)
+			else:
+				game.press(3,7)
+				game.release(7,kind=="cancel")
+			for frame in hz:
+				game._physics_process(1.0/hz)
+				if game.air<=0: break
+			var expected="normal" if kind in ["cancel","early"] else "" if kind=="slam" else kind
+			assert(game.ride.landing_grade==expected,"%s at %d got %s"%[kind,hz,game.ride.landing_grade])
+	print("LANDING PASS")
 	print("FLOW PASS")
 	quit()

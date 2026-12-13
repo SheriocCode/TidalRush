@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.15') { $notes = "反打出弯、空中控距、精准落地、墙面反弹和跨轨连击，优化高速运镜。 $notes" }
     if ($version -eq '1.14') { $notes = "全环线轨道、可用分支、建筑主体和地标常驻，扩展山脊及空轨远景。 $notes" }
     if ($version -eq '1.13') { $notes = "海风环线扩至 2.88 km，新增山脊练习、坡顶飞跃、左右墙控高、蹬墙接轨和两组绕行空轨。 $notes" }
     if ($version -eq '1.12') { $notes = "高架段改用固定实体双轨，取消轨道裁切与渐隐，落点提示对准实体轨面。 $notes" }
