@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://assets/shaders/paint.gdshaderinc"
 
+uniform int service = 1;
 uniform float brake = 0.0;
 uniform float thrust = 0.0;
 uniform float cover = 0.0;
@@ -9,6 +10,27 @@ varying vec3 local_pos;
 
 void vertex() {
 	local_pos = VERTEX;
+}
+
+// Seven-segment mask, computed on the destination panel only.
+float destination(vec2 uv,int digit) {
+	int bits=126;
+	if(digit==1) bits=48;
+	if(digit==2) bits=109;
+	if(digit==3) bits=121;
+	if(digit==4) bits=51;
+	if(digit==5) bits=91;
+	if(digit==6) bits=95;
+	if(digit==7) bits=112;
+	if(digit==8) bits=127;
+	vec2 p=abs(uv);
+	int segment=uv.y>.48 ? 64 : (uv.y<-.48 ? 8 : 1);
+	if(p.x>.62 && p.y<.75 && p.y>.13) {
+		segment=uv.x>0. ? (uv.y>0. ? 32 : 16) : (uv.y>0. ? 2 : 4);
+	} else if(p.x>.76 || min(p.y,abs(p.y-.8))>.15) {
+		return 0.;
+	}
+	return (bits & segment)!=0 ? 1. : 0.;
 }
 
 void fragment() {
@@ -26,5 +48,15 @@ void fragment() {
 	}
 	if(p.z>3.65 && p.y>.49 && p.y<.63 && p.x>.42 && p.x<.93)
 		ink=mix(ink,vec3(.08,1.,.94),thrust);
+	if(p.z>3.68 && p.z<3.69 && p.y>2.53 && p.y<2.78) {
+		float x=local_pos.x*sign(local_pos.z);
+		if(x<-.17) {
+			ink=vec3(.16,1.,.81);
+		} else {
+			bool units=x>.16;
+			vec2 uv=vec2((x-(units ? .32 : 0.))/.125,(local_pos.y-2.655)/.12);
+			ink=mix(vec3(.025,.045,.12),vec3(1.,.88,.24),destination(uv,units ? service : 0));
+		}
+	}
 	ALBEDO=ink;
 }

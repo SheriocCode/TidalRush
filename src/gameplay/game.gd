@@ -178,8 +178,14 @@ func show_depot():
 func setup_course():
 	coast_paint.shader=preload("res://assets/shaders/cel.gdshader")
 	var c=preload("res://src/world/coast.gd").new()
-	c.box(0,.146,0,2.93,.012,7.25,"292947")
-	shadow=c.finish()
+	shadow=MeshInstance3D.new()
+	var patch=PlaneMesh.new()
+	patch.size=Vector2(13.8,13.8)
+	shadow.mesh=patch
+	var shadow_ink=ShaderMaterial.new()
+	shadow_ink.shader=preload("res://assets/shaders/contact.gdshader")
+	shadow.material_override=shadow_ink
+	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
 	train=preload("res://src/visuals/train.gd").new().train()
 	var cab_paint=ShaderMaterial.new()
@@ -1188,6 +1194,32 @@ func rail_destination():
 		return Track.rail_x(maxf(s,Track.section(s+eta*speed)[0]),true)*smoothstep(2.2,5.78,height)
 	return (Track.rail_x(s+eta*speed,false)-lane*4)*smoothstep(1.0,2.8,height)
 
+func update_shadow(center,tangent,right,yaw,steer_angle,cover):
+	# Clip to the current deck, including the narrow throat of each branch.
+	var width=6.05
+	var track_x=0.0
+	if route!=0:
+		var departing=s-Track.START[route]<40
+		var merging=route!=4 and Track.STOP[route]-s<=40
+		if departing or merging:
+			width=1.78
+			track_x=Track.Layout.ENTRY[route]*(4 if departing else -4)
+		else: width=5.78
+	var offset=(Track.point(s,route,track_x)-center).dot(right)
+	shadow.visible=not on_gap and not dropping and absf(offset)<width+1.0
+	if not shadow.visible: return
+	shadow.position=center+Vector3.UP*.154
+	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
+	var sun=Vector3(.46,0,1).normalized()
+	var tail=Vector2(right.dot(sun),-tangent.dot(sun))
+	var axis=Vector2(cos(steer_angle),-sin(steer_angle))
+	var paint=shadow.material_override
+	paint.set_shader_parameter("axis",axis)
+	paint.set_shader_parameter("cast_to",tail*minf(2.48,1.36+height*.38))
+	paint.set_shader_parameter("bounds",Vector2(offset-width,offset+width))
+	paint.set_shader_parameter("contact",1.0-smoothstep(.1,2.4,height))
+	paint.set_shader_parameter("daylight",1.0-.73*cover)
+
 func update_view(dt):
 	var y=height
 	if on_gap and gap_failed: y=-2.6*sin(PI*(s-1336)/16)
@@ -1203,11 +1235,6 @@ func update_view(dt):
 		tangent=initial.lerp(tangent,blend).normalized()
 		yaw=atan2(-tangent.x,-tangent.z)
 	
-	shadow.visible=not on_gap
-	var cast_distance=minf(3.5,1.25+maxf(0,height)*.54)
-	shadow.position=x+Vector3(.46,0,1).normalized()*cast_distance*(1.0 if route==0 else .18)
-	shadow.scale=Vector3(1.03,1,1.03)
-	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
 	var yaw_offset=-drift*.94-ride.slide_v*.008
 	var jump_squat=charge*.27
 	var settle=ride.compress if not calm else 0.0
@@ -1248,17 +1275,16 @@ func update_view(dt):
 		var limit=5.9-(extent+.12)/maxf(.7,spacing)
 		var inset=maxf(0,side*run[2]-limit)*proximity*run[2]
 		x-=right*inset*spacing
-		shadow.position-=right*inset*spacing
 	if transfer!=0:
 		var displacement=Track.point(s,route,side+transfer)-Track.point(s,route,side)
 		x+=displacement
-		shadow.position+=displacement
 	train.position=x+Vector3.UP*(y+.042+suspension)+pivot-train.basis*pivot
-	shadow.rotation.y=yaw+yaw_offset
 	var cover=0.0
 	if route==0:
 		for span in Track.Layout.GALLERIES:
 			cover=maxf(cover,smoothstep(span[0]-4,span[0]+3,s)*(1-smoothstep(span[1]-3,span[1]+4,s)))
+	update_shadow(x,tangent,right,yaw,yaw_offset,cover)
+	train.material_override.set_shader_parameter("service",route+1)
 	train.material_override.set_shader_parameter("cover",cover)
 	train.material_override.set_shader_parameter("brake",1.0 if ride.braking else 0.0)
 	train.material_override.set_shader_parameter("thrust",1.0 if boost>0 else 0.0)

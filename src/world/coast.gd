@@ -240,6 +240,7 @@ func segment(s):
 	bent=true
 	for n in 12:
 		var z=-s-n*4-2
+		var covered=Track.Layout.covered(-z)
 		if -z>=2880: district(-z,n)
 		if 1336<=-z and -z<1352: continue
 		if n%2==0:
@@ -276,7 +277,7 @@ func segment(s):
 			for i in [-4,0,4]: world_batch.box(i,.14,z,1.2,.018,1.1,ICE)
 		if 1312<=-z and -z<1336:
 			for i in [-4,0,4]: world_batch.box(i,.13,z,1,.02,2,GOLD)
-		world_batch.box(0,-.63,z,13,1,4,"586184")
+		world_batch.box(0,-.63,z,13,1,4,"354477" if covered else "586184")
 		if s>=2112 and n%6==0:
 			var depth=Track.elevation(-z)+9
 			world_batch.box(0,-depth*.5-1,z,3.1,depth,2.8,"395389")
@@ -314,11 +315,11 @@ func segment(s):
 				if delta>36:
 					for i in 4: world_batch.box(pad,.14+(delta-38+i)*.055,z+1.5-i,3.28,.17,1,"21dfdd" if i%2==0 else "3170a7")
 		for lane in ([] if plaza>=0 else [-4,0,4]):
-			for j in 3: box(lane,-.09,z-1.33+j*1.33,2.86,.12,.29,"393b62")
+			for j in 3: box(lane,-.09,z-1.33+j*1.33,2.86,.12,.29,"22264c" if covered else "393b62")
 			for i in [-1,1]:
-				world_batch.box(lane+i*.87,.02,z,.17,.19,4,"d1e6f5")
+				world_batch.box(lane+i*.87,.02,z,.17,.19,4,"8da3e1" if covered else "d1e6f5")
 		for i in [-1,1]:
-			world_batch.box(i*6.2,.12,z,.42,.56,4,"e8eee9" if n%4 else "394170")
+			world_batch.box(i*6.2,.12,z,.42,.56,4,("98a7db" if covered else "e8eee9") if n%4 else "394170")
 			box(i*6.2,1,z,.12,.16,4,INK)
 			box(i*6.2,1.1,z,.14,.06,4,"ff523c")
 			box(i*6.2,.66,z,.12,.8,.15,INK)

@@ -21,17 +21,19 @@ func wheel(side,z):
 			for vertex in [o,o+u,o+v]: st.add_vertex(vertex)
 
 # Thin wipers and the route plate follow the same sloped glass as the cab.
-func windscreen(x,y):
-	return Vector3(x,y,3.762-(y-1.69)*.195)
+func windscreen(x,y,end):
+	return Vector3(x,y,end*(3.762-(y-1.69)*.195))
 
 func cab_trim():
 	for side in [-1,1]:
 		var x=side*.43
-		face(windscreen(x-.021,1.69),windscreen(x+.021,1.69),windscreen(x+side*.27+.021,2.14),windscreen(x+side*.27-.021,2.14),"090e23")
-		box(x,1.69,3.79,.10,.09,.045,INK)
-		box(side*1.315,2.27,3.56,.075,.48,.23,INK)
-		box(side*1.35,2.27,3.69,.14,.29,.05,"76efff")
-		box(side*1.34,.9,3.615,.067,.37,.09,ICE)
+		for end in [-1,1]:
+			face(windscreen(x-.024,1.69,end),windscreen(x+.024,1.69,end),windscreen(x+side*.27+.024,2.18,end),windscreen(x+side*.27-.024,2.18,end),"090e23")
+			box(x,1.69,end*3.79,.10,.09,.045,INK)
+			box(side*1.315,2.27,end*3.56,.075,.48,.23,INK)
+			box(side*1.35,2.27,end*3.69,.14,.29,.05,"76efff")
+			box(side*1.34,.9,end*3.615,.067,.37,.09,ICE)
+			box(side*.81,2.71,end*3.54,.32,.045,.095,"fffade")
 		for j in [-1,1]:
 			var z=2.52*j
 			for edge in [-1,1]:
@@ -40,16 +42,30 @@ func cab_trim():
 			box(side*1.558,1.29,z-j*.28,.04,.16,.21,INK)
 		box(side*.72,3.259,-1.9,.31,.19,.33,INK)
 		for k in 3: box(side*.72,3.34+.066*k,-1.9,.22,.043,.23,ICE)
-		box(side*.81,2.71,3.54,.32,.045,.095,"fffade")
-	box(0,2.68,3.543,1.16,.34,.115,INK)
-	box(0,2.68,3.61,1.04,.25,.05,"080e29")
-	for j in 4:
-		box(-.39+.086*j,2.68,3.647,.064,.12,.02,"2ffbc8")
-	for j in [-1,1]:
-		box(.10,2.68+j*.079,3.647,.18,.036,.02,GOLD)
-		box(.10+j*.075,2.68,3.647,.035,.17,.02,GOLD)
-	box(.341,2.68,3.647,.047,.19,.02,GOLD)
-	box(.307,2.755,3.647,.09,.037,.02,GOLD)
+	for end in [-1,1]:
+		box(0,2.655,end*3.55,1.32,.35,.13,INK)
+		box(0,2.655,end*3.63,1.16,.286,.05,"080e29")
+		# Three segmented service bars and a two-digit destination display.
+		for j in 3: box(end*(-.48+.12*j),2.655,end*3.672,.08,.166,.024,"2ffbc8")
+		for digit in [0,.32]:
+			box(end*digit,2.655,end*3.672,.25,.24,.021,"050b22")
+
+# The rear cooler is legible from above during a roll. All faces share the cab draw.
+func rotor_point(radius,a,h):
+	return Vector3(radius*cos(a),h,1.13+radius*sin(a))
+
+func roof_fan():
+	for i in 24:
+		var a=TAU*i/24
+		var b=TAU*(i+1)/24
+		face(rotor_point(.68,a,3.35),rotor_point(.68,b,3.35),rotor_point(.56,b,3.35),rotor_point(.56,a,3.35),ICE if i<10 else "689dc3")
+		face(rotor_point(.56,a,3.35),rotor_point(.56,b,3.35),rotor_point(.13,b,3.35),rotor_point(.13,a,3.35),INK)
+	for i in 8:
+		var a=TAU*i/8
+		face(rotor_point(.14,a,3.36),rotor_point(.53,a+.18,3.36),rotor_point(.49,a+.64,3.36),rotor_point(.14,a+.32,3.36),"75a7bd")
+	box(0,3.36,1.13,.27,.045,.27,GOLD)
+	for side in [-1,1]:
+		box(side*.58,3.354,1.89,.19,.044,.09,RED)
 
 func train():
 	# Octagonal body, slanted glazing and inset end plates.
@@ -64,7 +80,9 @@ func train():
 	box(0,3.118,-.12,1.86,.14,4.6,"313951")
 	for j in 2:
 		box(0,3.22,1.13-j*2.23,1.68,.13,2.08,"bacde0")
-		for l in 7: box(0,3.298,1.82-j*2.23-l*.21,1.38,.035,.112,"344067")
+		if j==1:
+			for l in 7: box(0,3.298,1.82-j*2.23-l*.21,1.38,.035,.112,"344067")
+		else: box(0,3.301,1.13,1.42,.05,1.68,INK)
 	for i in [-1,1]:
 		# Articulated collector and roof running strips.
 		box(i*1.08,3.12,0,.07,.09,5.94,ICE)
@@ -83,7 +101,6 @@ func train():
 			if j==0 or j==4:
 				box(i*1.545,1.51,z,.035,1.85,.045,INK)
 				box(i*1.55,1.15,z+.12,.035,.19,.04,ICE)
-		face(Vector3(i*1.54,.78,-.67),Vector3(i*1.54,.78,-.32),Vector3(i*1.54,1.62,.61),Vector3(i*1.54,1.62,.1),GOLD)
 		box(i*1.565,2.31,3.12,.18,.38,.18,INK)
 		for sign_z in [-1,1]:
 			# Windshield planes are parallel to the sloping cab face.
@@ -103,9 +120,6 @@ func train():
 		box(0,1.11,i*3.81,.334,.334,.09,INK,PI/4)
 		box(0,1.11,i*3.874,.22,.22,.06,GOLD,PI/4)
 		box(0,.57,i*3.67,.58,.23,.25,INK)
-		box(0,2.63,i*3.565,.96,.23,.07,INK)
-		if i<0:
-			for j in 8: box(-.37+j*.106,2.63,i*3.611,.074,.105,.025,GOLD)
 	# Axle boxes, two-stage suspension and handrails on both sides.
 	for flank in [-1,1]:
 		for truck in [-2.23,2.23]:
@@ -129,9 +143,29 @@ func train():
 			box(flank*.765,3.292,fan,.057,.053,1.99,INK)
 			for bolt in [-.86,.86]:
 				box(flank*.765,3.338,fan+bolt,.075,.05,.075,GOLD)
+		if fan>0: continue
 		for j in 7:
 			box(0,3.32,fan+.79-j*.21,1.34,.02,.026,"d7fbff")
+	roof_fan()
 	cab_trim()
+	# Dark sill, chrome windscreen rim and split signal clusters on both ends.
+	for end in [-1,1]:
+		box(0,1.574,end*3.726,2.56,.062,.06,"0c1431")
+		box(0,2.481,end*3.562,2.38,.043,.048,"93eeff")
+		box(0,.405,end*3.456,2.35,.12,.29,INK)
+		for i in [-1,1]:
+			box(i*.91,1.06,end*3.858,.045,.24,.024,INK)
+			box(i*.77,.755,end*3.705,.92,.085,.07,"93153f")
+			box(i*.77,.755,end*3.75,.81,.032,.035,"ffef9a")
+			for n in 3:
+				box(i*(.48+n*.21),.43,end*3.645,.104,.19,.08,"586790",i*.33)
+	for side in [-1,1]:
+		# Long foreshortened strokes read as a wave on drift and wall rides.
+		for i in 2:
+			var z=-1.84+i*1.56
+			face(Vector3(side*1.55,.75,z),Vector3(side*1.55,.75,z+.55),Vector3(side*1.55,1.36,z+1.37),Vector3(side*1.55,1.36,z+.56),ICE if i==0 else GOLD)
+		box(side*1.516,.706,0,.04,.064,6.62,"171f40")
+		box(side*1.53,1.635,0,.04,.048,6.52,"84fbff")
 	# Livery, paired roof conduits and a split rear light bar in the same mesh.
 	for i in [-1,1]:
 		box(i*.97,3.18,.32,.075,.09,4.92,INK)
@@ -140,11 +174,6 @@ func train():
 			box(i*.97,3.24,z,.16,.09,.09,"bdd9eb")
 		box(i*.98,3.105,2.89,.28,.06,.34,INK)
 		box(i*.98,3.144,2.89,.18,.03,.18,"6dfaff")
-		box(i*.91,1.06,3.858,.045,.24,.024,INK)
-		box(i*.77,.755,3.705,.92,.085,.07,"93153f")
-		box(i*.77,.755,3.75,.81,.032,.035,"ffef9a")
-		for n in 3:
-			box(i*(.48+n*.21),.43,3.645,.104,.19,.08,"586790",i*.33)
 		for n in 3:
 			box(i*1.535,1.03,1.36+n*.34,.045,.62,.135,ICE if n==0 else GOLD)
 		box(i*.52,3.12,2.68,.75,.08,.13,ICE)

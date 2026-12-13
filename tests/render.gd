@@ -25,6 +25,11 @@ func run():
 						break
 				assert(found,"Missing deck corner at %d m, side %s"%[d,edge])
 	root.add_child(game)
+	assert(game.train.mesh.get_surface_count()==1)
+	assert(game.shadow.mesh.get_surface_count()==1)
+	var triangles=game.train.mesh.surface_get_array_index_len(0)/3
+	print("CAB TRIANGLES ",triangles)
+	assert(triangles>0 and triangles<5000)
 	for player in [game.audio.music_player,game.audio.rhythm,game.audio.melody]:
 		assert(player.stream.loop_end==64*4410)
 	game.audio.mix_track(.5,0.0,false,false,54,0,6,0,false)
@@ -149,6 +154,7 @@ func run():
 				game.advance_charge(.6)
 			game.hud.queue_redraw()
 			game.update_view(1)
+			assert(game.train.material_override.get_shader_parameter("service")==game.route+1)
 		# One frame updates the canvas, the next captures the settled image.
 		# Keep all snapshots and audio teardown inside the 90-frame CI budget.
 		for i in 2: await RenderingServer.frame_post_draw
@@ -156,6 +162,10 @@ func run():
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
+		if d in [-1,25,83,3324,461,486,3204]:
+			var thumb=shot.duplicate()
+			thumb.resize(640,360,Image.INTERPOLATE_BILINEAR)
+			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.9)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
