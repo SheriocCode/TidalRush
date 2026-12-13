@@ -285,7 +285,8 @@ func run():
 	# Release the scene while the dummy audio driver can still drain its mix queue.
 	print("HARBOUR CAPTURES COMPLETE ",Engine.get_process_frames())
 	game.queue_free()
-	await process_frame
-	await create_timer(.25).timeout
+	# Stay inside the capture runner's 90-frame budget even on fast software renderers.
+	for i in 4: await process_frame
+	OS.delay_msec(250)
 	print("RENDER PASS")
 	quit()
