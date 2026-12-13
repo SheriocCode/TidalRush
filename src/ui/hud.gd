@@ -76,6 +76,7 @@ func controls():
 	var j=b[2]
 	var air=g.air>0
 	var linked=not g.follow_swipe.is_empty()
+	var rebound=g.can_rejump()
 	var near_rail=air and g.rail_contact_time()<=r.APPROACH_WINDOW
 	var jp=not r.touch_trick.is_empty() or g.charge_id!=-9 or linked
 	var radius=69 if jp else 77
@@ -93,8 +94,8 @@ func controls():
 		var f=n.orthogonal()
 		var c=j+n*(radius+13)
 		draw_polyline(PackedVector2Array([c-f*9,c+n*7,c+f*9]),color,4,true)
-	label(j.x,j.y+4,"LAUNCH" if charged else "180°" if near_rail else "TRICK" if air else "JUMP",24 if charged else 28,navy,true)
-	label(j.x,j.y+30,"弹射离轨" if charged else "已预输入" if r.approach_turn!=0 else "横划接轨" if near_rail else "滑动特技" if air else "横滑转体" if g.grind else "蹬墙跳" if g.wall else "蓄力跳",17,navy,true)
+	label(j.x,j.y+4,"LAUNCH" if charged else "180°" if near_rail else "LINK" if rebound else "TRICK" if air else "JUMP",24 if charged else 28,navy,true)
+	label(j.x,j.y+30,"弹射离轨" if charged else "已预输入" if r.approach_turn!=0 else "横划接轨" if near_rail else "已接跳" if g.buffered>0 or g.landing_finger!=-9 else "按住接跳" if rebound else "滑动特技" if air else "横滑转体" if g.grind else "蹬墙跳" if g.wall else "蓄力跳",17,navy,true)
 	if g.charge>0:
 		var level=g.charge_level()
 		draw_arc(j,radius+5,0,TAU,56,navy,11,true)
@@ -196,7 +197,11 @@ func meter():
 				label(x,y+61,"保持居中    /    轨尾 %.1f s"%maxf(0,r.rail_eta(g)),19,lemon,true,5)
 			elif r.queued_turn!=0:
 				label(x,y+53,"已衔接下一次转体",19,mint,true,5)
-			elif g.grind and g.s>=1120 and r.rail_time<2:
+			elif g.cross_aimed():
+				var destination="磨轨" if g.wire else "悬线"
+				var prompt="松开跳跃" if g.charge_id!=-9 else "点跳跃"
+				label(x,y+53,prompt+"  /  转入"+destination,19,mint,true,5)
+			elif g.cross_open() and r.rail_time<2:
 				label(x,y+53,"上推跳跃换轨   /   按漂移跳向墙面",19,Color.WHITE,true,6)
 			elif g.grind and g.s<280 and r.rail_time<2:
 				label(x,y+53,"横滑跳跃键   /   转体 180°",19,Color.WHITE,true,6)

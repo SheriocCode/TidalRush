@@ -117,6 +117,9 @@ var spin_left=0.0
 var spin_duration=0.0
 var spinning=false
 var buffered=0.0
+const REJUMP=.16
+var landing_finger=-9
+var precharge=0.0
 var roll_sign=1
 var spins=0
 var peak=0
@@ -323,7 +326,13 @@ func start():
 		a[3].visible=false
 	play(3)
 
+func clear_rejump():
+	landing_finger=-9
+	precharge=0.0
+	buffered=0.0
+
 func pause_run():
+	clear_rejump()
 	ride.reset_inputs()
 	joystick=-9
 	stick=Vector2.ZERO
@@ -398,7 +407,7 @@ func action(key,id):
 				if dropping and s-drop_at<14: return
 				ride.edge_time=0
 				ride.approach_turn=0
-				buffered=0
+				clear_rejump()
 				pounding=true
 				spinning=false
 				spin_left=0
@@ -516,6 +525,7 @@ func reset_flight():
 
 
 func reset_motion():
+	clear_rejump()
 	city_spins=0
 	rings_hit=0
 	tunnel_hits=0
@@ -556,7 +566,17 @@ func reset_motion():
 	sweet=false
 	
 
+func cross_open():
+	return grind and held.is_empty() and Track.pipe(s,true) and Track.pipe_end(s)-s>speed*1.5
+
+func cross_aimed():
+	return cross_open() and (stick.y<-.54 or Input.is_key_pressed(KEY_W))
+
+func can_rejump():
+	return air>0 and air<=REJUMP and vy<0 and not pounding and not dropping and not on_gap and stun<=0 and rail_contact_time()==INF
+
 func jump(force=0.0,vaulting=false):
+	clear_rejump()
 	ride.landing_tap=0
 	ride.takeoff_surface="wall" if wall else "wire" if grind and wire else "pipe" if grind else ""
 	ride.wall_return=false
@@ -584,7 +604,7 @@ func jump(force=0.0,vaulting=false):
 	elif grind and not vaulting and not held.is_empty() and Track.pipe(s,false):
 		lane=Track.flank(s)
 		wall_lock=.45
-	elif grind and not vaulting and Track.pipe(s,true) and (stick.y<-.54 or Input.is_key_pressed(KEY_W)) and Track.pipe_end(s)-s>speed*1.5:
+	elif not vaulting and cross_aimed():
 		ride.cross_request=true
 		lane=-Track.flank(s) if wire else 0
 		force=maxf(.58,force)
@@ -611,6 +631,10 @@ func press(k,id,origin=null):
 	if state==State.RUNNING and k==2: follow_swipe.clear()
 	if state==State.RUNNING and k==2 and ride.edge_time>0 and ride.vault(self): return
 	if state==State.RUNNING and k==2 and air>0:
+		if landing_finger==-9 and can_rejump():
+			landing_finger=id
+			precharge=0.0
+			buffered=0
 		ride.touch_trick[id]=origins.get(id,hud.buttons()[2])
 		return
 	if state==State.RUNNING and k==2 and air<=0:
@@ -631,7 +655,11 @@ func release(id,cancel=false):
 			jump(clampf((charge-.1)/.5,0,1))
 		charge=0
 	if ride.touch_trick.has(id):
-		if not cancel and state==State.RUNNING and air>0: ride.aerial(self,0)
+		if landing_finger==id:
+			landing_finger=-9
+			if not cancel and state==State.RUNNING and can_rejump(): buffered=REJUMP+.04
+			else: precharge=0.0
+		elif not cancel and state==State.RUNNING and air>0: ride.aerial(self,0)
 		ride.touch_trick.erase(id)
 	if held.has(id):
 		if cancel: ride.landing_tap=0
@@ -690,6 +718,7 @@ func _input(e):
 		elif ride.touch_trick.has(id):
 			var v=e.position-ride.touch_trick[id]
 			if v.length()>54:
+				if id==landing_finger: clear_rejump()
 				ride.touch_trick.erase(id)
 				if grind and absf(v.x)>absf(v.y): ride.rail_flick(self,1 if v.x>0 else -1)
 				elif air<=0: return
@@ -764,6 +793,7 @@ func ride_wall(dt):
 
 func update_air(dt):
 	advance_charge(dt)
+	if landing_finger!=-9: precharge=minf(REJUMP,precharge+dt)
 	smash=maxf(0,smash-dt)
 	if grind and (not Track.pipe(s,wire) or (absf(side)>1.4 if wire else side*Track.flank(s)>-2.6)):
 		if not Track.pipe(s,wire): ride.leave_edge(self)
@@ -823,8 +853,15 @@ func update_air(dt):
 		spin_left=0
 		play(2)
 		follow_swipe.clear()
-		if buffered>0 and not grind and not wall: jump()
-		buffered=0
+		# Only the original, still-held finger may become a ground charge.
+		if not grind and not wall and not on_gap and stun<=0 and charge_id==-9:
+			if landing_finger!=-9 and ride.touch_trick.has(landing_finger):
+				charge_id=landing_finger
+				ride.touch_trick.erase(charge_id)
+				charge=precharge
+				if charge_level()>0: ride.buzz(self,CHARGE_PULSES[0])
+			elif buffered>0: jump(clampf((precharge-.1)/.5,0,1))
+		clear_rejump()
 
 func junctions(prev):
 	var plaza=Track.deck(prev)

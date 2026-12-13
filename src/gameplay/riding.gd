@@ -299,8 +299,9 @@ func balance_step(g,dt,axis):
 		g.balance=clampf(g.balance,-.38,.38)
 		buzz(g,14)
 	var pressure=axis
-	if absf(pressure)<.09 and g.grind: pressure=g.stick.y
-	if Input.is_key_pressed(KEY_W): pressure=-1
+	if absf(pressure)<.09 and g.grind:
+		pressure=0.0 if g.cross_aimed() else g.stick.y
+	if Input.is_key_pressed(KEY_W) and not g.cross_aimed(): pressure=-1
 	if Input.is_key_pressed(KEY_S) and g.grind: pressure=1
 	var disturbance=.85*sin(rail_time*4.2)+.9*g.curve()+.6*sin(rail_time*2.7)
 	if rail_time<.28: disturbance*=.24
@@ -492,16 +493,17 @@ func shift(g,dt):
 	if wall_return and g.air>0:
 		# Peak displacement at the apex, back against the wall on descent.
 		goal*=1.0-.64*(1-smoothstep(0,12,absf(g.vy)))
-	var gap=goal-g.side
 	var before=g.side
-	# Spring moves both directions from the present velocity, even on reversals.
-	if g.air>0:
-		# Less lateral grip than a wheelset. Preserve velocity through a reversal.
-		slide_v+=(gap*370-slide_v*31)*dt
-	else:
-		slide_v+=(gap*535-slide_v*38)*dt
-	slide_v=clampf(slide_v,-24,24)
-	g.side=clampf(g.side+slide_v*dt,-4,4)
+	# Match the same spring response at 30, 60 and 120 Hz, including reversals.
+	var slices=clampi(ceili(dt*120-.00001),1,8)
+	var step_dt=dt/slices
+	var stiffness=370.0 if g.air>0 else 535.0
+	var damping=31.0 if g.air>0 else 38.0
+	for i in slices:
+		slide_v+=((goal-g.side)*stiffness-slide_v*damping)*step_dt
+		slide_v=clampf(slide_v,-24,24)
+		g.side=clampf(g.side+slide_v*step_dt,-4,4)
+		if absf(g.side)>=4 and g.side*slide_v>0: slide_v=0
 	if absf(goal-g.side)<.014 and absf(slide_v)<.6:
 		g.side=goal
 		slide_v=0
