@@ -10,7 +10,7 @@ const BRANCH_BASE=140
 const WORLD_BASE=160
 const GROUP_SIZE=4
 const FAR_PLANE=2050.0
-const CACHE_VERSION="coast-1.16"
+const CACHE_VERSION="coast-1.17"
 
 static func detail_ahead(eco):
 	return 288 if eco else 384

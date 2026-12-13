@@ -20,3 +20,11 @@ const TITLES=["海风环线","跨海支线","虹光线  x2","虹光线  x2","温
 # Gates are centred on the wheel path. A jump through all three earns a bonus.
 const RINGS=[[3352,-1],[3456,0],[3560,1]]
 const GALLERIES=[[3296,3392],[4752,4848]]
+
+# Ground route slalom in the two sea galleries. Distance, target lane.
+const THREADS=[[3312,-1],[3344,0],[3376,1],[4768,1],[4800,0],[4832,-1]]
+
+static func covered(s):
+	for span in GALLERIES:
+		if s>=span[0] and s<span[1]: return true
+	return false

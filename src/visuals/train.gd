@@ -106,6 +106,31 @@ func train():
 		box(0,2.63,i*3.565,.96,.23,.07,INK)
 		if i<0:
 			for j in 8: box(-.37+j*.106,2.63,i*3.611,.074,.105,.025,GOLD)
+	# Axle boxes, two-stage suspension and handrails on both sides.
+	for flank in [-1,1]:
+		for truck in [-2.23,2.23]:
+			box(flank*1.33,.52,truck,.095,.19,1.43,INK)
+			for dz in [-.56,.56]:
+				box(flank*1.392,.39,truck+dz,.062,.24,.29,"596484")
+				box(flank*1.436,.4,truck+dz,.042,.12,.13,GOLD)
+			for h in 3:
+				box(flank*1.418,.38+.078*h,truck,.075,.04,.54,ICE if h==1 else "6486a2")
+		for end in [-1,1]:
+			box(flank*1.48,1.34,end*2.995,.058,1.17,.052,INK)
+			box(flank*1.514,1.34,end*2.995,.042,.94,.042,GOLD)
+			box(flank*.67,.53,end*3.65,.48,.21,.13,INK)
+			box(flank*.67,.53,end*3.727,.36,.075,.03,ICE)
+			box(flank*1.185,1.06,end*3.835,.083,.229,.037,"fff6c8")
+			for row in 3:
+				box(flank*.96,2.91+.047*row,end*(3.382-.037*row),.38,.024,.049,INK)
+	# Vent frame and two banks of roof louvers with highlighted leading edges.
+	for fan in [-1.10,1.13]:
+		for flank in [-1,1]:
+			box(flank*.765,3.292,fan,.057,.053,1.99,INK)
+			for bolt in [-.86,.86]:
+				box(flank*.765,3.338,fan+bolt,.075,.05,.075,GOLD)
+		for j in 7:
+			box(0,3.32,fan+.79-j*.21,1.34,.02,.026,"d7fbff")
 	cab_trim()
 	# Livery, paired roof conduits and a split rear light bar in the same mesh.
 	for i in [-1,1]:

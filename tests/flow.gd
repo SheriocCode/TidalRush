@@ -254,5 +254,58 @@ func run():
 	game.pause_run()
 	assert(game.ride.landing_tap==0)
 	print("LANDING PASS")
+	check_style()
 	print("FLOW PASS")
 	quit()
+
+func check_style():
+	game.scenario(485)
+	var style=game.ride.style
+	for i in 10: game.reward("ROLL",250)
+	assert(style.rank<=1 and style.freshness==30)
+	game.chain=0
+	game._physics_process(1.0/60)
+	assert(style.rank==0 and style.recent.is_empty())
+	for move in ["COUNTER EXIT","SWITCH","WIRE","RAIL CROSS","WALL RIDE","PERFECT LAND","SKIM","BACKFLIP"]:
+		game.reward(move,600)
+	assert(style.rank==6 and style.best_line>0)
+	game.combo_time=.001
+	for i in 2: game._physics_process(1.0/60)
+	assert(style.peak==6 and style.rank==0 and game.chain==0)
+	for hz in [30,60,120]:
+		game.scenario(480)
+		game.action(3,5)
+		game.stick.y=-1
+		for i in hz: game._physics_process(1.0/hz)
+		assert(game.manual and game.ride.nose and abs(game.score-120)<=1)
+		game.release(5)
+	game.scenario(480)
+	game.jump(1)
+	game.ride.aerial(game,0)
+	game.ride.aerial(game,0)
+	game.advance_to(529)
+	assert(game.spins==2 and game.last_trick=="SPIN 720")
+	for upper in [false,true]:
+		game.scenario(1130,0 if upper else -1)
+		game.grind=true
+		game.wire=upper
+		game.height=5.78 if upper else 2.8
+		game.rail_shift=game.Track.rail_x(game.s,upper)-game.side
+		game.stick.y=-1
+		game.jump()
+		game.stick.y=0
+		assert(game.ride.cross_request)
+		for i in 120:
+			game._physics_process(1.0/60)
+			if game.grind: break
+		assert(game.grind and game.wire!=upper and game.ride.links==1)
+	for side in [-1,1]:
+		var entry=3296 if side==-1 else 4752
+		game.scenario(entry,side)
+		game.advance_to(entry+20)
+		game.action(1 if side==-1 else 0,8)
+		game.advance_to(entry+52)
+		game.action(1 if side==-1 else 0,8)
+		game.advance_to(entry+82)
+		assert(game.tunnel_hits==3 and game.tunnels_cleared==1 and game.boost>0)
+	print("STYLE AND CROSSOVER PASS")

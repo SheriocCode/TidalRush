@@ -55,6 +55,8 @@ var route=0
 var city_spins=0
 var aurora_taken=false
 var rings_hit=0
+var tunnel_hits=0
+var tunnels_cleared=0
 var bridge_taken=false
 var city_taken=false
 var upcoming=0.0
@@ -174,7 +176,9 @@ func setup_course():
 	shadow=c.finish()
 	add_child(shadow)
 	train=preload("res://src/visuals/train.gd").new().train()
-	train.material_override=coast_paint
+	var cab_paint=ShaderMaterial.new()
+	cab_paint.shader=preload("res://assets/shaders/cab.gdshader")
+	train.material_override=cab_paint
 	add_child(train)
 	add_child(trails)
 	c.box(-Track.R,-8.1,0,6100,.1,6100,"1fc4d9")
@@ -488,7 +492,10 @@ func trick(name_text,base):
 	else: trick_count=1
 	trick_best=maxi(trick_best,trick_count)
 	last_trick=name_text
-	last_points=int(base*(1+.25*(trick_count-1)))
+	var previous=ride.style.rank
+	var value=ride.style.award(name_text,base)
+	if ride.style.rank>previous: ride.buzz(self,12+ride.style.rank*2)
+	last_points=int(value*(1+.25*(trick_count-1)))
 	trick_time=1.18
 	return last_points
 
@@ -509,6 +516,8 @@ func reset_flight():
 func reset_motion():
 	city_spins=0
 	rings_hit=0
+	tunnel_hits=0
+	tunnels_cleared=0
 	aurora_taken=false
 	city_taken=false
 	bridge_taken=false
@@ -549,6 +558,7 @@ func jump(force=0.0,vaulting=false):
 	ride.landing_tap=0
 	ride.takeoff_surface="wall" if wall else "wire" if grind and wire else "pipe" if grind else ""
 	ride.wall_return=false
+	ride.cross_request=false
 	ride.edge_time=0
 	ride.approach_turn=0
 	ride.queued_turn=0
@@ -572,6 +582,10 @@ func jump(force=0.0,vaulting=false):
 	elif grind and not vaulting and not held.is_empty() and Track.pipe(s,false):
 		lane=Track.flank(s)
 		wall_lock=.45
+	elif grind and not vaulting and Track.pipe(s,true) and (stick.y<-.54 or Input.is_key_pressed(KEY_W)) and Track.pipe_end(s)-s>speed*1.5:
+		ride.cross_request=true
+		lane=-Track.flank(s) if wire else 0
+		force=maxf(.58,force)
 	elif route==0 and Track.crest(s) and height<=0:
 		force=1.0
 		reward("RIDGE AIR",320)
@@ -637,10 +651,10 @@ func steer_to(p,id):
 
 func _input(e):
 	if e is InputEventKey and not e.echo:
-		if state==State.RUNNING and e.pressed and e.keycode in [KEY_Q,KEY_E,KEY_F]:
+		if state==State.RUNNING and e.pressed and e.keycode in [KEY_Q,KEY_E,KEY_F,KEY_R,KEY_B]:
 			var x=-1 if e.keycode==KEY_Q else 1
 			if grind: ride.rail_flick(self,x)
-			else: ride.aerial(self,2 if e.keycode==KEY_F else x)
+			else: ride.aerial(self,3 if e.keycode==KEY_R else -2 if e.keycode==KEY_B else 2 if e.keycode==KEY_F else x)
 			return
 		if state==State.RUNNING and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT] and (grind or manual or ride.braking): return
 		var k=[KEY_LEFT,KEY_RIGHT,KEY_SPACE,KEY_SHIFT,KEY_UP,KEY_ESCAPE,KEY_DOWN].find(e.keycode)
@@ -669,17 +683,18 @@ func _input(e):
 			if offset.length_squared()>=62*62:
 				follow_swipe.erase(id)
 				if air>0 and not pounding:
-					if absf(offset.x)>absf(offset.y): ride.aerial(self,1 if offset.x>0 else -1)
-					elif offset.y<0: ride.aerial(self,2)
+					var axis=ride.gesture(offset)
+					if axis!=4: ride.aerial(self,axis)
 		elif ride.touch_trick.has(id):
 			var v=e.position-ride.touch_trick[id]
 			if v.length()>54:
 				ride.touch_trick.erase(id)
 				if grind and absf(v.x)>absf(v.y): ride.rail_flick(self,1 if v.x>0 else -1)
 				elif air<=0: return
-				elif absf(v.x)>absf(v.y): ride.aerial(self,1 if v.x>0 else -1)
-				elif v.y<0: ride.aerial(self,2)
-				else: action(4,id)
+				else:
+					var axis=ride.gesture(v)
+					if axis==4: action(4,id)
+					else: ride.aerial(self,axis)
 		elif wall and held.has(id) and origins.has(id) and (origins[id].x-e.position.x)*Track.flank(s)>72 and absf(e.position.y-origins[id].y)<62:
 			# Swipe away from either wall to roll across to the opposite pipe.
 			var away=-Track.flank(s)
@@ -868,6 +883,20 @@ func junctions(prev):
 				ride.buzz(self,19)
 				boost=maxf(boost,.55)
 				reward("TRIPLE SKY" if rings_hit==3 else "SKY RING",800 if rings_hit==3 else 260)
+	if route==0 and s>=3296 and s<4848:
+		for span in Track.Layout.GALLERIES:
+			if prev<span[0] and s>=span[0]: tunnel_hits=0
+		for gate in Track.Layout.THREADS:
+			if prev<gate[0] and s>=gate[0] and air<=0 and absf(side-4*gate[1])<1.32:
+				tunnel_hits+=1
+				if tunnel_hits==3:
+					tunnels_cleared+=1
+					boost=maxf(boost,.88)
+					ride.buzz(self,22)
+					reward("TUNNEL RUN",640)
+				else:
+					ride.buzz(self,9)
+					reward("THREAD",130)
 	if s>=1336 and s<1352:
 		on_gap=true
 		if height<.1 and not gap_failed:
@@ -883,6 +912,9 @@ func junctions(prev):
 
 func interchange_hint():
 	if route==0:
+		for gate in Track.Layout.THREADS:
+			if s>=gate[0]-54 and s<gate[0]:
+				return "穿隧    /    %s轨    %d m"%[["左","中","右"][gate[1]+1],ceili(gate[0]-s)]
 		if s>=2880 and s<3000: return "左轨上港城高架   /   直行进隧道    %d m"%ceili(3000-s)
 		if s>=3980 and s<4056: return "右轨上跨海桥   /   直行走崖岸    %d m"%ceili(4056-s)
 		if Track.crest(s) and air<=0: return "中线起跳接粉轨"
@@ -972,12 +1004,14 @@ func reward(t,points):
 		power=minf(100,power+15)
 		play(4)
 		return
+	if chain==0: ride.style.clear_line()
 	points=trick(t,points)
 	chain+=1
 	peak=maxi(peak,chain)
 	combo_time=2.5
 	var earned=points*mini(chain,10)*Track.multiplier(route)
 	score+=earned
+	ride.style.account(earned)
 	last_points=earned
 	power=minf(100,power+4)
 	popup(t)
@@ -989,6 +1023,7 @@ func curve():
 func _physics_process(dt):
 	if state!=State.RUNNING: return
 	elapsed+=dt
+	ride.style.tick(dt,chain)
 	guard=maxf(0,guard-dt)
 	trick_time=maxf(0,trick_time-dt)
 	pickup_flash=maxf(0,pickup_flash-dt)
@@ -1040,6 +1075,11 @@ func _physics_process(dt):
 				elif absf(vy)<3.3 and height>2:
 					perfect+=1
 					reward("PERFECT!",500)
+				elif height>1.15 and height<1.72:
+					reward("SKIM",540)
+					ride.message("贴顶飞跃")
+					ride.buzz(self,22)
+					boost=maxf(boost,.36)
 				elif height>1.15: reward("AIR CLEAR",250)
 				elif stun<=0:
 					hits+=1
@@ -1098,10 +1138,10 @@ func update_view(dt):
 	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
 	var yaw_offset=-drift*.94-ride.slide_v*.008
 	var jump_squat=charge*.27
-	var settle=.11*sin(landing/.22*PI) if landing>0 else 0.0
+	var settle=ride.compress if not calm else 0.0
 	var hop=.16*sin(ride.hop*PI/.12)
 	var bank=ride.roll
-	var tilt=asin(tangent.y)-ride.air_trim*.14+clampf(vy*.011,-.21,.22)+(.17 if manual else 0.0)
+	var tilt=asin(tangent.y)-ride.air_trim*.14+clampf(vy*.011,-.21,.22)+ride.pitch_load
 	var turn=ride.rail_rot
 	if spin_left>0:
 		var p=1-spin_left/spin_duration
@@ -1110,15 +1150,18 @@ func update_view(dt):
 			0: turn+=angle
 			1: bank+=angle
 			2: tilt+=angle
+			3: turn+=angle*.5
 	var suspension=absf(ride.roll)*.22+hop-jump_squat-settle
+	if manual: suspension+=absf(ride.pitch_load)*2.76
 	var pivot=Vector3.UP*1.52
 	train.rotation=Vector3(tilt,yaw+yaw_offset+turn,bank)
+	if ride.switch_stance: train.rotate_object_local(Vector3.UP,PI)
 	var right=tangent.cross(Vector3.UP).normalized()
 	var transfer=rail_destination() if grind else rail_shift
 	var extent=cab_extent(right)
 	# Reserve one uninterrupted sweep through a spin, including the half-turn
 	# where the car is narrow again for only a few frames.
-	if spin_left>0 and ride.spinning_axis==0:
+	if spin_left>0 and ride.spinning_axis in [0,3]:
 		var phase=spin_left/spin_duration
 		var envelope=smoothstep(0,.20,minf(phase,1.0-phase))
 		extent=maxf(extent,lerpf(1.65,4.37,envelope))
@@ -1137,6 +1180,13 @@ func update_view(dt):
 		shadow.position+=displacement
 	train.position=x+Vector3.UP*(y+.042+suspension)+pivot-train.basis*pivot
 	shadow.rotation.y=yaw+yaw_offset
+	var cover=0.0
+	if route==0:
+		for span in Track.Layout.GALLERIES:
+			cover=maxf(cover,smoothstep(span[0]-4,span[0]+3,s)*(1-smoothstep(span[1]-3,span[1]+4,s)))
+	train.material_override.set_shader_parameter("cover",cover)
+	train.material_override.set_shader_parameter("brake",1.0 if ride.braking else 0.0)
+	train.material_override.set_shader_parameter("thrust",1.0 if boost>0 else 0.0)
 	trails.follow(self,dt)
 	var shake=0.0 if calm else sin(tick*74)*stun*.115
 	var support=.74 if grind or wall else .42
@@ -1212,7 +1262,7 @@ func _process(dt):
 	if state==State.HOME:
 		if frame%3==0: hud.queue_redraw()
 		return
-	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air)
+	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air, ride.style.rank, boost, route==0 and Track.Layout.covered(s))
 	# Hold just the rendered scene for the contact frame. Physics and input stay live.
 	if calm or burst_time<=.446 or burst_title!="IMPACT": update_view(dt)
 	burst_time=maxf(0,burst_time-dt)

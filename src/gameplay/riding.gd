@@ -38,6 +38,15 @@ var perfects=0
 var rail_total=0.0
 var rail_gold=0.0
 var best_line=0
+var style=preload("res://src/gameplay/style_meter.gd").new()
+var switch_stance=false
+var nose=false
+var pitch_load=0.0
+var continuous_points=0.0
+var cross_request=false
+var compress=0.0
+var rebound=0.0
+var last_speed=31.0
 var roll=0.0
 var camera_shift=0.0
 var hop=0.0
@@ -196,7 +205,8 @@ func step(g,dt):
 	var held=not g.held.is_empty()
 	var grounded=g.air<=0 and not g.grind and not g.wall
 	var axis=steer(g)
-	var manual_input=g.stick.y>.55 or Input.is_key_pressed(KEY_S)
+	var nose_input=g.stick.y<-.58 or Input.is_key_pressed(KEY_W)
+	var manual_input=g.stick.y>.55 or Input.is_key_pressed(KEY_S) or (nose_input and (target==0 or distance>LEAD))
 	if not held or not grounded:
 		clear_brake()
 	elif braking and (distance>LEAD+1 or target==0):
@@ -237,6 +247,7 @@ func step(g,dt):
 	g.drift=yaw
 	g.drift_charge=torque
 	var manual_request=grounded and held and not braking and not latched and (manual_input or g.landing>0 or g.manual)
+	if manual_request and not g.manual: nose=nose_input
 	g.manual=manual_request
 	if g.manual: manual_time+=dt
 	else: manual_time=0
@@ -254,10 +265,22 @@ func step(g,dt):
 		safe=false
 	if braking or g.wall or g.grind or g.manual or g.spinning or g.dropping:
 		g.combo_time=2.5
-		g.score+=(6 if g.grind and g.sweet else 2)*g.Track.multiplier(g.route)
+		continuous_points+=dt*(360 if g.grind and g.sweet else 120)*g.Track.multiplier(g.route)
+		var gained=floori(continuous_points)
+		continuous_points-=gained
+		g.score+=gained
+		if g.chain>0: style.account(gained)
 	else:
 		g.combo_time=maxf(0,g.combo_time-dt)
 		if g.combo_time==0: g.chain=0
+	# Integrate the cab load in physics time so display frame rate cannot change the ride.
+	var acceleration=clampf((g.speed-last_speed)/maxf(dt,.001),-48,48)
+	last_speed=g.speed
+	var target_pitch=acceleration*.00086 if grounded else 0.0
+	if g.manual: target_pitch+=(-.16 if nose else .16)
+	pitch_load=lerpf(pitch_load,target_pitch,1-exp(-dt*13))
+	rebound+=(-compress*235-rebound*20)*dt
+	compress=clampf(compress+rebound*dt,-.085,.15)
 	var aim=0.0
 	if g.grind: aim=g.balance*.34
 	elif g.wall: aim=.98*g.Track.flank(g.s)
@@ -312,7 +335,7 @@ func balance_step(g,dt,axis):
 			message("失去平衡")
 			g.speed=maxf(18,g.speed-7)
 			buzz(g,40)
-		else: g.reward("MANUAL",120)
+		else: g.reward("NOSE MANUAL" if nose else "MANUAL",175 if nose else 120)
 		if g.grind:
 			g.grind=false
 			g.air=.4
@@ -339,6 +362,13 @@ func rail_flick(g,sign_x):
 	g.play(6)
 	buzz(g,11)
 
+# Two diagonals leave the cardinal swipes and downward slam unchanged.
+func gesture(v):
+	if v.y<0 and absf(v.x)>.55*absf(v.y) and absf(v.x)<1.8*absf(v.y):
+		return -2 if v.x<0 else 3
+	if absf(v.x)>absf(v.y): return 1 if v.x>0 else -1
+	return 2 if v.y<0 else 4
+
 func aerial(g,axis,from_queue=false):
 	if g.pounding or g.air<=0: return
 	edge_time=0
@@ -350,15 +380,17 @@ func aerial(g,axis,from_queue=false):
 			buzz(g,9)
 		return
 	if g.spinning:
-		if g.spin_left<.19 and trick_queue.is_empty(): trick_queue.append(axis)
+		if trick_queue.is_empty() and minf(g.air,contact)-g.spin_left>.335:
+			trick_queue.append(axis)
+			buzz(g,7)
 		return
 	var remaining=minf(g.air,contact)
-	if remaining<.33:
+	if remaining<(.30 if axis==3 else .33):
 		if g.air<.14 and axis==0 and not from_queue: g.buffered=.16
 		return
 	spinning_axis=axis
 	g.spinning=true
-	g.spin_duration=minf(.42 if axis==0 else .47,remaining-(.055 if contact<INF else .024))
+	g.spin_duration=minf(.34 if axis==3 else .42 if axis==0 else .47,remaining-(.055 if contact<INF else .024))
 	g.spin_left=g.spin_duration
 	g.roll_sign=-1 if axis<0 or (axis==0 and g.lane<0) else 1
 	g.play(6)
@@ -366,7 +398,8 @@ func aerial(g,axis,from_queue=false):
 func tick_air(g):
 	if not g.spinning or g.spin_left>0: return
 	g.spinning=false
-	moves.append(["SPIN","ROLL","FLIP"][absi(spinning_axis)])
+	if spinning_axis==3: switch_stance=not switch_stance
+	moves.append("BACKFLIP" if spinning_axis==-2 else ["SPIN","ROLL","FLIP","SWITCH"][absi(spinning_axis)])
 	g.play(4)
 	if not trick_queue.is_empty(): aerial(g,trick_queue.pop_front(),true)
 
@@ -388,6 +421,7 @@ func touchdown(g,level):
 	return up/31.0+(v+sqrt(v*v+2*acc*(apex-level)))/acc
 
 func land(g):
+	rebound=1.9 if g.pounding else .7 if g.grind or g.wall else 1.35
 	var surface="wall" if g.wall else "wire" if g.grind and g.wire else "pipe" if g.grind else "road"
 	var linked=takeoff_surface!="" and surface!="road" and (takeoff_surface!=surface or wall_return)
 	takeoff_surface=""
@@ -398,7 +432,7 @@ func land(g):
 	if not g.pounding and g.stun<=0:
 		if linked:
 			links+=1
-			g.reward("SURFACE LINK",360)
+			g.reward("RAIL CROSS" if cross_request and g.grind else "SURFACE LINK",540 if cross_request and g.grind else 360)
 			g.speed=minf(62,g.speed+2)
 		if surface=="road" and not g.on_gap:
 			var error=absf(g.side-g.lane*4)
@@ -420,6 +454,7 @@ func land(g):
 				buzz(g,17)
 			else: landing_grade="normal"
 		if linked: message("换轨连击  +1")
+	cross_request=false
 	air_trim=0
 	if moves.size()>0 and g.stun<=0:
 		g.spins+=moves.size()
@@ -427,7 +462,12 @@ func land(g):
 		for m in moves: unique[m]=true
 		best_line=maxi(best_line,moves.size())
 		var name_text=" + ".join(moves)
-		g.reward(name_text,160*moves.size()+120*(unique.size()-1))
+		var base=160*moves.size()+120*(unique.size()-1)
+		if unique.size()==1 and moves[0]=="SPIN" and moves.size()>=2:
+			name_text="SPIN %d"%(360*moves.size())
+			base+=120
+		elif moves.size()>3: name_text="%s + %d MORE"%[moves[0],moves.size()-1]
+		g.reward(name_text,base)
 		g.speed=minf(62,g.speed+1.8*moves.size())
 		buzz(g,15)
 	if g.grind and approach_turn!=0 and g.stun<=0:

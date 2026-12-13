@@ -187,6 +187,17 @@ func district(d,n):
 				world_batch.box(8.12*sign_x,7.5,z,.12,16,.73,"42ffe3")
 			world_batch.box(0,15.25,z,17.1,.24,.92,ICE)
 		world_batch.box(8.32,2.35,z,.21,.53,4,"fa4693")
+		for gate in Track.Layout.THREADS:
+			var gap=gate[0]-d
+			if gap<=0 or gap>12: continue
+			var x=gate[1]*4
+			world_batch.box(x,.136,z,3.28,.035,4,"185381")
+			for flank in [-1,1]:
+				world_batch.box(x+flank*1.55,.19,z,.16,.065,4,"47ffcd")
+				world_batch.face(Track.point(d+1,0,x,.195),Track.point(d,0,x,.195),Track.point(d-1,0,x+flank*1.2,.195),Track.point(d,0,x+flank*1.2,.195),GOLD)
+				if gap<4:
+					world_batch.box(x+flank*1.83,.29,z,.13,.48,.23,INK)
+					world_batch.box(x+flank*1.83,.29,z+.14,.094,.4,.1,"42ffe3")
 	if d>=3000 and d<3900 and n%6==0:
 		# Port cranes on an independent quay, clear of both viaducts.
 		var x=80

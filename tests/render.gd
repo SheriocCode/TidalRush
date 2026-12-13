@@ -27,9 +27,19 @@ func run():
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.set_process(false)
-	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776]:
+	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776,3324,461,2266]:
 		if d>=0:
 			game.scenario(d)
+			if d==3324:
+				game.tunnel_hits=1
+				game.reward("THREAD",130)
+			if d==461 or d==2266:
+				for move in ["COUNTER EXIT","SWITCH","WIRE","RAIL CROSS","WALL RIDE","PERFECT LAND","SKIM","BACKFLIP"]:
+					game.reward(move,600)
+				game.ride.switch_stance=d==461
+				game.burst_time=0
+				game.boost=.34
+				game.ride.style.pulse=.21
 			if d==3400: game.route=5
 			if d==3432: game.route=6
 			if d==4312: game.route=7
@@ -97,8 +107,12 @@ func run():
 		for i in 3: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
-		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff"}[d]
+		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
+		if d in [25,83,3324,461,2266,3432]:
+			var thumb=shot.duplicate()
+			thumb.resize(560,315,Image.INTERPOLATE_BILINEAR)
+			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.88)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)

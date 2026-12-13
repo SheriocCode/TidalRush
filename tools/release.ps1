@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.17') { $notes = "新增连招评级、换向与后翻、青粉轨互跳、隧道切轨挑战、分层音乐与动态车灯。 $notes" }
     if ($version -eq '1.16') { $notes = "环线延长至 5.184 km，新增港城三层立交、极光跳环、崖岸隧道和跨海大桥。 $notes" }
     if ($version -eq '1.15') { $notes = "反打出弯、空中控距、精准落地、墙面反弹和跨轨连击，优化高速运镜。 $notes" }
     if ($version -eq '1.14') { $notes = "全环线轨道、可用分支、建筑主体和地标常驻，扩展山脊及空轨远景。 $notes" }

@@ -3,6 +3,9 @@ extends Node
 var sounds=[]
 var voices=[]
 var music_player
+var rhythm=AudioStreamPlayer.new()
+var melody=AudioStreamPlayer.new()
+var wind=AudioStreamPlayer.new()
 var skid=AudioStreamPlayer.new()
 var whine=AudioStreamPlayer.new()
 
@@ -30,42 +33,65 @@ func play(i):
 	if p.stream==null: p.stream=sounds[i]
 	p.play()
 
+# Aligned 150 BPM stems. Synthesis runs once. Never stream samples on a physics tick.
+func install_loop(player,pcm,volume):
+	var wave=AudioStreamWAV.new()
+	wave.mix_rate=22050
+	wave.format=AudioStreamWAV.FORMAT_16_BITS
+	wave.data=pcm
+	wave.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	wave.loop_end=pcm.size()>>1
+	player.stream=wave
+	player.volume_db=volume
+
 func music():
-	var sample=AudioStreamWAV.new()
-	sample.mix_rate=22050
-	sample.format=AudioStreamWAV.FORMAT_16_BITS
-	var pcm=PackedByteArray()
-	var count=32*4410
-	pcm.resize(count*2)
+	music_player=AudioStreamPlayer.new()
+	for player in [music_player,rhythm,melody]: add_child(player)
+	if DisplayServer.get_name()=="headless": return
+	var bed=PackedByteArray()
+	var drums=PackedByteArray()
+	var lead=PackedByteArray()
+	const STEP=4410
+	const COUNT=64*STEP
+	bed.resize(COUNT*2)
+	drums.resize(COUNT*2)
+	lead.resize(COUNT*2)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=86
-	for i in count:
-		var beat=int(i/4410.0)
-		var t=(i%4410)/22050.0
-		var freq=110*pow(2.0,[0,3,8,5][beat>>3]/12.0)
-		var f=freq*[2,3,4,6,5,4,3,6][beat%8]
-		var note=sin(TAU*f*t)*exp(-t*15)*.32
-		note+=sin(TAU*freq*t)*exp(-t*9)*.38
-		if beat%2==0: note+=sin(TAU*(100-210*t)*t)*exp(-t*21)*.82
-		else: note+=rng.randf_range(-.32,.32)*exp(-t*46)
-		pcm.encode_s16(i*2,int(note*3600))
-	sample.data=pcm
-	sample.loop_mode=AudioStreamWAV.LOOP_FORWARD
-	sample.loop_end=count
-	var player=AudioStreamPlayer.new()
-	add_child(player)
-	music_player=player
-	if DisplayServer.get_name()=="headless": return
-	player.stream=sample
-	player.play()
+	var bass=[110.0,87.307,130.813,97.999,110.0,87.307,146.832,97.999]
+	var riff=[659.25,0,783.99,880.0,0,523.25,587.33,659.25,698.46,0,659.25,523.25,0,440.0,523.25,587.33]
+	for step in 64:
+		var root=bass[step>>3]
+		var hz=riff[(step+(4 if step>=32 else 0))%16]
+		var arp=root*[2,3,4,6,5,4,3,6][step%8]
+		for j in STEP:
+			var t=j/22050.0
+			var i=(step*STEP+j)*2
+			var env=minf(1,j/54.0)*minf(1,(STEP-j)/220.0)
+			var noise=rng.randf_range(-1,1)
+			var note=sin(TAU*arp*t)*exp(-t*15)*.25+sin(TAU*root*t)*exp(-t*9)*.44
+			var kick=sin(TAU*(103-215*t)*t)*exp(-t*22)
+			note+=kick*.74 if step%2==0 else noise*.18*exp(-t*46)
+			var hit=noise*exp(-t*78)*(.52 if step%2 else .17)
+			if step%4==2: hit+=(noise*.58+.29*sin(TAU*182*t))*exp(-t*20)
+			if step%8==7: hit+=noise*.28*exp(-absf(t-.108)*50)
+			var phrase=(sin(TAU*hz*t)+.29*sin(TAU*hz*2*t))*exp(-12*t)
+			bed.encode_s16(i,int(note*env*3700))
+			drums.encode_s16(i,int(hit*env*3300))
+			lead.encode_s16(i,int(phrase*env*2300))
+	install_loop(music_player,bed,-1)
+	install_loop(rhythm,drums,-72)
+	install_loop(melody,lead,-72)
+	for player in [music_player,rhythm,melody]: player.play()
 
 func setup_sound():
 	add_child(skid)
 	add_child(whine)
+	add_child(wind)
 	if DisplayServer.get_name()=="headless": return
 	var random=RandomNumberGenerator.new()
 	random.seed=1453
-	for player in [skid,whine]:
+	for player in [skid,whine,wind]:
 		var sample=AudioStreamWAV.new()
 		sample.format=AudioStreamWAV.FORMAT_16_BITS
 		sample.mix_rate=22050
@@ -74,12 +100,16 @@ func setup_sound():
 		var pcm=PackedByteArray()
 		pcm.resize(44100)
 		var last=0.0
+		var low=0.0
 		for i in 22050:
 			var t=i/22050.0
 			var noise=random.randf_range(-1,1)
 			var val=(noise-last)*.22+.13*sin(TAU*760*t+3*sin(57*TAU*t))+.08*sin(TAU*1183*t)
+			if player==wind:
+				low+=.065*(noise-low)
+				val=low*(.76+.17*sin(TAU*3*t)+.06*sin(TAU*7*t))
 			if player==whine:
-				val=.22*sin(TAU*111*t)+.13*sin(TAU*222*t)+.22*sin(TAU*55*t)+noise*.30*exp(-fmod(t,.25)*75)
+				val=.22*sin(TAU*111*t)+.13*sin(TAU*222*t)+.22*sin(TAU*55*t)+noise*.34*(exp(-fmod(t,.5)*74)+.74*exp(-fmod(t+.41,.5)*86))
 			pcm.encode_s16(i*2,int(21500*val))
 			last=noise
 		sample.data=pcm
@@ -87,19 +117,30 @@ func setup_sound():
 		player.volume_db=-70
 		player.play()
 
-func mix_track(dt, drift, grind, wall, speed, air):
+func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered):
 	if DisplayServer.get_name()=="headless": return
+	var airborne=air>0
+	var drive=clampf((speed-29)/30.0,0,1)
+	var gain=1-exp(-dt*4.5)
+	rhythm.volume_db=lerpf(rhythm.volume_db,-2.0 if rank>=2 or boost>0 else -38.0,gain)
+	melody.volume_db=lerpf(melody.volume_db,-1.5 if rank>=5 else -8.0 if rank>=3 else -46.0,gain)
+	wind.volume_db=lerpf(wind.volume_db,-35+drive*15+(5 if airborne else 0)-(8 if covered else 0),gain)
+	wind.pitch_scale=.82+drive*.56
 	var wet=maxf(absf(drift),1.0 if grind or wall else 0.0)
 	skid.volume_db=move_toward(skid.volume_db,linear_to_db(maxf(.0003,wet*.32)),dt*340)
 	skid.pitch_scale=clampf(speed/38.0,.62,1.6)*(.85 if grind else 1.12)
-	whine.volume_db=move_toward(whine.volume_db,-29 if air>0 else -17,dt*92)
+	whine.volume_db=move_toward(whine.volume_db,-29 if air>0 else -12 if covered else -17,dt*92)
 	whine.pitch_scale=.35+speed*.019
 
 
 func pause_motion(paused):
 	skid.stream_paused=paused
 	whine.stream_paused=paused
+	wind.stream_paused=paused
+	if paused:
+		rhythm.volume_db=-72
+		melody.volume_db=-72
 
 func pause_all(paused):
-	music_player.stream_paused=paused
+	for player in [music_player,rhythm,melody]: player.stream_paused=paused
 	pause_motion(paused)

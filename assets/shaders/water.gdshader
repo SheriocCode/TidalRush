@@ -12,5 +12,10 @@ void fragment(){
 	vec3 sea=mix(vec3(.015,.48,.88),vec3(.025,.82,.88),.55*step(-.55,swell)+.45*step(.69,swell));
 	sea+=vec3(.11,.09,.08)*step(1.49,ripple);
 	sea=mix(sea,vec3(.91,1.,.96),step(1.86,ripple)*step(-.26,swell));
-	ALBEDO=mix(sea,vec3(.10,.72,.90),smoothstep(45.,235.,dist));
+	vec2 sight=normalize(p-CAMERA_POSITION_WORLD.xz+vec2(.001));
+	float glint=dot(sight,normalize(vec2(-.46,-1.)));
+	float path=step(.96,glint+.027*ripple)*step(.58,swell);
+	sea=mix(sea,vec3(.13,.71,.9),smoothstep(65.,260.,dist));
+	sea=mix(sea,vec3(1.,.975,.79),path*step(12.,dist)*(.8-.5*step(170.,dist)));
+	ALBEDO=sea;
 }

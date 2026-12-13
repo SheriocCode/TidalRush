@@ -128,6 +128,16 @@ func check():
 		tap(1,Vector2(760,180+j*113))
 		assert(g.practice==7+j and g.state==g.State.RUNNING)
 	check_controls(b)
+	g.scenario(552)
+	for side in [1,-1,1]:
+		g.jump()
+		touch(2,b[2],true)
+		drag(2,b[2]+Vector2(77*side,-77))
+		touch(2,b[2],false)
+		assert(g.ride.spinning_axis==(3 if side==1 else -2))
+		for i in 58: g._physics_process(1.0/60)
+		assert(g.air==0)
+	assert(not g.ride.switch_stance and g.spins==3)
 	print("TOUCH DRIFT / GRIND / FLICK / PRACTICE PASS")
 	quit()
 

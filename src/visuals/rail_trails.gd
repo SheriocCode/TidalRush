@@ -37,6 +37,7 @@ func follow(g,dt):
 		return
 	var intensity=maxf(absf(g.drift),g.ride.launch)
 	if g.grind and g.sweet: intensity=maxf(intensity,.6)
+	if g.wall: intensity=maxf(intensity,.68)
 	if g.boost>0: intensity=maxf(intensity,.78)
 	if intensity<.22:
 		if count: reset()
@@ -57,7 +58,7 @@ func follow(g,dt):
 	left[head]=a
 	right[head]=b
 	if count<2: return
-	var tint=Color("50fff1") if g.boost>0 or g.grind else Color("ffb52d")
+	var tint=Color("ff51ab") if g.ride.style.rank>=5 else Color("50fff1") if g.boost>0 or g.grind or g.wall else Color("ffb52d")
 	ribbon.clear_surfaces()
 	for path in [left,right]:
 		ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
