@@ -40,6 +40,14 @@ jobs:
           check "MULTITOUCH TEST PASSED" -s tests/multitouch.gd --quit-after 4
           check "FLOW PASS" -s tests/flow.gd --quit-after 6
           check "UPDATES PASS" -s tests/updates.gd --quit-after 6
+      - name: Render title and gameplay with software OpenGL
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          xvfb-run -a "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --resolution 960x540 -s tests/render.gd --quit-after 90 2>&1 | tee "$RUNNER_TEMP/render.log"
+          if grep -E 'ERROR:|SCRIPT ERROR|SHADER ERROR' "$RUNNER_TEMP/render.log"; then exit 1; fi
+          grep -q 'RENDER PASS' "$RUNNER_TEMP/render.log"
       - name: Parse PowerShell build and release scripts
         shell: pwsh
         run: |
