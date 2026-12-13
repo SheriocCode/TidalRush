@@ -57,6 +57,9 @@ var vaults=0
 var last_exit_ms=9999
 var queued_turn=0
 var queued_time=0.0
+const APPROACH_WINDOW=.20
+var approach_turn=0
+var approach_left=0.0
 
 func perfect_radius(g):
 	# At high speed preserve at least 115 ms either side of the gate.
@@ -86,6 +89,8 @@ func vault(g):
 	return true
 
 func reset_inputs():
+	approach_turn=0
+	approach_left=0
 	edge_time=0
 	queued_turn=0
 	queued_time=0
@@ -151,6 +156,8 @@ func steer(g):
 	return axis
 
 func step(g,dt):
+	approach_left=maxf(0,approach_left-dt)
+	if approach_left<=0: approach_turn=0
 	edge_time=maxf(0,edge_time-dt)
 	queued_time=maxf(0,queued_time-dt)
 	if queued_time<=0: queued_turn=0
@@ -293,18 +300,26 @@ func rail_flick(g,sign_x):
 	g.play(6)
 	buzz(g,11)
 
-func aerial(g,axis):
+func aerial(g,axis,from_queue=false):
 	if g.pounding or g.air<=0: return
 	edge_time=0
+	var contact=g.rail_contact_time()
+	if contact<=APPROACH_WINDOW:
+		if absi(axis)==1 and not from_queue and approach_turn==0:
+			approach_turn=axis
+			approach_left=APPROACH_WINDOW+.04
+			buzz(g,9)
+		return
 	if g.spinning:
 		if g.spin_left<.19 and trick_queue.is_empty(): trick_queue.append(axis)
 		return
-	if g.air<.33:
-		if g.air<.14: g.buffered=.16
+	var remaining=minf(g.air,contact)
+	if remaining<.33:
+		if g.air<.14 and axis==0 and not from_queue: g.buffered=.16
 		return
 	spinning_axis=axis
 	g.spinning=true
-	g.spin_duration=minf(.42 if axis==0 else .47,g.air-.024)
+	g.spin_duration=minf(.42 if axis==0 else .47,remaining-(.055 if contact<INF else .024))
 	g.spin_left=g.spin_duration
 	g.roll_sign=-1 if axis<0 or (axis==0 and g.lane<0) else 1
 	g.play(6)
@@ -314,7 +329,7 @@ func tick_air(g):
 	g.spinning=false
 	moves.append(["SPIN","ROLL","FLIP"][absi(spinning_axis)])
 	g.play(4)
-	if not trick_queue.is_empty(): aerial(g,trick_queue.pop_front())
+	if not trick_queue.is_empty(): aerial(g,trick_queue.pop_front(),true)
 
 func land(g):
 	if moves.size()>0 and g.stun<=0:
@@ -326,6 +341,10 @@ func land(g):
 		g.reward(name_text,160*moves.size()+120*(unique.size()-1))
 		g.speed=minf(62,g.speed+1.8*moves.size())
 		buzz(g,15)
+	if g.grind and approach_turn!=0 and g.stun<=0:
+		rail_flick(g,approach_turn)
+	approach_turn=0
+	approach_left=0
 	moves.clear()
 	trick_queue.clear()
 	g.spinning=false

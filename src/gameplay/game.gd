@@ -63,6 +63,7 @@ var transfers=0
 var held={}
 var touches={}
 var origins={}
+var follow_swipe={}
 var pad_origin=Vector2.ZERO
 var joystick=-9
 var stick=Vector2.ZERO
@@ -244,6 +245,7 @@ func start():
 	held.clear()
 	touches.clear()
 	origins.clear()
+	follow_swipe.clear()
 	cursor=0
 	spin_left=0
 	spinning=false
@@ -288,6 +290,7 @@ func pause_run():
 	held.clear()
 	touches.clear()
 	origins.clear()
+	follow_swipe.clear()
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state==State.RUNNING: pause_run()
@@ -342,6 +345,8 @@ func action(key,id):
 			if air>0:
 				if dropping and s-drop_at<14: return
 				ride.edge_time=0
+				ride.approach_turn=0
+				buffered=0
 				pounding=true
 				spinning=false
 				spin_left=0
@@ -404,19 +409,26 @@ func leave_bridge():
 	popup("DIVE!")
 	play(6)
 
+# Reuse the same descending intersection for trick timing and the HUD.
+func rail_contact_time():
+	if air<=0 or pounding or route!=0 or lane>0: return INF
+	var rail=2.8 if lane<0 else 5.78
+	var disc=vy*vy+62*(height-rail)
+	if disc<0: return INF
+	var t=(vy+sqrt(disc))/31.0
+	if t<=0 or not Track.pipe(s+t*speed,lane==0): return INF
+	# A last-tick lane change cannot catch a rail across the whole track.
+	if absf(side-lane*4.0)>1.4+24*t: return INF
+	return t
+
 func landing_target():
 	var t=air
 	var level=0.0
 	var x=lane*4.0
-	if not pounding and route==0 and lane<=0:
-		var rail=2.8 if lane<0 else 5.78
-		var disc=vy*vy+62*(height-rail)
-		if disc>=0:
-			var when=(vy+sqrt(disc))/31.0
-			var dist=s+when*speed
-			if when>0 and Track.pipe(dist,lane==0):
-				level=rail
-				t=when
+	var contact=rail_contact_time()
+	if contact<INF:
+		level=2.8 if lane<0 else 5.78
+		t=contact
 	var d=s+speed*t
 	if route==0 and Track.deck(s)>=0:
 		x=clampf(side+ride.slide_v*.075+ride.steer(self)*10*maxf(0,t-.075),-4.42,4.42)
@@ -477,6 +489,7 @@ func reset_motion():
 
 func jump(force=0.0):
 	ride.edge_time=0
+	ride.approach_turn=0
 	ride.queued_turn=0
 	vy=14.2+force*7.6
 	air=(vy+sqrt(vy*vy+62*height))/31
@@ -493,6 +506,7 @@ func jump(force=0.0):
 
 func press(k,id,origin=null):
 	if origin!=null and state==State.RUNNING and k in [2,3]: origins[id]=origin
+	if state==State.RUNNING and k==2: follow_swipe.clear()
 	if state==State.RUNNING and k==2 and ride.edge_time>0 and ride.vault(self): return
 	if state==State.RUNNING and k==2 and air>0:
 		ride.touch_trick[id]=origins.get(id,hud.buttons()[2])
@@ -521,6 +535,7 @@ func release(id,cancel=false):
 		if held.is_empty(): ride.release(self,cancel or state!=State.RUNNING)
 	touches.erase(id)
 	origins.erase(id)
+	follow_swipe.erase(id)
 
 func steer_to(p,id):
 	var center=pad_origin if id==joystick else hud.pad()
@@ -561,16 +576,26 @@ func _input(e):
 		var id=e.index if e is InputEventScreenDrag else -1
 		if id==joystick:
 			steer_to(e.position,id)
+		elif follow_swipe.has(id):
+			var offset=e.position-follow_swipe[id]
+			if offset.length_squared()>=62*62:
+				follow_swipe.erase(id)
+				if air>0 and not pounding:
+					if absf(offset.x)>absf(offset.y): ride.aerial(self,1 if offset.x>0 else -1)
+					elif offset.y<0: ride.aerial(self,2)
 		elif ride.touch_trick.has(id):
 			var v=e.position-ride.touch_trick[id]
 			if v.length()>54:
 				ride.touch_trick.erase(id)
-				if absf(v.x)>absf(v.y): ride.aerial(self,1 if v.x>0 else -1)
+				if grind and absf(v.x)>absf(v.y): ride.rail_flick(self,1 if v.x>0 else -1)
+				elif air<=0: return
+				elif absf(v.x)>absf(v.y): ride.aerial(self,1 if v.x>0 else -1)
 				elif v.y<0: ride.aerial(self,2)
 				else: action(4,id)
 		elif held.has(id) and air<=0 and origins.has(id) and origins[id].y-e.position.y>72 and absf(e.position.x-origins[id].x)<origins[id].y-e.position.y:
 			release(id)
 			jump(.25)
+			follow_swipe[id]=e.position
 		elif id==charge_id and grind and origins.has(id) and absf(e.position.x-origins[id].x)>56 and absf(e.position.x-origins[id].x)>absf(e.position.y-origins[id].y):
 			charge_id=-9
 			charge=0
@@ -640,7 +665,9 @@ func update_air(dt):
 		spinning=false
 		spin_left=0
 		play(2)
-		if buffered>0: jump()
+		follow_swipe.clear()
+		if buffered>0 and not grind and not wall: jump()
+		buffered=0
 
 func junctions(prev):
 	var plaza=Track.deck(prev)
@@ -850,7 +877,11 @@ func update_view(dt):
 	shadow.rotation.y=yaw+yaw_offset
 	trails.follow(self,dt)
 	var shake=0.0 if calm else sin(tick*74)*stun*.115
-	var follow=y*(.74 if grind or wall else .42)
+	var support=.74 if grind or wall else .42
+	if air>0 and vy<0:
+		var contact=rail_contact_time()
+		if contact<.26: support=lerpf(.74,.42,smoothstep(0,.26,contact))
+	var follow=y*support
 	var pitch=-5.84+y*.07
 	if dropping:
 		follow=y-minf(1.8,maxf(0,y-drop_y)*.38)

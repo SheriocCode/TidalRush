@@ -97,5 +97,23 @@ func run():
 			assert(game.cam.transform.is_finite())
 			assert(absf(game.camera_side-game.side*.82)<.86)
 			assert(absf(game.camera_bank)<=.075)
+	for cancel in [0,1,2,3]:
+		game.scenario(1150)
+		game.jump(1)
+		for i in 59: game._physics_process(1.0/60)
+		assert(game.rail_contact_time()<=.20)
+		game.ride.aerial(game,-1)
+		assert(game.ride.approach_turn==-1)
+		if cancel==1:
+			game.pause_run()
+			game.pause_run()
+		elif cancel==2: game.action(4,7)
+		elif cancel==3: game.action(1,7)
+		for i in 12: game._physics_process(1.0/60)
+		assert(game.ride.rail_pending==(cancel==0))
+		if cancel==0: assert(game.wire and game.ride.rail_dir==-1)
+		if cancel==3:
+			for i in 8: game._physics_process(1.0/60)
+		assert(game.ride.approach_turn==0)
 	print("FLOW PASS")
 	quit()

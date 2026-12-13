@@ -74,7 +74,9 @@ func controls():
 	var b=buttons()
 	var j=b[2]
 	var air=g.air>0
-	var jp=not r.touch_trick.is_empty() or g.charge_id!=-9
+	var linked=not g.follow_swipe.is_empty()
+	var near_rail=air and g.rail_contact_time()<=r.APPROACH_WINDOW
+	var jp=not r.touch_trick.is_empty() or g.charge_id!=-9 or linked
 	var radius=69 if jp else 77
 	var charged=r.vault_ready(g) or r.edge_time>0
 	var color=mint if air or charged else lemon
@@ -88,11 +90,13 @@ func controls():
 		var f=n.orthogonal()
 		var c=j+n*(radius+13)
 		draw_polyline(PackedVector2Array([c-f*9,c+n*7,c+f*9]),color,4,true)
-	label(j.x,j.y+4,"LAUNCH" if charged else "TRICK" if air else "JUMP",24 if charged else 28,navy,true)
-	label(j.x,j.y+30,"弹射离轨" if charged else "滑动特技" if air else "横滑转体" if g.grind else "蓄力跳",17,navy,true)
-	if jp: draw_arc(j,radius+4,-PI*.5,TAU*g.charge/.6-PI*.5,50,mint,7,true)
+	label(j.x,j.y+4,"LAUNCH" if charged else "180°" if near_rail else "TRICK" if air else "JUMP",24 if charged else 28,navy,true)
+	label(j.x,j.y+30,"弹射离轨" if charged else "已预输入" if r.approach_turn!=0 else "横划接轨" if near_rail else "滑动特技" if air else "横滑转体" if g.grind else "蓄力跳",17,navy,true)
+	if g.charge>0: draw_arc(j,radius+4,-PI*.5,TAU*g.charge/.6-PI*.5,50,mint,7,true)
 	var brake=b[3]
 	var down=not g.held.is_empty()
+	if linked:
+		draw_arc(brake,72,PI*1.14,PI*1.86,24,mint,5,true)
 	var release_now=r.braking and absf(r.distance)<=r.perfect_radius(g) and r.torque>=.29 and r.loaded>=.22
 	var by=brake.y-37+(5 if down else 0)
 	if release_now: slab(brake.x-99,by-6,187,94,lemon)
@@ -100,8 +104,8 @@ func controls():
 	slab(brake.x-93,by,175,80,mint if down else Color("0b1436eb"))
 	slab(brake.x-94,by,5,80,pink if down else mint)
 	if down and r.braking: slab(brake.x-86,by+72,161*clampf(r.torque,0,1),5,navy)
-	label(brake.x,by+36,"松手!" if release_now else "DRIFT",29,navy if down else Color.WHITE,true)
-	label(brake.x,by+62,"完美出弯" if release_now else "上滑起跳" if down else "刹车漂移",16,navy if down else mint,true)
+	label(brake.x,by+36,"松手!" if release_now else "‹  FLIP  ›" if linked else "DRIFT",29,navy if down else Color.WHITE,true)
+	label(brake.x,by+62,"完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy if down else mint,true)
 	var z=b[4]
 	var ready=g.power>=35 or air
 	draw_circle(z,52,navy)
@@ -367,7 +371,12 @@ func front():
 	label(dx,680,"BEST     %07d"%g.best,18,Color.WHITE,false,4)
 
 func landing_guide():
-	if g.air<=.22 or g.state!=g.State.RUNNING: return
+	if g.air<=0 or g.state!=g.State.RUNNING: return
+	var contact=g.rail_contact_time()
+	if contact<.48:
+		rail_approach(contact)
+		return
+	if g.air<=.22: return
 	var aim=g.landing_target()
 	if aim.x>g.LIMITS[g.practice]: return
 	var point=g.Track.point(aim.x,g.route,aim.y,aim.z+.23)
@@ -383,3 +392,24 @@ func landing_guide():
 	draw_circle(p,4,tint)
 	if (g.dropping or aim.z>0) and g.air>.32:
 		label(p.x,p.y-radius-10,("悬线" if aim.z>4 else "磨轨") if aim.z>0 else "主线",17,tint,true,5)
+
+
+
+func rail_approach(seconds):
+	# Keep the last part of the approach readable above the cab.
+	var ready=seconds<=g.ride.APPROACH_WINDOW
+	var dir=g.ride.approach_turn
+	var tint=mint if ready else lemon
+	var mid=Vector2(w*.5,h*.42)
+	var width=98.0
+	var dx=width*clampf(seconds/.48,0,1)
+	draw_line(mid-Vector2(width,0),mid+Vector2(width,0),navy,9,true)
+	draw_line(mid-Vector2(dx,0),mid+Vector2(dx,0),tint,5,true)
+	for side in [-1,1]:
+		var p=mid+Vector2(side*(dx+13),0)
+		if dir!=0 and dir!=side: continue
+		var arrow=PackedVector2Array([p+Vector2(side*9,-8),p,p+Vector2(side*9,8)])
+		draw_polyline(arrow,navy,9,true)
+		draw_polyline(arrow,tint,4,true)
+	var caption="左转 180°" if dir<0 else "右转 180°" if dir>0 else "横划接转体" if ready else "准备接轨"
+	label(mid.x,mid.y-16,caption,20,tint,true,5)
