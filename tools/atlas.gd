@@ -58,7 +58,7 @@ func _initialize():
 			var p=T.point(d,k,x,0.4)
 			path.append([p.x,p.y,p.z])
 		paths.append(path)
-	var data={"version":ProjectSettings.get_setting("application/config/version"),"length":T.LENGTH,"radius":T.R,"parts":parts,"triangles":triangles,"paths":paths,"start":T.START,"stop":T.STOP,"titles":T.Layout.TITLES,"districts":T.Layout.DISTRICTS,"colors":T.Layout.COLOURS,"runs":T.RUNS,"decks":T.DECKS,"tunnels":T.Layout.GALLERIES,"stops":preload("res://src/world/places.gd").STOPS,"phrases":T.Layout.SCORE,"flights":T.Layout.FLIGHTS,"ice":[T.Layout.GAP_IN,T.Layout.GAP_OUT],"hurdles":T.HURDLES,"pickups":T.PICKUPS,"bells":T.Layout.BELLS,"neon":T.Layout.NEON,"stamp":T.Layout.STAMP,"threads":T.Layout.THREADS,"snow":T.Layout.SNOW_GATES,"rings":T.Layout.RINGS,"flags":T.Layout.WIND_FLAGS}
+	var data={"version":ProjectSettings.get_setting("application/config/version"),"length":T.LENGTH,"radius":T.R,"parts":parts,"triangles":triangles,"paths":paths,"start":T.START,"stop":T.STOP,"titles":T.Layout.TITLES,"districts":T.Layout.DISTRICTS,"colors":T.Layout.COLOURS,"runs":T.RUNS,"decks":T.DECKS,"tunnels":T.Layout.GALLERIES,"origins":preload("res://src/world/places.gd").ORIGINS,"goals":preload("res://src/world/places.gd").GOALS,"stops":preload("res://src/world/places.gd").STOPS,"phrases":T.Layout.SCORE,"flights":T.Layout.FLIGHTS,"ice":[T.Layout.GAP_IN,T.Layout.GAP_OUT],"hurdles":T.HURDLES,"pickups":T.PICKUPS,"bells":T.Layout.BELLS,"neon":T.Layout.NEON,"stamp":T.Layout.STAMP,"threads":T.Layout.THREADS,"snow":T.Layout.SNOW_GATES,"rings":T.Layout.RINGS,"flags":T.Layout.WIND_FLAGS}
 	var template=FileAccess.get_file_as_string("res://tools/atlas.html")
 	if not template.contains("/*ATLAS_DATA*/null") or triangles<10000:
 		quit(2)

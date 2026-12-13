@@ -120,10 +120,12 @@ func position_swift(g):
 	g.swift.visible=current>=0 and step<=3 and g.state==g.State.RUNNING
 	if not g.swift.visible: return
 	var row=L.FLIGHTS[current]
-	var goal=row[step]
-	var last=row[maxi(1,step-1)]
-	var d=minf(goal[0],g.s+21)
-	var u=smoothstep(last[0],goal[0],d) if step>1 else 1.0
+	# Look ahead along the whole flight, even while the player is approaching a mark.
+	var d=g.s+21
+	var target=2 if d<=row[2][0] else 3
+	var goal=row[target]
+	var last=row[target-1]
+	var u=smoothstep(last[0],goal[0],d)
 	var x=4*lerpf(last[1],goal[1],u)
 	var y=lerpf(5.2 if last[2] else 2.1,5.2 if goal[2] else 2.1,u)
 	if not g.calm: y+=.19*sin(g.elapsed*6)

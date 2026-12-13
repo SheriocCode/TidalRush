@@ -23,7 +23,10 @@ const up=[0,1,0],layers=['地形、建筑与主轨','轨枕与近景细节','支
 let dist=0,line=0,mode='all',yaw=0,pitch=1.12,range=4400,target=[-D.radius,0,0],playing=false,dirty=true,chosen=null,cam,frame=0
 function point(d,k=line){let points=D.paths[k],t=clamp((d-D.start[k])/4,0,points.length-1),i=Math.floor(t);return add(points[i],mul(sub(points[Math.min(points.length-1,i+1)],points[i]),t-i))}
 function item(name,kind,d,end,src='coast',branch=0,lane=0){items.push({lane,name,kind,d,end,branch,src:'src/world/'+src+'.gd'})}
-D.stops.forEach(([start,at,z,name,symbol])=>item(name+" · "+symbol,"旅站",at,z,"places"))
+D.stops.forEach(([start,at,z,name,symbol],n)=>{
+ item(name+" · "+symbol,"旅站",at,z,"places")
+ items.at(-1).note="取景灵感 · "+D.origins[n]+"　集章 · "+D.goals[n]
+})
 D.phrases.forEach(([start,burst,rest,title],i)=>{
  $('phrase').append(new Option(String(i+1).padStart(2,'0')+' · '+title,i))
  item('放 · '+title,'事件',burst,rest,'shio_bay')
@@ -167,7 +170,7 @@ function locate(d,k=0,a=null){
  let ride=mode==='ride'&&!a;focus();if(ride)mode='ride'
  let i=a||items.find(i=>i.kind==='街区'&&i.d<=dist&&dist<i.end)||items[0]
  $('info').textContent=i.name;$('source').textContent=i.src
- $('detail').textContent=i.kind+'  /  '+i.d+(i.end>i.d?' – '+i.end:'')+' m'
+ $('detail').textContent=i.note||i.kind+'  /  '+i.d+(i.end>i.d?' – '+i.end:'')+' m'
  sync()
 }
 $('all').onclick=overview
@@ -180,7 +183,7 @@ $('line').onchange=e=>{let k=+e.target.value;locate(k?D.start[k]:dist,k)}
 function list(){
  let q=$('search').value.toLowerCase().trim(),k=$('kind').value,box=$('list');box.replaceChildren()
  for(let a of items){
-  if((k&&a.kind!==k)||![a.src,a.name,a.kind,a.d].join(' ').toLowerCase().includes(q))continue
+  if((k&&a.kind!==k)||![a.src,a.name,a.kind,a.d,a.note].join(' ').toLowerCase().includes(q))continue
   let b=el('button',a.name);b.append(el('small',a.d+' m'));b.classList.toggle('on',a===chosen)
   b.onclick=()=>{locate(a.d,a.branch,a);list()};box.append(b)
  }

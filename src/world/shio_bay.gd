@@ -77,7 +77,7 @@ static func district_at(d):
 		if d>=DISTRICTS[i][0]: return DISTRICTS[i][1]
 	return DISTRICTS[0][1]
 
-const TITLES=["海风环线","跨海支线","虹光线  x2","虹光线  x2","温泉秘境","港城高架","极光线  x3","跨海大桥","风切空廊","双塔光轨  x2","千灯回廊","飞瀑栈道","冰川飞断"]
+const TITLES=["海风环线","跨海支线","虹光线  x2","虹光线  x2","温泉秘境","港城高架","极光线  x3","跨海大桥","风切空廊","双塔光轨  x2","千灯回廊","飞瀑栈道","冰川断桥"]
 # Gates are centred on the wheel path. A jump through all three earns a bonus.
 const RINGS=[[3352,-1],[3456,0],[3560,1]]
 const GALLERIES=[[3296,3392],[4752,4848],[5952,6336]]
