@@ -1194,7 +1194,21 @@ func rail_destination():
 		return Track.rail_x(maxf(s,Track.section(s+eta*speed)[0]),true)*smoothstep(2.2,5.78,height)
 	return (Track.rail_x(s+eta*speed,false)-lane*4)*smoothstep(1.0,2.8,height)
 
-func update_shadow(center,tangent,right,yaw,steer_angle,cover):
+# Orthographic projection of a box is a hexagon. Test the three pairs of
+# parallel edges in the receiver shader. A vertical edge adds no constraint.
+func edge_test(edge,a,b):
+	var n=Vector2(-edge.y,edge.x)
+	if n.length_squared()<.000001: return Vector3.ZERO
+	var span=absf(n.dot(a))+absf(n.dot(b))
+	return Vector3(n.x,n.y,0)/maxf(span,.00001)
+
+func footprint(frame,right,tangent):
+	var a=Vector2(right.dot(frame.x),-tangent.dot(frame.x))*1.49
+	var b=Vector2(right.dot(frame.y),-tangent.dot(frame.y))*1.38
+	var c=Vector2(right.dot(frame.z),-tangent.dot(frame.z))*3.53
+	return Basis(edge_test(a,b,c),edge_test(b,a,c),edge_test(c,a,b)).transposed()
+
+func update_shadow(center,tangent,right,yaw,cover):
 	# Clip to the current deck, including the narrow throat of each branch.
 	var width=6.05
 	var track_x=0.0
@@ -1212,9 +1226,8 @@ func update_shadow(center,tangent,right,yaw,steer_angle,cover):
 	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
 	var sun=Vector3(.46,0,1).normalized()
 	var tail=Vector2(right.dot(sun),-tangent.dot(sun))
-	var axis=Vector2(cos(steer_angle),-sin(steer_angle))
 	var paint=shadow.material_override
-	paint.set_shader_parameter("axis",axis)
+	paint.set_shader_parameter("footprint",footprint(train.basis,right,tangent))
 	paint.set_shader_parameter("cast_to",tail*minf(2.48,1.36+height*.38))
 	paint.set_shader_parameter("bounds",Vector2(offset-width,offset+width))
 	paint.set_shader_parameter("contact",1.0-smoothstep(.1,2.4,height))
@@ -1283,7 +1296,9 @@ func update_view(dt):
 	if route==0:
 		for span in Track.Layout.GALLERIES:
 			cover=maxf(cover,smoothstep(span[0]-4,span[0]+3,s)*(1-smoothstep(span[1]-3,span[1]+4,s)))
-	update_shadow(x,tangent,right,yaw,yaw_offset,cover)
+	update_shadow(x,tangent,right,yaw,cover)
+	var fan_angle=0.0 if calm or eco else tick*2.7
+	train.material_override.set_shader_parameter("fan",Vector2.from_angle(fan_angle))
 	train.material_override.set_shader_parameter("service",route+1)
 	train.material_override.set_shader_parameter("cover",cover)
 	train.material_override.set_shader_parameter("brake",1.0 if ride.braking else 0.0)

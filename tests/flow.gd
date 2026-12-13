@@ -257,6 +257,7 @@ func run():
 	check_style()
 	check_camera()
 	check_signs()
+	check_footprint()
 	print("FLOW PASS")
 	quit()
 
@@ -396,3 +397,20 @@ func check_signs():
 		assert(game.next_thread()==-1)
 		for obstacle in game.Track.HURDLES: assert(absf(obstacle-d)>=70)
 	print("SIGNAGE PASS")
+
+func check_footprint():
+	for axis in [Vector3.UP,Vector3.RIGHT,Vector3.FORWARD]:
+		for i in 73:
+			var frame=Basis(axis,i*TAU/72)
+			var edges=game.footprint(frame,Vector3.RIGHT,Vector3.FORWARD)
+			assert(edges.is_finite())
+			for corner in [Vector3(1.49,1.38,3.53),Vector3(-1.49,1.38,3.53),Vector3(1.49,-1.38,3.53),Vector3(1.49,1.38,-3.53)]:
+				var p=frame*corner
+				var test=(edges*Vector3(p.x,p.z,0)).abs()
+				assert(maxf(test.x,maxf(test.y,test.z))<=1.0001)
+			var out_point=edges*Vector3(5,0,0)
+			assert(out_point.length()>1)
+	var sideways=game.footprint(Basis(Vector3.UP,PI*.5),Vector3.RIGHT,Vector3.FORWARD)
+	assert((sideways*Vector3(3,0,0)).length()<1)
+	assert((sideways*Vector3(0,3,0)).length()>1)
+	print("PROJECTION PASS")

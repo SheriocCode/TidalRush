@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://assets/shaders/paint.gdshaderinc"
 
+uniform vec2 fan=vec2(1.,0.);
 uniform int service = 1;
 uniform float brake = 0.0;
 uniform float thrust = 0.0;
@@ -9,6 +10,10 @@ uniform float cover = 0.0;
 varying vec3 local_pos;
 
 void vertex() {
+	if(abs(VERTEX.y-3.36)<.002 && abs(VERTEX.x)<.55 && abs(VERTEX.z-1.13)<.55){
+		vec2 hub=vec2(0.,1.13);
+		VERTEX.xz=hub+mat2(fan,vec2(-fan.y,fan.x))*(VERTEX.xz-hub);
+	}
 	local_pos = VERTEX;
 }
 
@@ -25,7 +30,7 @@ float destination(vec2 uv,int digit) {
 	if(digit==8) bits=127;
 	vec2 p=abs(uv);
 	int segment=uv.y>.48 ? 64 : (uv.y<-.48 ? 8 : 1);
-	if(p.x>.62 && p.y<.75 && p.y>.13) {
+	if(p.x>.62 && p.y<.86 && p.y>.045) {
 		segment=uv.x>0. ? (uv.y>0. ? 32 : 16) : (uv.y>0. ? 2 : 4);
 	} else if(p.x>.76 || min(p.y,abs(p.y-.8))>.15) {
 		return 0.;
