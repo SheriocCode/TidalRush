@@ -297,6 +297,13 @@ func race_hud():
 	slab(52,103,191*minf(1,speed/220.0),5,mint if g.boost>0 else lemon)
 	label(52,137,g.Track.Layout.TITLES[g.route]+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
 	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
+	if g.s>=3000 and g.s<3920 and g.route in [5,6]:
+		if g.route==6 or g.aurora_taken:
+			for i in 3:
+				slab(55+i*52,187,44,12,lemon if i<g.rings_hit else navy)
+			label(52,226,"极光跳环    %d / 3"%g.rings_hit,18,lemon,false,5)
+		elif g.s<3260:
+			label(52,201,"极光线已解锁" if g.spins>g.city_spins else "极光线   /   特技落地解锁",18,lemon,false,5)
 	if g.sky_ready and g.s<1400: label(52,201,"虹光线已开启",18,lemon,false,5)
 	var end=2140 if g.route==4 else g.LIMITS[g.practice]
 	var start=g.STAGES[g.practice]
@@ -305,7 +312,7 @@ func race_hud():
 	slab(a-4,43,340,12,navy)
 	slab(a,46,332,6,Color.WHITE)
 	slab(a,46,maxf(1,332*prog),6,mint)
-	for d in [320,680,1120,1400,1920,2216,2536,3000,3260,4056]:
+	for d in [320,680,1120,1400,1920,2536,3000,3260,4056]:
 		if d<start or d>end: continue
 		var center=Vector2(a+6+(d-start)*332.0/(end-start),49)
 		for radius in [12,7]:
@@ -390,7 +397,7 @@ func _draw():
 				label(cx,445,["%.2f s"%g.elapsed,str(g.peak),str(g.spins),str(g.ride.perfects),str(g.hits)][i],25,lemon,true)
 				label(cx,474,["用时","最高连击","转体","完美出弯","碰撞"][i],18,Color.WHITE,true)
 		else:
-			label(x,462,"环线目标   /   跨海支线     虹光空轨     温泉秘境",27,Color.WHITE,true,8)
+			label(x,462,"环线目标   /   跨海支线     虹光空轨     温泉或三环过桥",27,Color.WHITE,true,8)
 		slab(x-270,332,540,62,navy)
 		label(x,375,("练习得分  %07d    /    LINK  %d"%[g.score,g.trick_best] if g.practice and g.state==g.State.FINISHED else "潮 汐 快 线    //    海 风 高 架" if g.state!=g.State.FINISHED else "%07d    /    BEST  %07d"%[g.score,g.best]),29,mint,true)
 		slab(x-178,h-179,364,84,navy)
@@ -398,8 +405,8 @@ func _draw():
 		label(x,h-132,["点击发车   >>","","继续行驶   >>","再来一趟   >>"][g.state],34,navy,true)
 		if g.state==g.State.FINISHED and g.practice:
 			var tip=TIPS[g.practice]
-			if g.practice==7: tip="港城高架 %s    /    极光线 %s    /    跳环 %d OF 3"%["✓" if g.city_taken else "—","✓" if g.aurora_taken else "—",g.rings_hit]
-			if g.practice==8: tip="跨海大桥 %s    /    飞跃回主线 %d"%["✓" if g.bridge_taken else "—",g.transfers]
+			if g.practice==7: tip="港城高架 %s    /    极光线 %s    /    跳环 %d OF 3"%["已达" if g.city_taken else "—","已达" if g.aurora_taken else "—",g.rings_hit]
+			if g.practice==8: tip="跨海大桥 %s    /    飞跃回主线 %d"%["已达" if g.bridge_taken else "—",g.transfers]
 			if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
 			if g.practice==5:
 				var e=g.ride.exit_error
@@ -409,8 +416,8 @@ func _draw():
 			label(x,h-45,tip,23,mint,true,6)
 		elif g.state==g.State.FINISHED:
 			for i in 3:
-				var done=[g.sea_done,g.sky_done,g.route==4][i]
-				label(x-243+i*243,h-45,["跨海支线","虹光线","温泉秘境"][i]+("   GET" if done else "   --"),22,mint if done else Color.WHITE,true,6)
+				var done=[g.sea_done,g.sky_done,g.route==4 or (g.rings_hit==3 and g.bridge_taken)][i]
+				label(x-243+i*243,h-45,["跨海支线","虹光线","温泉秘境" if g.route==4 else "三环过桥"][i]+("   GET" if done else "   --"),22,mint if done else Color.WHITE,true,6)
 		else:
 			label(x,h-45,"青区松漂移    /    磨轨左右调平衡    /    滑动跳跃键做特技",22,Color.WHITE,true,7)
 		return

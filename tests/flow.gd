@@ -93,7 +93,7 @@ func run():
 	assert(game.cam.far>=1200 and game.world_groups.size()*game.Track.GROUP_SIZE==game.Track.CHUNKS)
 	for mode in [false,true]:
 		game.eco=mode
-		for d in [0,227,648,1270,2176,2304,2550,2879]:
+		for d in [0,227,648,1270,2176,2304,2550,2879,3312,3659,4216,4776,5183]:
 			game.scenario(d)
 			game.update_view(1)
 			for group in game.world_groups:
@@ -105,7 +105,7 @@ func run():
 			game.sky_ready=true
 			game.spring_key=true
 			game.update_view(.016)
-			for branch_id in range(1,5): assert(game.branches[branch_id].visible)
+			for branch_id in range(1,game.Track.START.size()): assert(game.branches[branch_id].visible)
 			for index in range(game.cursor,game.items.size()): assert(game.items[index][3].visible)
 	game.eco=false
 	print("HORIZON PASS")

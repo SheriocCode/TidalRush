@@ -373,7 +373,8 @@ func action(key,id):
 			if key==(1 if route==7 else 0) and air>0 and can_drop():
 				leave_bridge()
 				return
-			if target==lane or (air<=0 and route!=0 and (s-Track.START[route]<36 or (route!=4 and Track.STOP[route]-s<43))): return
+			if target==lane: return
+			if route!=0 and (air<=0 or route>=5) and (s-Track.START[route]<40 or (route!=4 and Track.STOP[route]-s<52)): return
 			ride.approach_turn=0
 			ride.wall_return=false
 			lane=target
@@ -818,7 +819,7 @@ func junctions(prev):
 		ride.launch=.54
 		reward("KICKER",180)
 	if power>=99.99 and not dropping: sky_ready=true
-	if route!=0 and s-Track.START[route]<35 and air<=0:
+	if route!=0 and s-Track.START[route]<40 and (air<=0 or route>=5):
 		lane=Track.Layout.ENTRY[route]
 	if route!=0 and route!=4 and Track.STOP[route]-s<52:
 		lane=-Track.Layout.ENTRY[route]
@@ -878,12 +879,12 @@ func junctions(prev):
 	elif on_gap:
 		on_gap=false
 		if not gap_failed: reward("GAP CLEAR",350)
-	stars=int(sea_done)+int(sky_done)+int(route==4)
+	stars=int(sea_done)+int(sky_done)+int(route==4 or (rings_hit==3 and bridge_taken))
 
 func interchange_hint():
 	if route==0:
 		if s>=2880 and s<3000: return "左轨上港城高架   /   直行进隧道    %d m"%ceili(3000-s)
-		if s>=3978 and s<4056: return "右轨上跨海桥   /   直行走崖岸    %d m"%ceili(4056-s)
+		if s>=3980 and s<4056: return "右轨上跨海桥   /   直行走崖岸    %d m"%ceili(4056-s)
 		if Track.crest(s) and air<=0: return "中线起跳接粉轨"
 		if Track.pipe(s,true) and not grind: return ("左墙" if Track.flank(s)<0 else "右墙")+"   /   跳起按住漂移"
 	elif route==5 and s<3260:

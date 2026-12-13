@@ -300,9 +300,11 @@ func test_interchanges():
 	assert(route==6 and aurora_taken)
 	advance_to(3304)
 	for ring in Track.Layout.RINGS:
-		while lane!=ring[1]:
+		for step in 2:
+			if lane==ring[1]: break
 			action(1 if lane<ring[1] else 0,7)
 			advance_to(s+11)
+		assert(lane==ring[1])
 		advance_to(ring[0]-20)
 		jump()
 		advance_to(ring[0]+30)
@@ -311,6 +313,12 @@ func test_interchanges():
 	assert(route==5)
 	advance_to(3930)
 	assert(route==0)
+	practice=0
+	action(1,1)
+	advance_to(3990)
+	action(1,1)
+	advance_to(4080)
+	assert(route==7 and stars==1)
 	for dive in [false,true]:
 		scenario(4046,1)
 		advance_to(4528)

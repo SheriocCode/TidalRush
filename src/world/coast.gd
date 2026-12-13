@@ -1,6 +1,22 @@
 extends "res://src/visuals/mesh_builder.gd"
 
 const PALETTE=["ff5177","ff9b34","fff264","53ffbe","4adfff","8676ff","f67eff"]
+func cable_height(d):
+	var t=fposmod(d-4180,136)/136.0
+	return 3+18*pow(2*t-1,2)
+
+# Shared endpoint section keeps both the crown and underside continuous.
+func bridge_cable(d,side):
+	var a=Track.point(d,7,side*7.6,cable_height(d))
+	var b=Track.point(d+4,7,side*7.6,cable_height(d+4))
+	var u=Track.point(d,7,.29)-Track.point(d,7)
+	var v=Track.point(d+4,7,.29)-Track.point(d+4,7)
+	var h=Vector3.UP*.34
+	face(a-u+h,b-v+h,b+v+h,a+u+h,"ff7645")
+	face(a-u-h,b-v-h,b+v-h,a+u-h,INK)
+	for i in [-1,1]:
+		face(a+i*u-h,b+i*v-h,b+i*v+h,a+i*u+h,RED)
+
 func branch(k):
 	line=k
 	wrapping=true
@@ -34,10 +50,10 @@ func branch(k):
 				for wing in [-1,1]: box(4+wing*.45,.22,z,1.26,.1,.36,"ff49ac")
 			if k==7 and d>=4180 and d<=4860:
 				var phase=fposmod(d-4180,136)/136.0
-				var height=3+18*pow(2*phase-1,2)
+				var height=cable_height(d+2)
 				for side in [-1,1]:
-					box(side*7.6,height,z,.52,.65,4.25,RED)
-					if idx%2==0: box(side*7.6,height*.5,z,.21,height,.24,ICE)
+					if d<4860: bridge_cable(d,side)
+					if idx%2==0 and phase!=0: box(side*7.6,height*.5,z,.21,height,.24,ICE)
 					if phase==0:
 						box(side*7.6,10,z,1.65,25,2.2,RED)
 						box(side*7.6,21,z,1.9,.95,2.44,ICE)
@@ -177,6 +193,7 @@ func district(d,n):
 		world_batch.box(x,-4,z,29,7,24,"324374")
 		for i in 3:
 			world_batch.box(x-8,1+i*3,z,5.2,2.9,17,PALETTE[(int(d/24)+i)%7])
+			for rib in 5: box(x-10.7,1+i*3,z-7+3.5*rib,.21,2.7,.23,INK)
 		if int(d/24)%4==0:
 			for side in [-1,1]: world_batch.box(x+side*3,11,z,1.3,24,2,GOLD,-side*.21)
 			world_batch.box(x-7,23,z,34,1.5,2.35,GOLD)
