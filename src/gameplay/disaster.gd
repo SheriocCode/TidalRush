@@ -80,7 +80,7 @@ func tick(g,dt,prev):
 				g.ride.buzz(g,38)
 				g.play(2)
 			if started:
-				frontier+=dt*(44.0+smoothstep(7600,8190,frontier)*6.0)
+				frontier+=dt*(46.0+smoothstep(7600,8190,frontier)*7.5)
 				gap=g.s-frontier
 				edge=clampf(1-gap/105.0,0,1)
 				if gap<=0:

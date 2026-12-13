@@ -315,9 +315,13 @@ func check_events():
 				game.lane=-1 if game.s<=6060 else 1 if game.s<6140 else 0
 			if i==2:
 				game.lane=1 if game.s>7950 and game.s<8000 else -1 if game.s>8080 else 0
+			if i==3 and game.s<9600:
+				game.lane=1
+				if game.s>=9527 and game.s<9530 and game.air<=0: game.jump()
 			if game.air<=0 and game.upcoming<18 and game.boost<=0: game.jump()
 			if game.air<=0 and game.power>=35 and game.boost<=0: game.action(4,100)
 			game._physics_process(1.0/60)
+		if i==3: assert(game.district.skyline)
 		print("EVENT RUN ",i," ",game.s," ",c.result," ",c.gap," ",game.elapsed)
 		assert(game.state==game.State.FINISHED and not c.lost)
 		sum+=game.score
