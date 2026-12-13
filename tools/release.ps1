@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.24') { $notes = "弯道负荷、空中微调、分岔预览与磨轨触感更新。 $notes" }
     if ($version -eq '1.23') { $notes = "新增随里程变化的天气和时间，可固定晴空、雨后、夕照或夜景。 $notes" }
     if ($version -eq '1.22') { $notes = "新增海面白浪、海上通勤列车、风机与港口吊装动画，暂停时同步冻结环境。 $notes" }
     if ($version -eq '1.21') { $notes = "双端驾驶室、线路数字牌、车顶风扇与轨面投影，调整隧道光影和远景色彩。 $notes" }

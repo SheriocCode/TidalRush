@@ -260,6 +260,7 @@ func run():
 	check_footprint()
 	check_harbour()
 	check_weather()
+	check_handling()
 	print("FLOW PASS")
 	quit()
 
@@ -483,3 +484,56 @@ func check_weather():
 		assert(w.current==held)
 		game.pause_run()
 	print("WEATHER PASS")
+
+func check_handling():
+	game.calm=false
+	game.practice=0
+	var response=0.0
+	for hz in [30,60,120]:
+		var dt=1.0/hz
+		game.scenario(480)
+		game.jump()
+		game.stick.x=.31
+		for i in int(hz*.3): game._physics_process(dt)
+		assert(game.side>.65 and game.lane==0)
+		game.update_view(1)
+		assert(game.chase.flight>.4)
+		for i in hz:
+			game._physics_process(dt)
+			if game.air<=0: break
+		assert(absf(game.side)<.05 and game.ride.landing_grade=="normal")
+		game.stick=Vector2.ZERO
+		game.scenario(39)
+		game.action(3,1)
+		for i in int(hz*.5): game.ride.step(game,dt)
+		assert(game.ride.braking and game.ride.bend_load>0)
+		if hz==30: response=game.drift
+		assert(absf(response-game.drift)<.025)
+		game.s=83
+		game.release(1)
+		assert(game.ride.exit_hold>0 and game.ride.perfects==1)
+		var position=game.s
+		game._physics_process(dt)
+		assert(game.s>position)
+		for i in hz: game.ride.step(game,dt)
+		assert(absf(game.drift)<.01)
+		setup_rail(174)
+		game.ride=PulseProbe.new()
+		for i in int(hz*.5): game.ride.balance_step(game,dt,0)
+		assert(game.ride.pulses.size()==3)
+	game.scenario(4048,1)
+	game.update_view(1)
+	assert(game.chase.fork>.85)
+	game.scenario(674,-1)
+	game.update_view(1)
+	assert(game.chase.fork==0)
+	game.sky_ready=true
+	game.update_view(1)
+	assert(game.chase.fork<-.85)
+	game.scenario(3324)
+	game.update_view(1)
+	assert(game.chase.corridor==1)
+	game.calm=true
+	game.update_view(1)
+	assert(game.chase.corridor==0 and game.chase.flight==0 and game.chase.fork==0)
+	print("HANDLING PASS")

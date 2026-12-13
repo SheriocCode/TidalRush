@@ -19,6 +19,10 @@ var braking=false
 var latched=false
 var loaded=0.0
 var torque=0.0
+var bend_load=0.0
+var exit_hold=0.0
+var rail_distance=0.0
+var contact_angle=0.0
 var yaw=0.0
 var yaw_v=0.0
 var correction=0.0
@@ -119,7 +123,18 @@ func vault(g):
 	message("弹射离轨")
 	return true
 
+# Sample the actual branch at the release marker once per entry.
+func corner_load(g):
+	var d=absf(target)
+	var mid=g.Track.point(d,g.route)
+	var incoming=mid-g.Track.point(d-22,g.route)
+	var outgoing=g.Track.point(d+22,g.route)-mid
+	incoming.y=0
+	outgoing.y=0
+	return smoothstep(.035,.33,incoming.angle_to(outgoing))
+
 func reset_inputs():
+	exit_hold=0
 	landing_tap=0
 	wall_return=false
 	approach_turn=0
@@ -172,7 +187,9 @@ func release(g,cancel):
 		if loaded>=.22 and delta<=GOOD and target!=0:
 			var gold=delta<=perfect_radius(g) and torque>=.29
 			consumed=target
-			if gold: perfects+=1
+			if gold:
+				perfects+=1
+				exit_hold=.034 if caught else .026
 			var caught=gold and counter_ready
 			if caught: counters+=1
 			var impulse=(15.0 if gold else 7.0)+torque*7.0+(4 if caught else 0)
@@ -217,6 +234,7 @@ func step(g,dt):
 		latched=true
 	elif not latched and target!=0 and distance<=LEAD and not manual_input:
 		if not braking:
+			bend_load=corner_load(g)
 			buzz(g,12)
 			g.play(3)
 		braking=true
@@ -241,10 +259,18 @@ func step(g,dt):
 	var turn=0.0
 	if braking:
 		turn=direction*clampf(.51+torque*.4+axis*direction*.28,.26,1.13)
+		turn*=.88+.23*bend_load
 		if counter_ready: turn*=.55
 	# Damped yaw response. On release the tail crosses center before settling.
-	yaw_v+=((turn-yaw)*142-yaw_v*(16 if braking else 12))*dt
-	yaw=clampf(yaw+yaw_v*dt,-1.24,1.24)
+	var drag=8.0 if braking else 6.0
+	var freq=sqrt(142.0-drag*drag)
+	var offset=yaw-turn
+	var vel=(yaw_v+drag*offset)/freq
+	var phase=freq*dt
+	var attenuation=exp(-drag*dt)
+	var residual=attenuation*(offset*cos(phase)+vel*sin(phase))
+	yaw_v=attenuation*freq*(vel*cos(phase)-offset*sin(phase))-drag*residual
+	yaw=clampf(turn+residual,-1.24,1.24)
 	g.drift=yaw
 	g.drift_charge=torque
 	var manual_request=grounded and held and not braking and not latched and (manual_input or g.landing>0 or g.manual)
@@ -258,6 +284,7 @@ func step(g,dt):
 		correction=0
 		danger=0
 		rail_time=0
+		rail_distance=0
 		centered_time=0
 		rail_rot=lerp_angle(rail_rot,0,1-exp(-dt*14))
 		rail_base=rail_rot
@@ -293,7 +320,7 @@ func step(g,dt):
 	if g.grind: aim=g.balance*.34
 	elif g.wall: aim=.98*g.Track.flank(g.s)
 	elif g.manual: aim=g.balance*.18
-	else: aim=yaw*.21-slide_v*.007
+	else: aim=yaw*(.18+.065*bend_load)-slide_v*.007
 	roll=lerpf(roll,aim,1-exp(-dt*14))
 	var bank=-yaw*1.95+slide_v*.035-clampf(yaw_v*.075,-.45,.45)
 	camera_shift=lerpf(camera_shift,bank,1-exp(-dt*6))
@@ -324,6 +351,12 @@ func balance_step(g,dt,axis):
 		rail_total+=dt
 		if centered: rail_gold+=dt
 		if centered and not safe and not start: g.play(4)
+		# Tie texture to travel, without masking rail flicks or a danger pulse.
+		rail_distance+=g.speed*dt
+		if rail_distance>=10.0:
+			rail_distance=fmod(rail_distance,10.0)
+			if not rail_pending and danger<.6 and g.charge_id==-9 and not g.calm:
+				buzz(g,7 if centered else 12)
 		safe=centered
 		g.power=minf(100,g.power+dt*(10 if centered else 2))
 		if rail_turn>0:
@@ -447,14 +480,15 @@ func land(g):
 		if surface=="road" and not g.on_gap:
 			var error=absf(g.side-g.lane*4)
 			var deck=g.route==0 and g.Track.deck(g.s)>=0
-			var unstable=(g.spinning and g.spin_left>.085) or (not deck and error>1.35 and absf(slide_v)>9)
+			contact_angle=absf(atan2(slide_v,maxf(1,g.speed)))
+			var unstable=(g.spinning and g.spin_left>.085) or (not deck and error>1.35 and (absf(slide_v)>9 or contact_angle>.32))
 			if unstable:
 				landing_grade="rough"
 				g.speed=maxf(18,g.speed-5)
 				g.boost=minf(g.boost,.10)
 				message("落地失衡")
 				buzz(g,28)
-			elif tapped and (deck or error<.55) and absf(slide_v)<6:
+			elif tapped and (deck or error<.55) and absf(slide_v)<6 and contact_angle<.155:
 				landing_grade="perfect"
 				clean_landings+=1
 				rebound*=.58
@@ -463,7 +497,9 @@ func land(g):
 				g.boost=maxf(g.boost,.32)
 				message("精准落地")
 				buzz(g,17)
-			else: landing_grade="normal"
+			else:
+				landing_grade="normal"
+				buzz(g,clampi(roundi(contact_speed*.72),8,16))
 		if linked: message("换轨连击  +1")
 	cross_request=false
 	air_trim=0
@@ -503,6 +539,13 @@ func shift(g,dt):
 	if wall_return and g.air>0:
 		# Peak displacement at the apex, back against the wall on descent.
 		goal*=1.0-.64*(1-smoothstep(0,12,absf(g.vy)))
+	elif g.air>0 and not g.pounding and not cross_request:
+		# Sub-threshold stick travel trims the arc. Settle before rail capture.
+		var axis=g.stick.x
+		if absf(axis)<.38 and absf(axis)>.08:
+			var free=smoothstep(.16,.40,g.air)
+			if g.route==0 and not g.Track.section(g.s,26).is_empty(): free=0.0
+			goal=clampf(goal+axis*2.6*free,-4,4)
 	var before=g.side
 	# Match the same spring response at 30, 60 and 120 Hz, including reversals.
 	var slices=clampi(ceili(dt*120-.00001),1,8)
@@ -530,7 +573,7 @@ func propulsion(g,dt):
 	elif g.boost>0: g.speed=move_toward(g.speed,56+launch*4,dt*48)
 	elif g.grind or g.wall: g.speed=move_toward(g.speed,45 if g.sweet or g.wall else 36,dt*8)
 	elif braking:
-		var target_speed=base-7+4*steer(g)*direction
+		var target_speed=base-5.5-3.0*bend_load+4*steer(g)*direction
 		g.speed=move_toward(g.speed,target_speed,dt*16)
 	elif g.air>0: g.speed=move_toward(g.speed,base,dt*3)
 	elif not g.held.is_empty() and not g.manual: g.speed=move_toward(g.speed,21,dt*18)

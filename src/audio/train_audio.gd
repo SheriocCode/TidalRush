@@ -117,7 +117,7 @@ func setup_sound():
 		player.volume_db=-70
 		player.play()
 
-func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered):
+func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered, balance=0.0, bend=0.0, counter=false):
 	if DisplayServer.get_name()=="headless": return
 	var airborne=air>0
 	var drive=clampf((speed-29)/30.0,0,1)
@@ -127,8 +127,11 @@ func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered):
 	wind.volume_db=lerpf(wind.volume_db,-35+drive*15+(5 if airborne else 0)-(8 if covered else 0),gain)
 	wind.pitch_scale=.82+drive*.56
 	var wet=maxf(absf(drift),1.0 if grind or wall else 0.0)
+	var friction=.82+.3*bend if not grind else .74+.5*absf(balance)
+	if counter: friction*=.68
+	wet*=friction
 	skid.volume_db=move_toward(skid.volume_db,linear_to_db(maxf(.0003,wet*.32)),dt*340)
-	skid.pitch_scale=clampf(speed/38.0,.62,1.6)*(.85 if grind else 1.12)
+	skid.pitch_scale=clampf(speed/38.0,.62,1.6)*(.78+.24*absf(balance) if grind else 1.24 if counter else 1.02+.13*bend)
 	whine.volume_db=move_toward(whine.volume_db,-29 if air>0 else -12 if covered else -17,dt*92)
 	whine.pitch_scale=.35+speed*.019
 

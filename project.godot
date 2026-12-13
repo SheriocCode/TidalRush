@@ -1,7 +1,7 @@
 config_version=5
 [application]
-config/version="1.23"
-config/build_code=24
+config/version="1.24"
+config/build_code=25
 config/icon="res://assets/ui/rush.svg"
 config/name="潮汐快线 Tidal Rush"
 run/main_scene="res://scenes/Main.tscn"

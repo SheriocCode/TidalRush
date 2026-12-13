@@ -415,6 +415,7 @@ func action(key,id):
 			ride.approach_turn=0
 			ride.wall_return=false
 			lane=target
+			ride.buzz(self,8 if air>0 else 11)
 			play(3)
 		2:
 			if ride.vault(self): return
@@ -1350,16 +1351,16 @@ func update_view(dt):
 	if camera_lead==Vector3.ZERO or dt>=.5: camera_lead=lead
 	camera_lead=camera_lead.lerp(lead,1-exp(-dt*12)).normalized()
 	var kick=chase.surge
-	var arm=13.65+angle*1.15+kick*.84-chase.load_in*.34
+	var arm=13.65+chase.flight*1.45-chase.corridor*.95+angle*1.15+kick*.84-chase.load_in*.34
 	if not calm: arm+=minf(1.7,height*.15)
 	if not calm: arm-=pace*.64
 	cam.position=eye-tangent*arm+right*(.28 if calm else 1.0)*ride.camera_shift
-	cam.position.y-=angle*.64+kick*.34
+	cam.position.y-=angle*.64+kick*.34+chase.corridor*.65-chase.flight*.54
 	cam.position-=right*chase.bend*.46
 	if not calm: cam.position.y-=pace*.32
 	var preview=5.0 if calm else 6.5+pace*2.0
 	var look=eye+camera_lead*preview+tangent*(14.0-preview)+Vector3.UP*(pitch-angle*.55)-right*((side+transfer)*.27+ride.camera_shift*.28)
-	look+=right*chase.bend*.88
+	look+=right*(chase.bend*.88+chase.fork*1.45)-Vector3.UP*chase.flight*.58
 	if burst_time>.31 and not calm and burst_title in ["IMPACT","SMASH!","BREAK!"]:
 		var t=.48-burst_time
 		cam.position+=right*sin(t*112.0)*.15*(1.0-t/.17)
@@ -1369,7 +1370,7 @@ func update_view(dt):
 	if not calm: cam.rotation.z+=camera_bank+shake*.16
 	var view_run=Track.section(s,55)
 	var wide=0.0 if view_run.is_empty() else smoothstep(view_run[0]-55,view_run[0],s)*(1.0-smoothstep(view_run[1],view_run[1]+40,s))
-	var lens=51.0+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*5.4-chase.load_in*2.2
+	var lens=51.0+chase.corridor*3.2+chase.flight*1.6+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*5.4-chase.load_in*2.2
 	if dropping: lens=maxf(lens,59)
 	var lens_goal=clampf(lens,50,54) if calm else clampf(lens,48,68)
 	cam.fov=lerpf(cam.fov,lens_goal,1-exp(-dt*(13 if kick>.45 else 8)))
@@ -1403,8 +1404,10 @@ func _process(dt):
 	if state==State.HOME:
 		if frame%3==0: hud.queue_redraw()
 		return
-	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air, ride.style.rank, boost, route==0 and Track.Layout.covered(s))
+	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air, ride.style.rank, boost, route==0 and Track.Layout.covered(s), balance, ride.bend_load, ride.counter_ready)
 	# Hold just the rendered scene for the contact frame. Physics and input stay live.
-	if calm or burst_time<=.446 or burst_title!="IMPACT": update_view(dt)
+	var hold=ride.exit_hold>0 or (burst_time>.446 and burst_title=="IMPACT")
+	if calm or not hold or state!=State.RUNNING or dt>=.033: update_view(dt)
+	ride.exit_hold=maxf(0,ride.exit_hold-dt)
 	burst_time=maxf(0,burst_time-dt)
 	hud.queue_redraw()
