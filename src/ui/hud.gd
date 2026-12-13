@@ -104,7 +104,7 @@ func controls():
 	slab(brake.x-93,by,175,80,mint if down else Color("0b1436eb"))
 	slab(brake.x-94,by,5,80,pink if down else mint)
 	if down and r.braking: slab(brake.x-86,by+72,161*clampf(r.torque,0,1),5,navy)
-	label(brake.x,by+36,"松手!" if release_now else "‹  FLIP  ›" if linked else "DRIFT",29,navy if down else Color.WHITE,true)
+	label(brake.x,by+36,"松手!" if release_now else "↑ FLIP" if linked else "DRIFT",29,navy if down else Color.WHITE,true)
 	label(brake.x,by+62,"完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy if down else mint,true)
 	var z=b[4]
 	var ready=g.power>=35 or air

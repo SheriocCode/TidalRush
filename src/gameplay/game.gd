@@ -334,6 +334,7 @@ func action(key,id):
 				leave_bridge()
 				return
 			if target==lane or (air<=0 and route!=0 and (s-Track.START[route]<36 or (route!=4 and Track.STOP[route]-s<43))): return
+			ride.approach_turn=0
 			lane=target
 			play(3)
 		2:
@@ -614,6 +615,8 @@ func update_air(dt):
 	smash=maxf(0,smash-dt)
 	if grind and (not Track.pipe(s,wire) or (absf(side)>1.4 if wire else side>-2.6)):
 		if not Track.pipe(s,wire): ride.leave_edge(self)
+		ride.rail_pending=false
+		ride.queued_turn=0
 		grind=false
 		wire=false
 		air=.44

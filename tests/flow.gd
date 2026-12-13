@@ -108,12 +108,22 @@ func run():
 			game.pause_run()
 			game.pause_run()
 		elif cancel==2: game.action(4,7)
-		elif cancel==3: game.action(1,7)
+		elif cancel==3:
+			game.action(1,7)
+			assert(game.ride.approach_turn==0)
 		for i in 12: game._physics_process(1.0/60)
 		assert(game.ride.rail_pending==(cancel==0))
 		if cancel==0: assert(game.wire and game.ride.rail_dir==-1)
 		if cancel==3:
 			for i in 8: game._physics_process(1.0/60)
 		assert(game.ride.approach_turn==0)
+	# Shorten a roll to complete before the pipe instead of snapping on impact.
+	game.scenario(143,-1)
+	game.jump()
+	for i in 11: game._physics_process(1.0/60)
+	game.ride.aerial(game,1)
+	assert(game.spin_duration<.47 and game.spinning)
+	for i in 25: game._physics_process(1.0/60)
+	assert(game.grind and game.spins==1 and not game.spinning)
 	print("FLOW PASS")
 	quit()
