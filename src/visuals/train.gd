@@ -115,12 +115,12 @@ func equipment(model,accent):
 				# Armoured shutters, reinforced end sill and ribbed roof packs.
 				for end in [-1,1]:
 					box(side*.74,.45,end*3.72,1.32,.28,.34,INK)
-					for i in 4: box(side*(.26+i*.29),.45,end*3.90,.14,.25,.025,accent,-.38)
+					for i in 3: box(side*(.31+i*.4),.45,end*3.90,.19,.25,.025,accent,-.38)
 				for i in 5:
 					box(side*1.58,1.07,i*1.24-2.48,.12,.57,1.11,"374563")
 					box(side*1.60,1.28,i*1.24-2.48,.09,.07,1.04,accent)
 				box(side*1.03,3.38,.29,.49,.46,3.43,INK)
-				for i in 7: box(side*1.03,3.63,i*.45-1.08,.45,.07,.28,"e39732" if i%2 else accent)
+				for i in 4: box(side*1.03,3.63,i*.81-.94,.45,.07,.46,"e39732" if i%2 else accent)
 
 func train(model=0):
 	var body=["ff1722","aa1234","effeff","e7a225"][model]

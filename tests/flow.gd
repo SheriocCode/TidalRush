@@ -292,6 +292,7 @@ func check_fleet():
 		var mesh=game.train.mesh
 		assert(not seen.has(mesh) and mesh.get_surface_count()==1)
 		seen.append(mesh)
+		print("FLEET MESH ",i," ",mesh.surface_get_array_index_len(0)/3)
 		assert(mesh.surface_get_array_index_len(0)/3<5000)
 		game.action(hud.hit(hud.confirm_car().get_center()),1)
 		assert(not game.garage and car.model==i and game.audio.motor==i)
