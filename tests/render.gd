@@ -317,7 +317,7 @@ func run():
 	print("HARBOUR CAPTURES COMPLETE ",Engine.get_process_frames())
 	game.queue_free()
 	# Stay inside the capture runner's 90-frame budget even on fast software renderers.
-	for i in 4: await process_frame
+	for i in 2: await process_frame
 	OS.delay_msec(250)
 	print("RENDER PASS")
 	quit()
