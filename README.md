@@ -2,6 +2,10 @@
 
 Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.29
 
+## 本地开发台
+
+双击 `devtools/index.html` 查看线路、资源与标注。双击 `devtools/Refresh.cmd` 单独刷新地图并打开浏览器，需要 PowerShell 7 和 Godot 4.6.1。可通过环境变量 GODOT 指定可执行文件。也可运行 `./tools/check.ps1 -AtlasOnly`。网页固定生成到 `dist/TidalRush-Atlas.html`。首次使用、修改地图或更新工具后刷新一次即可。工坊的标注按本地文件路径和浏览器保存，请定期导出 JSON。
+
 ## 1.29 山海环线与线路工坊
 
 温泉回到主环，整圈 10.368 公里。练习 09–12 直达山口、雨林、雪岭与城市。

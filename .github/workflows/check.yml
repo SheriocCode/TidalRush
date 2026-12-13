@@ -51,6 +51,26 @@ jobs:
           if grep -E 'ERROR:|SCRIPT ERROR' "$check_log"; then exit 1; fi
           google-chrome --headless --enable-unsafe-swiftshader --user-data-dir="$RUNNER_TEMP/atlas-profile" --virtual-time-budget=20000 --dump-dom "file://$PWD/dist/TidalRush-Atlas.html" > "$RUNNER_TEMP/atlas-dom"
           grep -q 'data-ready="ok"' "$RUNNER_TEMP/atlas-dom" || { grep -o '<div id="loading">[^<]*' "$RUNNER_TEMP/atlas-dom" | cut -c 1-160; exit 1; }
+      - name: Verify local developer tools and direct route links
+        run: |
+          set -euo pipefail
+          pwsh -NoProfile -File tools/check.ps1 -AtlasOnly
+          browser=(google-chrome --headless --enable-unsafe-swiftshader --user-data-dir="$RUNNER_TEMP/atlas-profile" --virtual-time-budget=20000 --dump-dom)
+          "${browser[@]}" "file://$PWD/devtools/index.html" > "$RUNNER_TEMP/dev-index"
+          grep -q 'TidalRush-Atlas.html#m=1920&amp;k=4' "$RUNNER_TEMP/dev-index"
+          "${browser[@]}" "file://$PWD/dist/TidalRush-Atlas.html#m=1920&k=4" > "$RUNNER_TEMP/onsen-dom"
+          grep -q 'data-ready="ok"' "$RUNNER_TEMP/onsen-dom"
+          grep -q '<small id="zone">汤灯浦  /  温泉秘境</small>' "$RUNNER_TEMP/onsen-dom"
+          mkdir -p "$RUNNER_TEMP/local/devtools" "$RUNNER_TEMP/local/dist"
+          sed 's|<nav><a href="../docs/handling.md">.*</nav>|<small>OFFLINE</small>|;s|首次使用或改图后，双击同目录的 <b>Refresh.cmd</b> 生成并打开地图。|离线版，请保留同级 dist 文件夹。|' devtools/index.html > "$RUNNER_TEMP/local/devtools/index.html"
+          cp dist/TidalRush-Atlas.html "$RUNNER_TEMP/local/dist/"
+      - name: Bundle portable local tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: TidalRush-Local
+          path: ${{ runner.temp }}/local/
+          if-no-files-found: error
+          retention-days: 30
       - name: Keep private developer atlas
         uses: actions/upload-artifact@v4
         with:

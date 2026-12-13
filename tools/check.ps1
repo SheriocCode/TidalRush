@@ -1,11 +1,17 @@
 #Requires -Version 7.0
-param([string]$Godot = $env:GODOT, [switch]$Android, [switch]$LocalTemplate)
+param([string]$Godot = $env:GODOT, [switch]$Android, [switch]$LocalTemplate, [switch]$AtlasOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $root '.build'
 if (!$Godot) {
     $Godot = Join-Path $build 'Godot_v4.6.1-stable_win64_console.exe'
-    if (!(Test-Path -LiteralPath $Godot)) { $Godot = 'godot' }
+    if (!(Test-Path -LiteralPath $Godot)) {
+        $Godot = 'godot'
+        if ($IsWindows -and (Test-Path -LiteralPath 'E:\develop\Godot_v4.6.1')) {
+            $candidate = Get-ChildItem -LiteralPath 'E:\develop\Godot_v4.6.1' -Filter 'Godot_v4.6.1*win64_console.exe' -File | Select-Object -First 1
+            if ($candidate) { $Godot = $candidate.FullName }
+        }
+    }
 }
 $engine = (Get-Command $Godot -CommandType Application | Select-Object -First 1).Source
 $work = Join-Path $build ('check-' + [guid]::NewGuid().ToString('N'))
@@ -20,12 +26,12 @@ $zip = Join-Path $work 'TidalRush-Source.zip'
 $stage = Join-Path $work 'project'
 $archive = [IO.Compression.ZipFile]::Open($zip,'Create')
 try {
-    $files = foreach ($item in 'src','scenes','assets','tests','tools','docs','README.md','project.godot','export_presets.cfg','.gitignore','.editorconfig','dist/.gdignore','releases/.gdignore') {
+    $files = foreach ($item in 'devtools/.gdignore','devtools/index.html','devtools/Refresh.cmd','src','scenes','assets','tests','tools','docs','README.md','project.godot','export_presets.cfg','.gitignore','.editorconfig','dist/.gdignore','releases/.gdignore') {
         Get-ChildItem -LiteralPath (Join-Path $root $item) -File -Recurse -Force
     }
     foreach ($f in $files) {
         $name = [IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
-        if ($name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|gdshaderinc|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|html|editorconfig))$') {
+        if ($name -ne 'devtools/Refresh.cmd' -and $name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|gdshaderinc|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|html|editorconfig))$') {
             throw "Review new file type before packaging $name"
         }
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$f.FullName,$name)
@@ -47,10 +53,12 @@ Write-Output $work
 Push-Location -LiteralPath $stage
 try {
     Invoke-RushCheck 'import' @('--import') 'Godot Engine'
-    Invoke-RushCheck 'uncached' @('-s','tests/run_lap.gd','--quit-after','4','--','uncached') 'FINISH TEST OK'
+    if (!$AtlasOnly) { Invoke-RushCheck 'uncached' @('-s','tests/run_lap.gd','--quit-after','4','--','uncached') 'FINISH TEST OK' }
     Invoke-RushCheck 'bake' @('-s','tools/bake.gd') 'BAKE 0'
     Invoke-RushCheck 'atlas' @('-s','tools/atlas.gd','--quit-after','4') 'ATLAS PASS'
-    Copy-Item -LiteralPath (Join-Path $stage 'dist/TidalRush-Atlas.html') -Destination $dist
+    $atlas = Join-Path $dist 'TidalRush-Atlas.html'
+    [IO.File]::Move((Join-Path $stage 'dist/TidalRush-Atlas.html'),$atlas,$true)
+    if ($AtlasOnly) { Write-Output "Atlas ready: $atlas"; return }
     Invoke-RushCheck 'boot' @('--quit-after','6') 'Godot Engine'
     Invoke-RushCheck 'lap' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
     Invoke-RushCheck 'touch' @('-s','tests/handling.gd','--quit-after','4') 'PRACTICE PASS'
@@ -73,7 +81,7 @@ try {
         $package = [IO.Compression.ZipFile]::OpenRead($apk)
         try {
             $paths = $package.Entries.FullName
-            if ($paths -match '^assets/(tests|tools|docs|dist|releases|\.build)/|\.(keystore|ps1|zip|apk|mp4)$') { throw 'Unexpected development files in APK' }
+            if ($paths -match '^assets/(tests|tools|devtools|docs|dist|releases|\.build)/|\.(keystore|ps1|zip|apk|mp4)$') { throw 'Unexpected development files in APK' }
             foreach ($entry in 'assets/world/bay.res','src/gameplay/game.gdc','src/audio/train_audio.gdc','src/visuals/train.gdc','src/world/track.gdc','src/services/updates.gdc') {
                 if ("assets/$entry" -notin $paths) { throw "Missing $entry" }
             }

@@ -82,7 +82,12 @@ async function boot(){
   upload(new Float32Array(add(add(p,mul(cross(dir,up),4*(a.lane||0))),[0,2,0])),new Uint8Array(a.name==='障碍'?[255,80,87]:[255,226,57]),null,gl.POINTS,5,a.branch,a.d)
  }
  $('stats').textContent='v'+D.version+'   /   '+D.length+' m   /   '+D.districts.length+' 区   /   '+D.triangles.toLocaleString()+' 三角面'
- overview();draw()
+ overview()
+ const params=new URLSearchParams(location.hash.slice(1)),m=Number(params.get('m')),k=Number(params.get('k'))
+ if(params.has('m')&&Number.isFinite(m)&&Number.isInteger(k)&&k>=0&&k<D.paths.length){
+  locate(m,k,items.find(i=>i.d===m&&i.branch===k));list()
+ }
+ draw()
  if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL 绘制异常')
  $('loading').remove();document.body.dataset.ready='ok';requestAnimationFrame(tick)
 }

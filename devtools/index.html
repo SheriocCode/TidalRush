@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐快线 · 本地开发台</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1190px;background:#101925;color:#ecf6fa;padding:32px 5%;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:28px}strong{color:#62ebcf;font:italic 900 20px Arial}small,p,code{color:#a2b6ca}code{overflow-wrap:anywhere}a{color:inherit;text-decoration:none}a:hover{color:#61f2cc}section{background:#172537;padding:24px;border:1px solid #354759;border-radius:12px;margin:18px 0}h1,h2,p{margin:0 0 10px}h2{font-size:18px}h1{font-size:clamp(22px,4vw,34px)}.hero{position:relative;overflow:hidden;background:#123847;border-color:#226054}.hero>*{position:relative}.hero svg{position:absolute;right:-10px;top:-10px;width:42%;height:110%}.hero p{color:#b2d6dd;max-width:55%}button,input,select,.btn{font:inherit;background:#203549;color:#ecf6fa;border:1px solid #41566c;border-radius:7px;padding:8px 13px;cursor:pointer;max-width:100%}button:hover,.btn:hover{border-color:#62ebcf}.mint,.mint:hover{background:#62ebcf;color:#0b2330;border:none;font-weight:800}input{flex:1;min-width:150px;cursor:text}#rows{margin-top:14px;max-height:49vh;overflow:auto}.row{border-top:1px solid #2b3d51;padding:12px 0}.row b{min-width:120px}.row small{min-width:55px;color:#64dcc9}.row span{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffd16c}.row code{font-size:12px}.row p{width:100%;margin:0;overflow-wrap:anywhere}#msg{color:#ffd16c}footer{color:#96abbf;font-size:13px}#file{display:none}@media(max-width:720px){.hero svg{display:none}.hero p{max-width:100%}section{padding:16px}.row code{display:none}}
+</style>
+<header><strong>TIDAL RUSH　/　DEV</strong><nav><a href="../docs/handling.md">驾驶指南 ↗</a><a href="../src/world/">地图源码 ↗</a><a href="../dist/">构建目录 ↗</a></nav></header>
+<section class="hero">
+<svg viewBox="0 0 380 200" fill="none" stroke-width="6" aria-hidden="true"><g transform="rotate(-21 190 100)"><rect x="55" y="39" width="274" height="123" rx="61" stroke="#5beacf"/><path d="M120 39 Q207 39 217 103 T330 104" stroke="#ff8299"/><path d="M55 101 Q62 38 131 106 T266 162" stroke="#ffce57"/><g stroke="#123847" fill="#fff"><circle cx="120" cy="39" r="10"/><circle cx="55" cy="101" r="10"/><circle cx="330" cy="104" r="10"/><circle cx="266" cy="162" r="10"/></g></g></svg>
+<h1>潮汐快线 · 本地开发台</h1><p>查看全环线、沿轨巡航、定位地标与管理标注。</p>
+<nav><a class="btn mint" href="../dist/TidalRush-Atlas.html">打开 3D 线路工坊 ↗</a></nav>
+</section>
+<p>首次使用或改图后，双击同目录的 <b>Refresh.cmd</b> 生成并打开地图。无需启动服务器。</p>
+<section><h2>资源索引　<small id="total"></small></h2>
+<nav><input id="find" type="search" placeholder="搜索名称、里程、源码或备注"><select id="kind" aria-label="类别"></select><button id="open">读取工坊清单</button><input id="file" type="file" accept=".json"><button id="reset">恢复默认</button></nav>
+<small id="msg"></small><div id="rows"></div></section>
+<footer>从线路工坊导出 JSON 后，可在这里读取全部资源与标注。读取仅在本页生效。点击资源跳转到对应里程，旧版地图请先刷新。标注存于浏览器，建议定期导出到工程以外的个人目录。</footer>
+<script>
+const $=id=>document.getElementById(id)
+const defaults=[{"name":"樱湾电街","d":0,"kind":"街区","src":"coast.gd","branch":0},{"name":"海风环线","branch":0,"kind":"线路","src":"track.gd","d":0},{"name":"跨海支线","branch":1,"kind":"线路","src":"track.gd","d":320},{"name":"朱门海峡","d":608,"kind":"街区","src":"coast.gd","branch":0},{"name":"虹光线  x2","branch":2,"kind":"线路","src":"track.gd","d":680},{"name":"双轨栈桥","d":1080,"kind":"街区","src":"coast.gd","branch":0},{"name":"虹光线  x2","branch":3,"kind":"线路","src":"track.gd","d":1400},{"name":"汤灯浦","d":1760,"kind":"街区","src":"coast.gd","branch":0},{"name":"温泉秘境","branch":4,"kind":"线路","src":"track.gd","d":1920},{"name":"风车岭","d":2112,"kind":"街区","src":"coast.gd","branch":0},{"name":"风切空廊","branch":8,"kind":"线路","src":"track.gd","d":2420},{"name":"货港立交","d":2880,"kind":"街区","src":"coast.gd","branch":0},{"name":"港城高架","branch":5,"kind":"线路","src":"track.gd","d":3000},{"name":"极光线  x3","branch":6,"kind":"线路","src":"track.gd","d":3260},{"name":"白浪崖","d":3920,"kind":"街区","src":"coast.gd","branch":0},{"name":"跨海大桥","branch":7,"kind":"线路","src":"track.gd","d":4056},{"name":"归潮坡","d":4880,"kind":"街区","src":"coast.gd","branch":0},{"name":"赤枫山口","d":5184,"kind":"街区","src":"highlands.gd","branch":0},{"name":"青岚隧道","d":5952,"kind":"街区","src":"highlands.gd","branch":0},{"name":"翡翠雨林","d":6336,"kind":"街区","src":"highlands.gd","branch":0},{"name":"白羽雪岭","d":7296,"kind":"街区","src":"highlands.gd","branch":0},{"name":"星钟旧都","d":8448,"kind":"街区","src":"highlands.gd","branch":0},{"name":"弧光新城","d":9408,"kind":"街区","src":"highlands.gd","branch":0}]
+let data=defaults
+function show(){
+ let q=$('find').value.trim().toLowerCase(),k=$('kind').value,r=$('rows');r.replaceChildren()
+ for(const item of data){
+  if(k&&item.kind!==k||![item.name,item.src,item.memo,item.d].join(' ').toLowerCase().includes(q))continue
+  let a=document.createElement('a');a.className='row';a.href='../dist/TidalRush-Atlas.html#m='+item.d+'&k='+item.branch
+  for(let [t,x] of [['small',item.kind],['b',item.name],['code',item.src],['span',Math.round(item.d)+' m  ↗'],['p',item.memo]]){
+   if(!x)continue
+   let n=document.createElement(t);n.textContent=x;a.append(n)
+  }
+  r.append(a)
+ }
+ $('total').textContent=r.childElementCount+' / '+data.length
+}
+function set(list,message){
+ data=list;$('kind').replaceChildren(new Option('全部类别',''))
+ for(let k of new Set(data.map(i=>i.kind)))$('kind').append(new Option(k,k))
+ $('find').value='';$('msg').textContent=message;show()
+}
+$('find').oninput=$('kind').onchange=show
+$('open').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ try{
+  let f=e.target.files[0];if(!f)return
+  if(f.size>8000000)throw Error()
+  let {items,pins}=JSON.parse(await f.text())
+  let list=[...pins.map(p=>({...p,kind:'标注',branch:p.line})),...items]
+  if(list.length>10000||list.some(i=>typeof i.name!=='string'||typeof i.kind!=='string'||!Number.isFinite(i.d)||!Number.isInteger(i.branch)))throw Error()
+  set(list,'已读取 '+f.name)
+ }catch{$('msg').textContent='请使用线路工坊导出的 JSON 文件。'}
+ finally{e.target.value=''}
+}
+$('reset').onclick=()=>set(defaults,'')
+$('reset').click()
+</script></html>
