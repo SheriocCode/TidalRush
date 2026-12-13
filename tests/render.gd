@@ -122,5 +122,9 @@ func run():
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
+	# Release the scene while the dummy audio driver can still drain its mix queue.
+	game.queue_free()
+	await process_frame
+	await create_timer(.25).timeout
 	print("RENDER PASS")
 	quit()

@@ -144,3 +144,9 @@ func pause_motion(paused):
 func pause_all(paused):
 	for player in [music_player,rhythm,melody]: player.stream_paused=paused
 	pause_motion(paused)
+
+func _exit_tree():
+	for player in get_children():
+		if player is AudioStreamPlayer:
+			player.stop()
+			player.stream=null
