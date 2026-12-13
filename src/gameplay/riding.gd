@@ -187,10 +187,10 @@ func release(g,cancel):
 		if loaded>=.22 and delta<=GOOD and target!=0:
 			var gold=delta<=perfect_radius(g) and torque>=.29
 			consumed=target
+			var caught=gold and counter_ready
 			if gold:
 				perfects+=1
 				exit_hold=.034 if caught else .026
-			var caught=gold and counter_ready
 			if caught: counters+=1
 			var impulse=(15.0 if gold else 7.0)+torque*7.0+(4 if caught else 0)
 			g.speed=minf(62,g.speed+impulse)
