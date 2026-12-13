@@ -70,7 +70,7 @@ func tick(g,dt):
 			g.speed=minf(70,g.speed+9)
 			g.ride.launch=1.0
 			signal_driver(g,SKILLS[1])
-	if model!=Model.PLUME or used or g.air<=0 or g.vy>0 or g.height<.8: return
+	if model!=Model.PLUME or used or g.air<=0 or g.vy>0 or g.height<.8 or g.height>6.45: return
 	if g.pounding or g.dropping or g.ride.wall_return or g.ride.cross_request: return
 	if g.stick.y>-.65 and not Input.is_key_pressed(KEY_W): return
 	used=true

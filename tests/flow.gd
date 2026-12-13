@@ -321,7 +321,14 @@ func check_fleet():
 				game.reward("PERFECT LAND",300)
 				assert(car.bursts==1 and game.boost>=1.25)
 			1:
-				game.reward("COUNTER EXIT",300)
+				game.scenario(39)
+				game.press(3,98)
+				game.stick.x=-1
+				game.advance_to(73)
+				game.stick.x=1
+				game.advance_to(83)
+				game.release(98)
+				assert(game.ride.counters==1 and car.ignition>0)
 				car.tick(game,.44)
 				assert(car.bursts==0)
 				car.tick(game,.07)

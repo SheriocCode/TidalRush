@@ -56,6 +56,7 @@ func garage_input(key):
 	elif key in [0,1] or (key>=41 and key<=44):
 		display_car((preview+(1 if key==1 else 3))%4 if key<2 else key-41)
 		audio.signature(preview)
+	if not garage: cam.fov=38.0
 	hud.queue_redraw()
 var chunks=[]
 var world_groups=[]
@@ -439,6 +440,7 @@ func action(key,id):
 		return
 	if state==State.HOME and not mode_select and key==40:
 		garage=true
+		cam.fov=46.0
 		hud.queue_redraw()
 		return
 	if state==State.HOME and not mode_select and key==30:
@@ -1476,7 +1478,7 @@ func update_shadow(center,tangent,right,yaw,cover):
 func update_view(dt):
 	weather.sample_at(0 if state==State.HOME else s)
 	var y=height
-	if on_gap and gap_failed:
+	if on_gap and gap_failed and stun>0:
 		y=-2.6*sin(PI*((s-Track.Layout.GAP_IN)/20 if route==Track.Layout.GLACIER else (s-1336)/16))
 	var x=Track.point(s,route,side)
 	var tangent=(Track.point(s+3,route)-Track.point(s-3,route)).normalized()
