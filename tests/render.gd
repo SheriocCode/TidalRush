@@ -177,9 +177,11 @@ func run():
 			for material in game.weather.materials:
 				assert(material.get_shader_parameter("weather")==game.weather.current)
 			assert(game.train.material_override.get_shader_parameter("service")==game.route+1)
-		# One frame updates the canvas, the next captures the settled image.
-		# Keep all snapshots and audio teardown inside the 90-frame CI budget.
-		for i in 2: await RenderingServer.frame_post_draw
+		# Flush deferred HUD work before capturing the next completed draw.
+		# Only the initial viewport needs a second frame to warm up.
+		await process_frame
+		await RenderingServer.frame_post_draw
+		if d==-1: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross"}[d]
@@ -187,6 +189,7 @@ func run():
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
+	print("COURSE CAPTURES COMPLETE ",Engine.get_process_frames())
 	# Look along the unplayable inner line. Only the express moves inside this crop.
 	# With the canvas hidden a single post-draw fence is enough for each 3D view.
 	game.hud.visible=false
@@ -224,6 +227,7 @@ func run():
 			var err=detail.save_png(path.path_join(name))
 			assert(err==OK)
 	# Release the scene while the dummy audio driver can still drain its mix queue.
+	print("HARBOUR CAPTURES COMPLETE ",Engine.get_process_frames())
 	game.queue_free()
 	await process_frame
 	await create_timer(.25).timeout
