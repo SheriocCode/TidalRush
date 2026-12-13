@@ -5,6 +5,7 @@ var voices=[]
 var music_player
 var rhythm=AudioStreamPlayer.new()
 var melody=AudioStreamPlayer.new()
+var chimes=AudioStreamPlayer.new()
 var wind=AudioStreamPlayer.new()
 var skid=AudioStreamPlayer.new()
 var whine=AudioStreamPlayer.new()
@@ -26,6 +27,25 @@ func _ready():
 		voices.append(player)
 	music()
 	setup_sound()
+	add_child(chimes)
+	if DisplayServer.get_name()=="headless": return
+	var bell=AudioStreamWAV.new()
+	bell.mix_rate=22050
+	bell.format=AudioStreamWAV.FORMAT_16_BITS
+	var pcm=PackedByteArray()
+	pcm.resize(44100)
+	for j in 22050:
+		var t=j/22050.0
+		var a=TAU*440*t
+		var partial=sin(a)+.45*sin(2.01*a)+.32*exp(-7*t)*sin(4.16*a)
+		pcm.encode_s16(j*2,int(9400*partial*exp(-4*t)*minf(1,100*(1-t))))
+	bell.data=pcm
+	chimes.stream=bell
+
+func toll(count):
+	if chimes.stream==null: return
+	chimes.pitch_scale=[1.0,1.25,1.5][count-1]
+	chimes.play()
 
 func play(i):
 	var p=voices[i]
@@ -137,6 +157,7 @@ func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered, balance
 
 
 func pause_motion(paused):
+	chimes.stream_paused=paused
 	skid.stream_paused=paused
 	whine.stream_paused=paused
 	wind.stream_paused=paused

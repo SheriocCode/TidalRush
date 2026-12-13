@@ -26,7 +26,10 @@ func test_routes():
 		stick.y=0
 		assert(not wall and lane==0 and boost>.5)
 		if run[0]>=1120:
-			advance_to(run[0]+144)
+			if run[0] in [6500,7008]:
+				assert(district.vines!=0 and vy>23)
+				advance_to(run[0]+175)
+			else: advance_to(run[0]+144)
 			assert(grind and wire)
 			scenario(run[0],-run[2])
 			jump()

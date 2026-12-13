@@ -40,6 +40,7 @@ func chime(g):
 		last_bell=d
 		bells+=1
 		g.reward("CLOCK CHORUS" if bells==3 else "CHIME",1120 if bells==3 else 380)
+		g.audio.toll(bells)
 		g.ride.buzz(g,12+6*bells)
 		if bells==3: g.boost=maxf(g.boost,2.35)
 		return
