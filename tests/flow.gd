@@ -433,6 +433,33 @@ func check_contracts():
 		r.link(game,second)
 		assert(r.linked and r.cells==charge and r.remaining==time)
 	game.go_home()
+	# Exercise the real barrier scan and the actual ice gap on the safe line.
+	game.open_tour(702001)
+	r=game.tour
+	r.contract.red=1
+	r.side=0
+	game.action(33,1)
+	game.s=3530
+	game.chain=5
+	game.combo_time=2
+	game.advance_to(3535)
+	assert(game.hits==0 and game.chain==5 and not r.contract.shield)
+	game.boost=0
+	game.s=3530
+	game.cursor=0
+	for item in game.items: item[4]=false
+	game.advance_to(3535)
+	assert(game.hits==1 and game.chain==0)
+	r.leg=2
+	r.cards=[0,4,9]
+	game.begin_stage(11)
+	game.s=8336
+	game.route=game.Track.Layout.GLACIER
+	game.lane=1
+	game.side=4
+	game.advance_to(8374)
+	assert(game.hits==0 and not r.contract.shield and not game.flight.finished and not game.on_gap)
+	game.go_home()
 	print("CONTRACT PASS")
 
 func check_style():

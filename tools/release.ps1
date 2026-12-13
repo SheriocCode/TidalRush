@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.33') { $notes = "特急远征新增稳行救援、区间挑战、三张稀有票与四种卡牌联动。 $notes" }
     if ($version -eq '1.32') { $notes = "特急远征，三站选线、局内车票组合、超频与独立纪录。 $notes" }
     if ($version -eq '1.31') { $notes = "环线旅记，八站集章，新增千灯回廊、飞瀑栈道与冰川断桥。 $notes" }
     if ($version -eq '1.30') { $notes = "山海过渡、赤枫砸印、雨林弹射、雪岭蓄速、旧都三响与双塔光轨。 $notes" }
