@@ -10,10 +10,20 @@ func run():
 	for i in range(0,game.Track.CHUNKS,game.Track.GROUP_SIZE):
 		var mesh=lib.get_item_mesh(game.Track.WORLD_BASE+floori(i/float(game.Track.GROUP_SIZE))+1)
 		assert(mesh!=null and mesh.get_surface_count()==1)
-		# Every permanent batch must cover its entire section, including the far end.
-		var bounds=mesh.get_aabb().grow(.5)
-		for d in [i*game.Track.CHUNK_LENGTH,(i+game.Track.GROUP_SIZE)*game.Track.CHUNK_LENGTH]:
-			assert(bounds.has_point(game.Track.point(d,0,0,-.5)))
+		# Check both deck corners at every 4 m joint. The jump gap spans a batch seam.
+		var first=i*game.Track.CHUNK_LENGTH
+		var last=first+game.Track.GROUP_SIZE*game.Track.CHUNK_LENGTH
+		var vertices=mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for d in range(first,last+1,4):
+			if d>1336 and d<1352: continue
+			for edge in [-6.5,6.5]:
+				var point=game.Track.point(d,0,edge,-.13)
+				var found=false
+				for vertex in vertices:
+					if vertex.distance_squared_to(point)<.0001:
+						found=true
+						break
+				assert(found,"Missing deck corner at %d m, side %s"%[d,edge])
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.set_process(false)
