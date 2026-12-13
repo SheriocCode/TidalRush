@@ -82,7 +82,8 @@ func controls():
 	var radius=69 if jp else 77
 	var charged=r.vault_ready(g) or r.edge_time>0
 	var color=mint if air or charged else lemon
-	if charged: draw_circle(j,radius+12,lemon,false,5,true)
+	var tip=r.tip_ready(g)
+	if charged: draw_circle(j,radius+12,pink if tip else lemon,false,7 if tip else 5,true)
 	draw_circle(j+Vector2(1,6),radius+5,navy)
 	draw_circle(j,radius+4,navy)
 	draw_circle(j,radius,color)
@@ -95,7 +96,16 @@ func controls():
 		var c=j+n*(radius+13)
 		draw_polyline(PackedVector2Array([c-f*9,c+n*7,c+f*9]),color,4,true)
 	label(j.x,j.y+4,"LAUNCH" if charged else "180°" if near_rail else "LINK" if rebound else "TRICK" if air else "JUMP",24 if charged else 28,navy,true)
-	label(j.x,j.y+30,"弹射离轨" if charged else "已预输入" if r.approach_turn!=0 else "横划接轨" if near_rail else "已接跳" if g.buffered>0 or g.landing_finger!=-9 else "按住接跳" if rebound else "滑动特技" if air else "横滑转体" if g.grind else "蹬墙跳" if g.wall else "蓄力跳",17,navy,true)
+	label(j.x,j.y+30,"极限弹射" if tip else "弹射离轨" if charged else "已预输入" if r.approach_turn!=0 else "横划接轨" if near_rail else "已接跳" if g.buffered>0 or g.landing_finger!=-9 else "按住接跳" if rebound else "转向连招" if linked and air else "滑动特技" if air else "横滑转体" if g.grind else "蹬墙跳" if g.wall else "蓄力跳",17,navy,true)
+	if air and g.spinning and not near_rail and not rebound:
+		var count=r.trick_queue.size()+1
+		var moves={-2:"BACK",-1:"ROLL",0:"SPIN",1:"ROLL",2:"FLIP",3:"180"}
+		for i in count:
+			var x=w*.5+(i-(count-1)*.5)*88
+			var axis=r.spinning_axis if i==0 else r.trick_queue[i-1]
+			slab(x-40,h-62,80,35,navy)
+			slab(x-37,h-59,74,29,lemon if i==0 else mint)
+			label(x,h-37,moves[axis],19,navy,true)
 	if g.charge>0:
 		var level=g.charge_level()
 		draw_arc(j,radius+5,0,TAU,56,navy,11,true)
@@ -158,6 +168,7 @@ func wall_meter():
 	if g.wall_bonus>0:
 		slab(x-49,y-129,98,30,navy)
 		slab(x-46,y-126,92*g.wall_bonus/.52,24,lemon)
+		label(x,y+146,"漂移键左划" if run[2]>0 else "漂移键右划",19,lemon,true,5)
 
 func meter():
 	if g.wall: wall_meter()
@@ -193,8 +204,9 @@ func meter():
 				var remaining=clampf(r.rail_eta(g)/1.2,0,1)
 				draw_line(Vector2(x-132,y+28),Vector2(x+132,y+28),navy,8)
 				draw_line(Vector2(x-132,y+28),Vector2(x-132+264*remaining,y+28),mint if ready else lemon,5)
-				caption="点跳跃  /  弹射" if ready else caption
-				label(x,y+61,"保持居中    /    轨尾 %.1f s"%maxf(0,r.rail_eta(g)),19,lemon,true,5)
+				draw_line(Vector2(x-132,y+28),Vector2(x-132+264*r.TIP_WINDOW/1.2,y+28),pink,6)
+				caption="极限弹射！" if r.tip_ready(g) else "点跳跃  /  弹射" if ready else caption
+				label(x,y+61,"保持居中    /    轨尾 %.2f s"%maxf(0,r.rail_eta(g)),19,lemon,true,5)
 			elif r.queued_turn!=0:
 				label(x,y+53,"已衔接下一次转体",19,mint,true,5)
 			elif g.cross_aimed():

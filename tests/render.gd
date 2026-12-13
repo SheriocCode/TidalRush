@@ -63,6 +63,7 @@ func run():
 				game.air=.55
 				game.vy=4
 				game.ride.aerial(game,3)
+				game.ride.aerial(game,-1)
 				game.spin_left=.15
 			if d==2210:
 				game.speed=60
@@ -114,6 +115,7 @@ func run():
 				game.wall=true
 				game.height=3.5
 				game.ride.roll=-.98
+				game.wall_bonus=.41
 			if d==2304:
 				game.grind=true
 				game.wire=true

@@ -432,6 +432,8 @@ func action(key,id):
 				ride.approach_turn=0
 				clear_rejump()
 				pounding=true
+				ride.trick_queue.clear()
+				follow_swipe.clear()
 				spinning=false
 				spin_left=0
 				vy=-44
@@ -598,9 +600,10 @@ func cross_aimed():
 func can_rejump():
 	return air>0 and air<=REJUMP and vy<0 and not pounding and not dropping and not on_gap and stun<=0 and rail_contact_time()==INF
 
-func jump(force=0.0,vaulting=false):
+func jump(force=0.0,vaulting=false,wall_flick=false):
 	clear_rejump()
 	ride.landing_tap=0
+	ride.wall_sling=false
 	ride.takeoff_surface="wall" if wall else "wire" if grind and wire else "pipe" if grind else ""
 	ride.wall_return=false
 	ride.cross_request=false
@@ -610,7 +613,7 @@ func jump(force=0.0,vaulting=false):
 	if wall:
 		wall_lock=.65
 		var flank=Track.flank(s)
-		var aim=ride.steer(self)*flank
+		var aim=ride.steer(self)*flank if not wall_flick else -1.0
 		lane=-flank if aim<-.48 else 0
 		if aim>.48 and not held.is_empty():
 			# Rebound into the next wall band. A released DRIFT never reattaches.
@@ -702,6 +705,22 @@ func steer_to(p,id):
 	if (route!=0 or Track.deck(s)<0) and not grind and not manual and (held.is_empty() or air>0) and dir!=0 and dir!=step_dir: action(1 if dir>0 else 0,id)
 	step_dir=dir
 
+# A straight swipe fires once. Track the furthest point so reversing direction
+# needs the same travel on a large phone as on a short stroke.
+func continue_swipe(id,p):
+	if air<=0 or pounding: return
+	var stroke=follow_swipe[id]
+	var delta=p-stroke[0]
+	var last_dir=stroke[1]
+	if last_dir!=Vector2.ZERO and delta.dot(last_dir)>0:
+		stroke[0]+=last_dir*delta.dot(last_dir)
+		delta=p-stroke[0]
+	if delta.length_squared()<62*62: return
+	var axis=ride.gesture(delta)
+	if axis==4 or delta.normalized().dot(last_dir)>.57: return
+	ride.aerial(self,axis)
+	follow_swipe[id]=[p,delta.normalized()]
+
 func _input(e):
 	if e is InputEventKey and not e.echo:
 		if state==State.RUNNING and e.pressed and e.keycode in [KEY_Q,KEY_E,KEY_F,KEY_R,KEY_B]:
@@ -732,12 +751,7 @@ func _input(e):
 		if id==joystick:
 			steer_to(e.position,id)
 		elif follow_swipe.has(id):
-			var offset=e.position-follow_swipe[id]
-			if offset.length_squared()>=62*62:
-				follow_swipe.erase(id)
-				if air>0 and not pounding:
-					var axis=ride.gesture(offset)
-					if axis!=4: ride.aerial(self,axis)
+			continue_swipe(id,e.position)
 		elif ride.touch_trick.has(id):
 			var v=e.position-ride.touch_trick[id]
 			if v.length()>54:
@@ -748,18 +762,19 @@ func _input(e):
 				else:
 					var axis=ride.gesture(v)
 					if axis==4: action(4,id)
-					else: ride.aerial(self,axis)
+					else:
+						ride.aerial(self,axis)
+						follow_swipe[id]=[e.position,v.normalized()]
 		elif wall and held.has(id) and origins.has(id) and (origins[id].x-e.position.x)*Track.flank(s)>72 and absf(e.position.y-origins[id].y)<62:
 			# Swipe away from either wall to roll across to the opposite pipe.
 			var away=-Track.flank(s)
 			release(id)
-			jump(.6)
-			lane=away
-			ride.aerial(self,away)
+			ride.wall_kick(self)
+			follow_swipe[id]=[e.position,Vector2(away,0)]
 		elif held.has(id) and air<=0 and origins.has(id) and origins[id].y-e.position.y>72 and absf(e.position.x-origins[id].x)<origins[id].y-e.position.y:
 			release(id)
 			jump(.25)
-			follow_swipe[id]=e.position
+			follow_swipe[id]=[e.position,Vector2.ZERO]
 		elif id==charge_id and grind and origins.has(id) and absf(e.position.x-origins[id].x)>56 and absf(e.position.x-origins[id].x)>absf(e.position.y-origins[id].y):
 			charge_id=-9
 			charge=0
@@ -1084,7 +1099,8 @@ func popup(t):
 	match t:
 		"COUNTER EXIT": impact("ズバッ!",t)
 		"PERFECT EXIT": impact("ギュン!",t)
-		"RAIL LAUNCH": impact("ビュン!",t)
+		"WALL CATCH": impact("ガチッ!",t)
+		"TIP LAUNCH","RAIL LAUNCH": impact("ビュン!",t)
 		"IMPACT": impact("ガン!",t)
 		"SMASH!","BREAK!": impact("ドン!",t)
 	cue=t

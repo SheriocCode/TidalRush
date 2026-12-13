@@ -261,6 +261,7 @@ func run():
 	check_harbour()
 	check_weather()
 	check_handling()
+	check_links()
 	print("FLOW PASS")
 	quit()
 
@@ -537,3 +538,65 @@ func check_handling():
 	game.update_view(1)
 	assert(game.chase.corridor==0 and game.chase.flight==0 and game.chase.fork==0)
 	print("HANDLING PASS")
+
+func swipe_to(point):
+	var drag=InputEventScreenDrag.new()
+	drag.index=7
+	drag.position=point
+	game._input(drag)
+
+func check_links():
+	game.calm=false
+	for hz in [30,60,120]:
+		game.scenario(480)
+		game.jump(1)
+		var pad=game.hud.buttons()[2]
+		game.press(2,7,pad)
+		swipe_to(pad+Vector2(-70,0))
+		swipe_to(pad+Vector2(-145,0))
+		assert(game.spinning and game.ride.trick_queue.is_empty())
+		swipe_to(pad+Vector2(-145,-80))
+		swipe_to(pad+Vector2(-65,-80))
+		assert(game.ride.trick_queue==[2,1])
+		game.release(7)
+		assert(game.follow_swipe.is_empty())
+		for i in hz*2:
+			game._physics_process(1.0/hz)
+			if game.air<=0: break
+		assert(game.spins==3 and game.ride.best_line==3)
+		game.scenario(480)
+		game.jump()
+		game.ride.aerial(game,1)
+		game.ride.aerial(game,2)
+		game.ride.aerial(game,3)
+		assert(game.ride.trick_queue.size()==1)
+		game.action(4,7)
+		assert(game.ride.trick_queue.is_empty())
+		for entry in [1120,2216]:
+			var flank=game.Track.flank(entry)
+			game.scenario(entry+36,flank)
+			game.wall=true
+			game.wall_time=.4
+			game.height=3.55
+			var brake=game.hud.buttons()[3]
+			game.press(3,7,brake)
+			game._physics_process(1.0/hz)
+			assert(game.wall_bonus>0)
+			swipe_to(brake-Vector2(90*flank,0))
+			game.release(7)
+			assert(game.ride.wall_sling and game.spinning and game.lane==-flank)
+			for i in 2*hz:
+				game._physics_process(1.0/hz)
+				if game.grind: break
+			assert(game.grind and game.ride.wall_catches==1 and not game.ride.wall_sling)
+	for d in [268,275]:
+		setup_rail(d)
+		game.ride.centered_time=.45
+		game.press(2,7)
+		game.release(7)
+		assert(game.ride.vaults==1 and game.ride.tip_launches==int(d==275))
+	setup_rail(275)
+	game.ride.centered_time=.5
+	game.balance=.21
+	assert(game.ride.vault_ready(game) and not game.ride.tip_ready(game))
+	print("LINKS PASS")

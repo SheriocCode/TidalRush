@@ -89,6 +89,30 @@ const EDGE_GRACE=.10
 var edge_time=0.0
 var centered_time=0.0
 var vaults=0
+var tip_launches=0
+var wall_sling=false
+var wall_catches=0
+const TIP_WINDOW=.16
+const TIP_BALANCE=.14
+const QUEUE_CAP=2
+
+func tip_ready(g):
+	return vault_ready(g) and rail_eta(g)>=0 and rail_eta(g)<=TIP_WINDOW and centered_time>=.36 and absf(g.balance)<TIP_BALANCE
+
+func wall_kick(g):
+	if not g.wall or g.stun>0: return
+	var away=-g.Track.flank(g.s)
+	var on_beat=g.wall_bonus>0 and g.wall_time>.15
+	g.jump(.82 if on_beat else .6,false,true)
+	wall_return=false
+	g.lane=away
+	wall_sling=on_beat
+	if on_beat:
+		g.wall_bonus=0
+		launch=.85
+		message("踏点蹬墙")
+	aerial(g,away)
+
 var last_exit_ms=9999
 var queued_turn=0
 var queued_time=0.0
@@ -112,15 +136,20 @@ func leave_edge(g):
 
 func vault(g):
 	if g.pounding or g.stun>0 or not (vault_ready(g) or edge_time>0): return false
+	var tip=tip_ready(g)
 	edge_time=0
 	vaults+=1
 	g.jump(1,true)
 	g.speed=minf(62,g.speed+6)
 	g.boost=maxf(g.boost,.52)
-	g.reward("RAIL LAUNCH",520)
-	launch=.85
-	buzz(g,24)
-	message("弹射离轨")
+	if tip:
+		tip_launches+=1
+		g.boost=maxf(g.boost,.92)
+		g.speed=minf(62,g.speed+3)
+	g.reward("TIP LAUNCH" if tip else "RAIL LAUNCH",840 if tip else 520)
+	launch=1.0 if tip else .85
+	buzz(g,32 if tip else 24)
+	message("极限弹射" if tip else "弹射离轨")
 	return true
 
 # Sample the actual branch at the release marker once per entry.
@@ -422,7 +451,12 @@ func aerial(g,axis,from_queue=false):
 			buzz(g,9)
 		return
 	if g.spinning:
-		if trick_queue.is_empty() and minf(g.air,contact)-g.spin_left>.335:
+		# Reserve a physics tick per handoff and leave clearance for the receiver.
+		var budget=minf(g.air,contact)-g.spin_left
+		var needed=.375 if axis==3 else .405
+		for queued in trick_queue:
+			needed+=(.34 if queued==3 else .42 if queued==0 else .47)+.034
+		if trick_queue.size()<QUEUE_CAP and budget>=needed:
 			trick_queue.append(axis)
 			buzz(g,7)
 		return
@@ -443,7 +477,9 @@ func tick_air(g):
 	if spinning_axis==3: switch_stance=not switch_stance
 	moves.append("BACKFLIP" if spinning_axis==-2 else ["SPIN","ROLL","FLIP","SWITCH"][absi(spinning_axis)])
 	g.play(4)
-	if not trick_queue.is_empty(): aerial(g,trick_queue.pop_front(),true)
+	if not trick_queue.is_empty():
+		aerial(g,trick_queue.pop_front(),true)
+		if not g.spinning: trick_queue.clear()
 
 # The ascent stays ballistic. The stick trims only the descending arc.
 func gravity(g):
@@ -501,6 +537,13 @@ func land(g):
 				landing_grade="normal"
 				buzz(g,clampi(roundi(contact_speed*.72),8,16))
 		if linked: message("换轨连击  +1")
+		if wall_sling and linked and g.grind and absf(g.side-g.lane*4)<.42 and not moves.is_empty():
+			wall_catches+=1
+			g.reward("WALL CATCH",580)
+			g.boost=maxf(g.boost,.58)
+			message("踏点接轨")
+			buzz(g,26)
+	wall_sling=false
 	cross_request=false
 	air_trim=0
 	if moves.size()>0 and g.stun<=0:
