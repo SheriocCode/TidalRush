@@ -236,7 +236,7 @@ func run():
 			assert(err==OK)
 	print("COURSE CAPTURES COMPLETE ",Engine.get_process_frames())
 	# Look along the unplayable inner line. Only the express moves inside this crop.
-	# With the canvas hidden a single post-draw fence is enough for each 3D view.
+	# Isolate the commuter from terrain and player overlays during pixel comparison.
 	game.hud.visible=false
 	game.cam.fov=37
 	var h=game.harbour
@@ -244,6 +244,10 @@ func run():
 	for car in h.CARS*h.FLEET:
 		var actual=h.express.multimesh.get_instance_transform(car)
 		assert(actual.origin.distance_to(h.car_pose(car).origin)<.002)
+	var mask=game.cam.cull_mask
+	var layers=h.express.layers
+	h.express.layers=1<<18
+	game.cam.cull_mask=h.express.layers
 	var position=h.express.to_global(h.express.multimesh.get_instance_transform(1).origin)
 	var outward=Vector3(position.x+game.Track.R,0,position.z).normalized()
 	game.cam.position=position-outward*70+Vector3.UP*12
@@ -251,15 +255,22 @@ func run():
 	var prior
 	for i in 2:
 		h.sample_motion(.64,false,false)
+		await process_frame
+		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var view=root.get_texture().get_image()
 		var crop=view.get_region(Rect2i(300,205,360,72))
-		if i==1: assert(crop.get_data()!=prior)
+		if i==1 and crop.get_data()==prior:
+			view.resize(360,202)
+			print("MOTION_DEBUG=",Marshalls.raw_to_base64(view.save_jpg_to_buffer(.75)))
+			assert(false,"Commuter motion absent")
 		prior=crop.get_data()
 		var path=OS.get_environment("RUSH_FRAMES")
 		if path!="":
 			var err=view.save_png(path.path_join("express-%d.png"%i))
 			assert(err==OK)
+	h.express.layers=layers
+	game.cam.cull_mask=mask
 	for node in [h.rotors,h.hoists]:
 		var center=node.multimesh.get_instance_transform(0)
 		game.cam.position=center*Vector3(-19,2,70)
