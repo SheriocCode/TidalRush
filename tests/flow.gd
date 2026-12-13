@@ -269,6 +269,7 @@ func run():
 	check_handling()
 	check_links()
 	check_windway()
+	check_hud()
 	print("FLOW PASS")
 	quit()
 
@@ -644,3 +645,40 @@ func check_windway():
 	game.scenario(2421)
 	assert(not game.ride.wind_pass and not game.wind_taken and game.wind_flags==0)
 	print("WINDWAY PASS")
+
+func check_hud():
+	var ui=game.hud
+	var original=Vector2(ui.w,ui.h)
+	for size in [Vector2(1280,720),Vector2(1600,720),Vector2(1280,960)]:
+		ui.w=size.x
+		ui.h=size.y
+		game.go_home()
+		game.action(ui.hit(Vector2(180+(ui.w-1280)*.22,605+(ui.h-720)*.5)),1)
+		assert(game.mode_select)
+		for i in ui.PRACTICE_ORDER.size():
+			var card=ui.practice_card(i)
+			assert(card.end.x<ui.w and card.end.y<ui.h)
+			assert(ui.hit(card.get_center())==11+ui.PRACTICE_ORDER[i])
+		game.action(ui.hit(ui.practice_card(0).get_center()),1)
+		assert(game.practice==5 and game.state==game.State.RUNNING)
+		for id in [2,3,4,5]: assert(ui.hit(ui.buttons()[id])==id)
+		game.state=game.State.FINISHED
+		assert(ui.hit(size*.5)==-2)
+		assert(ui.hit(ui.result_button(true).get_center())==2)
+		game.action(ui.hit(ui.result_button(false).get_center()),1)
+		assert(game.practice==1 and game.state==game.State.RUNNING)
+		game.practice=8
+		game.state=game.State.FINISHED
+		game.action(ui.hit(ui.result_button(false).get_center()),1)
+		assert(game.state==game.State.HOME and game.mode_select)
+	ui.w=original.x
+	ui.h=original.y
+	game.begin_stage(0)
+	game.best=1
+	game.score=10000
+	game.s=game.END-.1
+	game._physics_process(1.0/60)
+	assert(game.new_record and game.state==game.State.FINISHED)
+	game.action(ui.hit(ui.result_button(true).get_center()),1)
+	assert(game.state==game.State.RUNNING and not game.new_record)
+	print("HUD PASS")

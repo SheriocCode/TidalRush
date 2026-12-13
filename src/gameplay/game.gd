@@ -51,6 +51,7 @@ var quiet=false
 var calm=false
 var eco=false
 var best=0
+var new_record=false
 
 # Track position and branch objectives
 var s=0.0
@@ -300,6 +301,7 @@ func persist():
 	save.save("user://record.cfg")
 
 func start():
+	new_record=false
 	burst_time=0
 	trails.reset()
 	chase=Chase.new()
@@ -373,6 +375,14 @@ func _notification(what):
 		else: get_tree().quit()
 
 func action(key,id):
+	if state==State.FINISHED and key==21:
+		var next=hud.next_practice()
+		if next!=0: begin_stage(next)
+		else:
+			go_home()
+			mode_select=true
+			hud.queue_redraw()
+		return
 	if state==State.HOME and not mode_select and key==20:
 		weather.mode=(weather.mode+1)%weather.NAMES.size()
 		weather.sample_at(0)
@@ -1236,6 +1246,7 @@ func _physics_process(dt):
 		audio.pause_motion(true)
 		held.clear()
 		if practice==0:
+			new_record=score>best
 			best=maxi(score,best)
 			persist()
 		play(6)

@@ -132,13 +132,21 @@ func controls():
 	label(brake.x,by+36,"LAND" if land_now else "松手!" if release_now else "↑ FLIP" if linked else "DRIFT",29,navy,true)
 	label(brake.x,by+62,"点按落地" if land_now else "完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy,true)
 	var z=b[4]
-	var ready=g.power>=35 or air
-	draw_circle(z+Vector2(1,4),59,navy)
-	draw_circle(z,59,navy)
-	draw_circle(z,49,pink if ready else Color("c4cee0"))
-	draw_arc(z,54,-PI*.5,TAU*g.power/100-PI*.5,52,mint if ready else Color("9dacbc"),6,true)
-	label(z.x,z.y+5,"SLAM" if air else "BOOST",21,navy,true)
-	label(z.x,z.y+25,"砸地" if air else str(int(g.power))+"%",16,navy,true)
+	var running=g.boost>0 and not air
+	var ready=not g.pounding and (air or (g.power>=35 and not running))
+	var fill=mint if running else pink if ready else Color("a3b1cf")
+	var rad=47 if g.pounding else 52
+	draw_circle(z+Vector2(1,5),63,navy)
+	draw_circle(z,63,navy)
+	draw_circle(z,rad,fill)
+	draw_arc(z,57,-PI*.5,TAU*g.power/100-PI*.5,52,mint if ready else Color.WHITE,5,true)
+	if not air:
+		var threshold=Vector2.from_angle(TAU*.35-PI*.5)
+		draw_line(z+threshold*52,z+threshold*62,lemon,4)
+	var mode="SLAM" if air else "RUSH" if running else "BOOST"
+	var detail="砸地" if air else "%.1f s"%g.boost if running else "%d%%"%int(g.power)
+	label(z.x,z.y+4,mode,22,navy,true)
+	label(z.x,z.y+27,detail,17,navy,true)
 	draw_circle(b[5],34,navy)
 	draw_circle(b[5],29,Color.WHITE,false,3,true)
 	for i in [-1,1]: draw_line(b[5]+Vector2(i*6,-10),b[5]+Vector2(i*6,10),Color.WHITE,6,true)
@@ -175,7 +183,7 @@ func meter():
 	var r=g.ride
 	var balancing=g.manual or g.grind
 	var x=w*.5
-	var y=h*.305
+	var y=minf(h*.28,222.0)
 	var upcoming=r.target!=0 and r.distance>=0 and g.air<=0 and not g.wall and not r.latched
 	if r.braking or balancing:
 		var pos=g.balance if balancing else drift_marker(-r.distance)
@@ -248,7 +256,11 @@ func meter():
 			hint="跳跃键   /   左上后翻   ·   右上换向"
 		if hint=="" and g.flash>0 and (g.calm or g.burst_time<=0 or g.cue!=g.burst_title): hint=g.cue
 		if hint!="":
-			label(x,y-36,hint,26,lemon if upcoming else Color.WHITE,true,7)
+			var size_px=21 if hint.length()>19 else 25
+			var width=font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x+36
+			slab(x-width*.5-6,y-66,width,42,navy)
+			slab(x-width*.5-6,y-66,5,42,lemon if upcoming else mint)
+			label(x,y-36,hint,size_px,lemon if upcoming else Color.WHITE,true)
 
 func streaks():
 	if g.calm: return
@@ -375,8 +387,9 @@ func race_hud():
 			draw_circle(Vector2(246-9*col,35+row*9),3-row*.6,lemon)
 	label(55,89,"%03d"%speed,62,Color.WHITE,false,9)
 	label(191,85,"KM/H",18,lemon,false,5)
-	slab(52,103,191,5,navy)
-	slab(52,103,191*minf(1,speed/220.0),5,mint if g.boost>0 else lemon)
+	for i in 10:
+		var active=speed>i*22
+		slab(53+i*18,101,11,7,(pink if i>=8 else mint) if active else Color("34425d"))
 	var section_name=g.Track.Layout.district_at(g.s) if g.route==0 else g.Track.Layout.TITLES[g.route]
 	label(52,137,section_name+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
 	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
@@ -409,6 +422,9 @@ func race_hud():
 			var v=Vector2(radius,0)
 			var u=v.orthogonal()
 			draw_colored_polygon(PackedVector2Array([center+u,center+v,center-u,center-v]),navy if radius==12 else lemon if g.s>=d else Color.WHITE)
+	var marker=Vector2(a+6+332*prog,49)
+	draw_circle(marker,10,navy)
+	draw_circle(marker,7,pink)
 	label(x,81,"%04d   /   %d M"%[int(g.s),end],17,Color.WHITE,true,5)
 	var right=w-255
 	if g.chain>0 or r.switch_stance: style_plate(right-172)
@@ -417,113 +433,162 @@ func race_hud():
 	slab(right-115,35,226,68,lemon)
 	slab(right-119,29,226,68,navy)
 	slab(right+103,29,8,68,mint)
-	label(right,82-bounce*6,"%07d"%g.score,roundi(46+6*bounce),Color.WHITE,true,8)
+	var digits="%07d"%g.score
+	var score_size=46 if digits.length()<=7 else 40 if digits.length()==8 else 34
+	label(right,80-bounce*5,digits,roundi(score_size+4*bounce),Color.WHITE,true,5)
 	if g.chain>0:
-		slab(right-93,94,179,43,navy)
-		label(right,125-bounce*5,"%02d   COMBO"%g.chain,roundi(26+7*bounce),lemon,true,6)
-		slab(right-83,135,160,5,navy)
-		slab(right-83,135,maxf(1,160*g.combo_time/2.5),5,mint)
+		var remaining=clampf(g.combo_time/2.5,0,1)
+		var ink=pink if remaining<.25 else lemon if g.chain<10 else mint
+		slab(right-114,93,223,48,navy)
+		slab(right-110,95,80,39,ink)
+		label(right-65,125-bounce*4,"%02d"%g.chain,roundi((29 if g.chain<100 else 24)+5*bounce),navy,true)
+		label(right+40,124,"COMBO",23,ink,true)
+		slab(right-110,135,213,5,Color("404961"))
+		slab(right-110,135,maxf(1,213*remaining),5,ink)
 	if g.trick_time>0 and (g.burst_time<=0 or g.calm):
-		label(right,186,g.last_trick,16 if g.last_trick.length()>16 else 22,Color.WHITE,true,6)
+		var font_size=16 if g.last_trick.length()>16 else 21
+		var tw=font.get_string_size(g.last_trick,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+		if tw>340: font_size=maxi(12,floori(font_size*340/tw))
+		label(right,175,g.last_trick,font_size,Color.WHITE,true,6)
 		var repeat=r.style.freshness<100
 		var sub="重复 %d%%   +%d"%[r.style.freshness,g.last_points] if repeat else "LINK  %d   +%d"%[g.trick_count,g.last_points]
-		label(right,215,sub,19,lemon if repeat else mint,true,5)
+		label(right,201,sub,18,lemon if repeat else mint,true,5)
 	meter()
 
 
 func buttons():
 	return [Vector2(117,h-116),Vector2(267,h-116),Vector2(w-133,h-137),Vector2(w-336,h-120),Vector2(w-253,h-288),Vector2(w-79,62)]
 
+const PRACTICE_ORDER=[5,1,2,3,4,6,7,8]
+
+func next_practice():
+	var i=PRACTICE_ORDER.find(g.practice)
+	return PRACTICE_ORDER[i+1] if i>=0 and i+1<PRACTICE_ORDER.size() else 0
+
+func practice_card(i):
+	return Rect2(w*.5-557+568*floori(i/4.0),(h-720)*.5+130+127*(i%4),542,113)
+
+func result_button(retry):
+	return Rect2(w*.5+(12 if retry else -412),(h-720)*.5+559,400,88)
+
 func hit(p):
 	if g.state==g.State.HOME:
 		var dx=maxf(0,w-1280)*.22+72
 		if g.mode_select:
-			if p.y<130: return 10
-			for j in 2:
-				if Rect2(dx+575,135+j*113,470,105).has_point(p): return 18+j
-			for i in 6:
-				if Rect2(dx-35,132+85*i,595,84).has_point(p): return [16,12,13,14,15,17][i]
+			if Rect2(w*.5-586,(h-720)*.5+25,195,90).has_point(p): return 10
+			for i in PRACTICE_ORDER.size():
+				if practice_card(i).has_point(p): return 11+PRACTICE_ORDER[i]
 			return -2
 		if Rect2(w-358,25,326,92).has_point(p): return 17
 		if Rect2(w-342,h-131,318,111).has_point(p): return 20
-		if Rect2(dx-36,567,330,85).has_point(p): return 11
+		if Rect2(dx-36,565+(h-720)*.5,362,92).has_point(p): return 11
 		return 2
 	if g.state in [g.State.PAUSED,g.State.FINISHED] and p.x<235 and p.y<140: return 10
+	if g.state==g.State.FINISHED:
+		if result_button(true).has_point(p): return 2
+		if result_button(false).has_point(p): return 21
+		return -2
 	if g.state==g.State.PAUSED:
 		for i in 4:
 			if Rect2(w*.5-434+i*220,397,214,104).has_point(p): return i+6
 		if absf(p.x-w*.5)<215 and absf(p.y-(h-145))<62: return 5
 		return -2
 	var b=buttons()
-	if Rect2(b[3]-Vector2(103,66),Vector2(206,132)).has_point(p): return 3
+	if Rect2(b[3]-Vector2(106,69),Vector2(212,138)).has_point(p): return 3
 	for i in [2,4,5]:
-		if b[i].distance_to(p)<[76,76,100,78,80,54][i]: return i
+		if b[i].distance_to(p)<[76,76,97,78,86,54][i]: return i
 	return -1
+
+func practice_summary():
+	var tip=TIPS[g.practice]
+	if g.practice in [7,8] and g.tunnels_cleared>0: tip="隧道连续切轨完成    /    3 OF 3"
+	elif g.practice==7: tip="港城高架 %s    /    极光线 %s    /    跳环 %d OF 3"%["已达" if g.city_taken else "—","已达" if g.aurora_taken else "—",g.rings_hit]
+	elif g.practice==8: tip="跨海大桥 %s    /    飞跃回主线 %d"%["已达" if g.bridge_taken else "—",g.transfers]
+	if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
+	if g.practice==6 and g.wind_taken: tip="风切空廊   /   风旗 %d OF 3   /   弹射 %d   /   蹬墙接轨 %d"%[g.wind_flags,g.ride.vaults,g.ride.wall_catches]
+	if g.practice==5:
+		var e=g.ride.exit_error
+		var timing="未完成出弯" if absf(e)>80 or g.ride.last_exit_ms==9999 else "出弯 %+d ms"%g.ride.last_exit_ms
+		if g.ride.counters>0: timing="反打  "+timing
+		tip=timing+"   /   磨轨 %.2f s   /   居中 %d%%   /   弹射 %d"%[g.ride.rail_total,roundi(g.ride.rail_gold/maxf(.001,g.ride.rail_total)*100),g.ride.vaults]
+	return tip
+
+func back_tab():
+	slab(49,43,158,57,navy)
+	label(132,81,"<   主界面",22,mint,true)
+
+func finish_panel():
+	var x=w*.5
+	var y=(h-720)*.5
+	var grade=g.ride.style
+	var accent=mint if g.practice else lemon
+	draw_rect(Rect2(0,0,w,h),Color("09122abf"))
+	back_tab()
+	var title="练习完成   /   "+NAMES[g.practice] if g.practice else "温泉秘境" if g.route==4 else "海风环线"
+	label(x,y+78,title,32,Color.WHITE,true,7)
+	slab(x-503,y+123,1006,385,pink)
+	slab(x-511,y+114,1006,385,navy)
+	slab(x-501,y+123,695,203,accent)
+	slab(x+204,y+123,281,203,Color("192449"))
+	checker(x-449,y+150,8,12,navy)
+	label(x-330,y+173,"FINISH    /    %d M"%int(g.s),22,navy)
+	label(x-455,y+270,"%07d"%g.score,105 if g.score<10000000 else 86,navy)
+	var record="最佳连招   ×%d"%g.trick_best if g.practice else "NEW RECORD !" if g.new_record else "BEST   %07d"%g.best
+	label(x-442,y+308,record,22,navy)
+	label(x+352,y+166,"BEST STYLE",21,mint,true)
+	label(x+352,y+264,grade.RANKS[grade.peak],80 if grade.peak>=5 else 96,lemon,true,8)
+	label(x+352,y+305,"连段   %d"%grade.best_line,20,Color.WHITE,true)
+	var stats=["%.2f s"%g.elapsed,str(g.peak),str(g.spins),str(g.ride.perfects),str(g.hits)]
+	for i in 5:
+		var cx=x-391+i*194
+		if i>0: slab(cx-101,y+351,2,54,Color("344773"))
+		label(cx,y+379,stats[i],30,pink if i==4 and g.hits else Color.WHITE,true)
+		label(cx,y+410,["用时","最高连击","转体","完美出弯","碰撞"][i],18,mint,true)
+	draw_dashed_line(Vector2(x-480,y+430),Vector2(x+477,y+430),Color("485679"),2,10)
+	if g.practice:
+		label(x,y+473,practice_summary(),21,Color.WHITE,true)
+	else:
+		for i in 3:
+			var done=[g.sea_done,g.sky_done,g.route==4 or (g.rings_hit==3 and g.bridge_taken)][i]
+			var name_text=["跨海支线","虹光线","温泉秘境" if g.route==4 else "三环过桥"][i]
+			label(x-301+i*301,y+473,name_text+("   GET" if done else "   --"),22,mint if done else Color("bbc4d9"),true)
+	for retry in [false,true]:
+		var button=result_button(retry)
+		var p=button.position
+		slab(p.x+4,p.y+6,384,79,navy)
+		slab(p.x,p.y,384,79,lemon if retry else mint)
+		var text="再来一趟    >>" if retry else "下一段    "+NAMES[next_practice()] if next_practice()!=0 else "分段练习    >"
+		label(button.get_center().x,p.y+51,text,30 if retry else 24,navy,true)
+
+func pause_panel():
+	draw_rect(Rect2(0,0,w,h),Color("080e27ad"))
+	var x=w*.5
+	back_tab()
+	route_map()
+	label(x,131,"暂停   /   "+NAMES[g.practice],26,mint,true,6)
+	label(x-4,265,"PAUSED",121,pink,true,15)
+	label(x,257,"PAUSED",121,Color.WHITE,true,12)
+	slab(x-235,296,470,59,navy)
+	label(x,335,"%04d M      /      %07d PTS"%[int(g.s),g.score],26,lemon,true)
+	for i in 4:
+		var cx=x-330+220*i
+		var on=[g.quiet,g.calm,g.eco,false][i]
+		slab(cx-102,400,195,92,mint if on else navy)
+		label(cx,438,["静音","减弱动效","省电模式","重新发车"][i],25,navy if on else Color.WHITE,true)
+		label(cx,475,("30 FPS" if on else "60 FPS") if i==2 else ("RESTART" if i==3 else ("ON" if on else "OFF")),20,navy if on else lemon,true)
+	slab(x-178,h-179,364,84,navy)
+	slab(x-185,h-187,364,84,lemon)
+	label(x,h-132,"继续行驶   >>",34,navy,true)
+	label(x,h-45,"青区松漂移    /    磨轨左右调平衡    /    滑动跳跃键做特技",22,Color.WHITE,true,7)
 
 func _draw():
 	w=get_viewport_rect().size.x
 	h=get_viewport_rect().size.y
-	if g.state==g.State.HOME:
-		front()
-		return
-	if g.state!=g.State.RUNNING:
-		draw_rect(Rect2(0,0,w,h),Color("34133666"))
-		var x=w*.5
-		slab(56,52,143,52,navy)
-		label(130,87,"<   主界面",22,mint,true)
-		slab(x-202,113,404,41,pink)
-		label(x,143,("练习   /   "+NAMES[g.practice]) if g.practice else ("ROUTE   %d / 3     •     %d M"%[g.stars,int(g.s)] if g.state==g.State.FINISHED else "01   /   SHIO BAY     •     5.184 KM"),22,Color.WHITE,true)
-		if g.state==g.State.FINISHED:
-			var grade=g.ride.style
-			slab(x+289,171,182,119,navy)
-			label(x+382,198,"BEST STYLE",17,mint,true)
-			label(x+382,252,grade.RANKS[grade.peak],48,lemon,true)
-			label(x+382,277,"连段  %d"%grade.best_line,16,Color.WHITE,true)
-		var title=["TIDAL RUSH","","PAUSED","ONSEN" if g.route==4 else "FINISH"][g.state]
-		label(x,303,title,139,lemon,true,26)
-		label(x,301,title,139,Color.WHITE,true,15)
-		if g.state==g.State.PAUSED:
-			route_map()
-			for i in 4:
-				var cx=x-330+220*i
-				var on=[g.quiet,g.calm,g.eco,false][i]
-				slab(cx-102,400,195,92,mint if on else navy)
-				label(cx,438,["静音","减弱晃动","省电模式","重新发车"][i],25,navy if on else Color.WHITE,true)
-				label(cx,475,("30 FPS" if on else "60 FPS") if i==2 else ("RESTART" if i==3 else ("ON" if on else "OFF")),20,navy if on else lemon,true)
-		elif g.state==g.State.FINISHED:
-			slab(x-413,414,818,73,navy)
-			for i in 5:
-				var cx=x-320+i*160
-				label(cx,445,["%.2f s"%g.elapsed,str(g.peak),str(g.spins),str(g.ride.perfects),str(g.hits)][i],25,lemon,true)
-				label(cx,474,["用时","最高连击","转体","完美出弯","碰撞"][i],18,Color.WHITE,true)
-		else:
-			label(x,462,"环线目标   /   跨海支线     虹光空轨     温泉或三环过桥",27,Color.WHITE,true,8)
-		slab(x-270,332,540,62,navy)
-		label(x,375,("练习得分  %07d    /    LINK  %d"%[g.score,g.trick_best] if g.practice and g.state==g.State.FINISHED else "潮 汐 快 线    //    海 风 高 架" if g.state!=g.State.FINISHED else "%07d    /    BEST  %07d"%[g.score,g.best]),29,mint,true)
-		slab(x-178,h-179,364,84,navy)
-		slab(x-185,h-187,364,84,lemon)
-		label(x,h-132,["点击发车   >>","","继续行驶   >>","再来一趟   >>"][g.state],34,navy,true)
-		if g.state==g.State.FINISHED and g.practice:
-			var tip=TIPS[g.practice]
-			if g.practice in [7,8] and g.tunnels_cleared>0: tip="隧道连续切轨完成    /    3 OF 3"
-			elif g.practice==7: tip="港城高架 %s    /    极光线 %s    /    跳环 %d OF 3"%["已达" if g.city_taken else "—","已达" if g.aurora_taken else "—",g.rings_hit]
-			elif g.practice==8: tip="跨海大桥 %s    /    飞跃回主线 %d"%["已达" if g.bridge_taken else "—",g.transfers]
-			if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
-			if g.practice==6 and g.wind_taken: tip="风切空廊   /   风旗 %d OF 3   /   弹射 %d   /   蹬墙接轨 %d"%[g.wind_flags,g.ride.vaults,g.ride.wall_catches]
-			if g.practice==5:
-				var e=g.ride.exit_error
-				var timing="未完成出弯" if absf(e)>80 or g.ride.last_exit_ms==9999 else "出弯 %+d ms"%g.ride.last_exit_ms
-				if g.ride.counters>0: timing="反打  "+timing
-				tip=timing+"   /   磨轨 %.2f s   /   居中 %d%%   /   弹射 %d"%[g.ride.rail_total,roundi(g.ride.rail_gold/maxf(.001,g.ride.rail_total)*100),g.ride.vaults]
-			label(x,h-45,tip,23,mint,true,6)
-		elif g.state==g.State.FINISHED:
-			for i in 3:
-				var done=[g.sea_done,g.sky_done,g.route==4 or (g.rings_hit==3 and g.bridge_taken)][i]
-				label(x-243+i*243,h-45,["跨海支线","虹光线","温泉秘境" if g.route==4 else "三环过桥"][i]+("   GET" if done else "   --"),22,mint if done else Color.WHITE,true,6)
-		else:
-			label(x,h-45,"青区松漂移    /    磨轨左右调平衡    /    滑动跳跃键做特技",22,Color.WHITE,true,7)
-		return
-	race_hud()
+	match g.state:
+		g.State.HOME: front()
+		g.State.PAUSED: pause_panel()
+		g.State.FINISHED: finish_panel()
+		g.State.RUNNING: race_hud()
 
 const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙","港城三层立交","跨海大桥"]
 const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨","左轨上高架，特技落地后右跳","右轨上桥，交叉处向右跳回主线"]
@@ -556,60 +621,70 @@ func weather_switch():
 	for i in 5: slab(x+79+i*25,y+49,19,6,tint if i==mode else Color("40485e"))
 	label(x+236,y+49,">",32,tint,true)
 
+func checker(x,y,n,size_px,tint):
+	for i in n:
+		draw_rect(Rect2(x+i*size_px,y+(i%2)*size_px,size_px,size_px),tint)
+
+func practice_menu():
+	draw_rect(Rect2(0,0,w,h),Color("070c21df"))
+	var x=w*.5-557
+	var y=(h-720)*.5
+	slab(x,y+44,143,56,mint)
+	label(x+75,y+81,"<   返回",23,navy,true)
+	label(x+185,y+89,"分段练习",43,Color.WHITE)
+	label(x+403,y+86,"TRAINING   /   %02d"%PRACTICE_ORDER.size(),20,lemon)
+	checker(x+980,y+55,10,13,mint)
+	for j in PRACTICE_ORDER.size():
+		var i=PRACTICE_ORDER[j]
+		var p=practice_card(j).position
+		var tone=mint if j<4 else lemon
+		slab(p.x+4,p.y+7,528,101,tone)
+		slab(p.x,p.y,528,101,navy)
+		slab(p.x+5,p.y+5,88,91,tone)
+		label(p.x+55,p.y+66,"%02d"%(j+1),40,navy,true)
+		label(p.x+119,p.y+43,NAMES[i],28,Color.WHITE)
+		label(p.x+119,p.y+77,TIPS[i],18,tone)
+		label(p.x+471,p.y+40,"%d M"%(g.LIMITS[i]-g.STAGES[i]),17,Color("b4c6e6"),true)
+	label(w*.5,y+684,"练习成绩不计入环线纪录",21,Color.WHITE,true,5)
+
 func front():
+	if g.mode_select:
+		practice_menu()
+		return
 	var dx=maxf(0,w-1280)*.22+72
-	var edge=dx+(550 if g.mode_select else 397)
+	var edge=dx+397
 	for trim in [[24,navy],[18,lemon],[9,pink],[0,navy]]:
 		var x=edge+trim[0]
 		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(x+98,0),Vector2(x-65,h),Vector2(0,h)]),trim[1])
-	for i in 8:
-		slab(dx+315+i*14,18,7,33,pink if i%3==0 else mint)
-	if not g.mode_select: weather_switch()
-	if g.mode_select:
-		draw_rect(Rect2(0,0,w,h),Color("06153362"))
-		slab(dx-16,63,92,47,mint)
-		label(dx+34,95,"返回",22,navy,true)
-		label(dx+114,103,"分段练习",37,Color.WHITE)
-		for j in 6:
-			var i=[5,1,2,3,4,6][j]
-			var y=134+j*85
-			slab(dx-13,y+5,555,76,pink if j>0 else mint)
-			slab(dx-19,y,555,76,navy)
-			label(dx+9,y+59,"0%d"%(j+1),42,lemon)
-			label(dx+106,y+35,NAMES[i],27,Color.WHITE)
-			label(dx+106,y+63,TIPS[i],19,mint)
-			label(dx+505,y+55,">",28,lemon,true)
-		for j in 2:
-			var y=135+j*113
-			slab(dx+580,y+6,464,96,mint if j==0 else lemon)
-			slab(dx+574,y,464,96,navy)
-			label(dx+596,y+42,"0%d    "%(j+7)+NAMES[j+7],26,lemon)
-			label(dx+596,y+76,TIPS[j+7],19,Color.WHITE)
-		label(dx,678,"练习成绩不计入环线纪录",20,Color.WHITE,false,4)
-		return
+	weather_switch()
 	var u=g.updates
 	slab(w-351,38,299,64,lemon if u.available else navy)
 	label(w-195,79,u.caption(),22,navy if u.available else mint,true)
 	if u.available:
 		slab(w-351,105,299,43,navy)
 		label(w-195,134,"Android  /  %.1f MB"%(u.apk_bytes/1048576.0),18,Color.WHITE,true)
-	label(dx+6,93,"SHIO BAY    /    01      +      5.184 KM",19,mint)
-	slab(dx+4,113,64,6,pink)
-	slab(dx+78,113,193,6,Color("345582"))
+	var dy=(h-720)*.5
+	checker(dx+3,dy+47,8,12,mint)
+	label(dx+122,dy+68,"SHIO BAY    /    5.184 KM",19,Color.WHITE)
 	for i in 2:
 		var x=dx+25*i
-		var y=242+105*i
+		var y=dy+206+110*i
 		var word=["TIDAL","RUSH"][i]
-		label(x-3,y+9,word,139,pink,false,8)
+		label(x-4,y+10,word,139,pink,false,8)
 		label(x,y,word,139,Color.WHITE if i==0 else lemon,false,7)
-	label(dx+24,411,"潮  汐  快  线",37,Color.WHITE,false,4)
-	slab(dx-7,478,340,83,pink)
-	slab(dx-14,470,340,83,lemon)
-	label(dx+20,524,"环线发车",32,navy)
-	label(dx+277+sin(g.tick*5)*5,524,">>",32,navy,true)
-	slab(dx-14,577,281,64,Color("132653"))
-	label(dx+17,618,"分段练习    /    05",24,mint)
-	label(dx,680,"BEST     %07d"%g.best,18,Color.WHITE,false,4)
+	slab(dx+14,dy+350,247,51,mint)
+	label(dx+142,dy+386,"潮  汐  快  线",31,navy,true)
+	for i in 4: slab(dx+271+i*17,dy+350,8,51,pink if i==3 else mint)
+	label(dx+8,dy+445,"BEST   /   %07d"%g.best,22,Color.WHITE)
+	slab(dx-7,dy+478,340,83,pink)
+	slab(dx-14,dy+470,340,83,lemon)
+	label(dx+20,dy+524,"环线发车",33,navy)
+	var nudge=0 if g.calm else sin(g.tick*5)*5
+	label(dx+278+nudge,dy+524,">>",32,navy,true)
+	slab(dx-14,dy+575,340,73,Color("172445"))
+	slab(dx-14,dy+575,7,73,mint)
+	label(dx+17,dy+622,"分段练习",27,Color.WHITE)
+	label(dx+269,dy+620,"%02d  >"%PRACTICE_ORDER.size(),24,mint,true)
 
 func landing_guide():
 	if g.air<=0 or g.state!=g.State.RUNNING: return

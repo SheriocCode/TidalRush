@@ -104,7 +104,7 @@ func check():
 	assert(g.grind and g.ride.rail_pending and g.ride.rail_dir==1)
 	g.go_home()
 	tap(1,Vector2(191,606))
-	tap(1,Vector2(285,591))
+	tap(1,Vector2(780,311))
 	assert(g.practice==6 and g.s==2080)
 	g.advance_to(2216)
 	tap(1,g.hud.pad()-Vector2(86,0))
@@ -125,7 +125,7 @@ func check():
 	for j in 2:
 		g.go_home()
 		tap(1,Vector2(191,606))
-		tap(1,Vector2(760,180+j*113))
+		tap(1,Vector2(760,436+j*127))
 		assert(g.practice==7+j and g.state==g.State.RUNNING)
 	check_controls(b)
 	g.scenario(552)
