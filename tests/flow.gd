@@ -255,6 +255,7 @@ func run():
 	assert(game.ride.landing_tap==0)
 	print("LANDING PASS")
 	check_style()
+	check_camera()
 	print("FLOW PASS")
 	quit()
 
@@ -309,3 +310,52 @@ func check_style():
 		game.advance_to(entry+82)
 		assert(game.tunnel_hits==3 and game.tunnels_cleared==1 and game.boost>0)
 	print("STYLE AND CROSSOVER PASS")
+
+func check_camera():
+	game.calm=false
+	game.eco=false
+	for reverse in [false,true]:
+		game.scenario(480)
+		game.height=4
+		game.vy=11
+		game.air=.85
+		game.ride.roll=.21
+		game.ride.switch_stance=reverse
+		game.ride.aerial(game,3)
+		game.spin_left=.00001
+		game.update_view(1)
+		var before=game.train.basis
+		var view=game.cam.transform
+		game.spin_left=0
+		game.ride.tick_air(game)
+		game.update_view(1)
+		assert(game.ride.switch_stance!=reverse)
+		assert(before.x.dot(game.train.basis.x)>.9999 and before.z.dot(game.train.basis.z)>.9999)
+		assert(view.basis.z.dot(game.cam.basis.z)>.9999)
+	var load_at_peak=0.0
+	var length_at_speed=0.0
+	for hz in [30,60,120]:
+		game.scenario(460)
+		game.ride.rebound=1.8
+		for i in int(hz/10): game.ride.step(game,1.0/hz)
+		if hz==30: load_at_peak=game.ride.compress
+		assert(load_at_peak>.02 and absf(load_at_peak-game.ride.compress)<.0001)
+		game.boost=1
+		game.speed=55
+		game.ride.launch=1
+		game.update_view(1)
+		for i in int(hz/2):
+			game.s+=55.0/hz
+			game.update_view(1.0/hz)
+		assert(game.trails.count==game.trails.COUNT)
+		var path=game.trails.left
+		var index=game.trails.head
+		var span=path[index].distance_to(path[(index+1)%path.size()])
+		if hz==30: length_at_speed=span
+		assert(span>7 and absf(span-length_at_speed)<.05)
+		assert(game.chase.focus.x>=.34 and game.chase.focus.x<=.66)
+		assert(game.cam.fov>58 and game.cam.fov<=68)
+	game.calm=true
+	game.update_view(1)
+	assert(game.chase.surge==0 and game.chase.bend==0 and game.cam.fov<54.1)
+	print("CHASE PASS")

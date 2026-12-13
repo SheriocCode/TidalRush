@@ -45,6 +45,7 @@ var pitch_load=0.0
 var continuous_points=0.0
 var cross_request=false
 var compress=0.0
+var contact_speed=0.0
 var rebound=0.0
 var last_speed=31.0
 var roll=0.0
@@ -279,8 +280,15 @@ func step(g,dt):
 	var target_pitch=acceleration*.00086 if grounded else 0.0
 	if g.manual: target_pitch+=(-.16 if nose else .16)
 	pitch_load=lerpf(pitch_load,target_pitch,1-exp(-dt*13))
-	rebound+=(-compress*235-rebound*20)*dt
-	compress=clampf(compress+rebound*dt,-.085,.15)
+	# Exact damped spring (decay 10, angular frequency sqrt(135)).
+	var omega=11.61895
+	var a=compress
+	var b=(rebound+10*a)/omega
+	var c=cos(omega*dt)
+	var sn=sin(omega*dt)
+	var decay=exp(-10*dt)
+	compress=decay*(a*c+b*sn)
+	rebound=decay*omega*(b*c-a*sn)-10*compress
 	var aim=0.0
 	if g.grind: aim=g.balance*.34
 	elif g.wall: aim=.98*g.Track.flank(g.s)
@@ -422,7 +430,8 @@ func touchdown(g,level):
 	return up/31.0+(v+sqrt(v*v+2*acc*(apex-level)))/acc
 
 func land(g):
-	rebound=1.9 if g.pounding else .7 if g.grind or g.wall else 1.35
+	rebound=2.35 if g.pounding else clampf(contact_speed*.091,.45,1.88)
+	if g.grind or g.wall: rebound*=.60
 	var surface="wall" if g.wall else "wire" if g.grind and g.wire else "pipe" if g.grind else "road"
 	var linked=takeoff_surface!="" and surface!="road" and (takeoff_surface!=surface or wall_return)
 	takeoff_surface=""
@@ -448,6 +457,7 @@ func land(g):
 			elif tapped and (deck or error<.55) and absf(slide_v)<6:
 				landing_grade="perfect"
 				clean_landings+=1
+				rebound*=.58
 				g.reward("PERFECT LAND",340)
 				g.speed=minf(62,g.speed+3)
 				g.boost=maxf(g.boost,.32)

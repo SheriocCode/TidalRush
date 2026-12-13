@@ -13,6 +13,8 @@ var hud=preload("res://src/ui/hud.gd").new()
 var audio=preload("res://src/audio/train_audio.gd").new()
 var trails=preload("res://src/visuals/rail_trails.gd").new()
 var coast_life=preload("res://src/visuals/coast_life.gd").new()
+const Chase=preload("res://src/visuals/chase.gd")
+var chase=Chase.new()
 var camera_lift=0.0
 var camera_side=0.0
 var camera_bank=0.0
@@ -285,6 +287,7 @@ func persist():
 func start():
 	burst_time=0
 	trails.reset()
+	chase=Chase.new()
 	camera_lift=0.0
 	camera_lead=Vector3.ZERO
 	camera_bank=0.0
@@ -838,6 +841,7 @@ func update_air(dt):
 			guard=.44
 			reward("SKY LINK",650)
 		if not grind and not wall: height=0
+		ride.contact_speed=maxf(0,-vy)
 		air=0
 		vy=0
 		landing=.22
@@ -1182,6 +1186,7 @@ func update_view(dt):
 	var bank=ride.roll
 	var tilt=asin(tangent.y)-ride.air_trim*.14+clampf(vy*.011,-.21,.22)+ride.pitch_load
 	var turn=ride.rail_rot
+	var half_turn=0.0
 	if spin_left>0:
 		var p=1-spin_left/spin_duration
 		var angle=TAU*(p-sin(TAU*p)*.095)*roll_sign
@@ -1189,12 +1194,14 @@ func update_view(dt):
 			0: turn+=angle
 			1: bank+=angle
 			2: tilt+=angle
-			3: turn+=angle*.5
+			3: half_turn=angle*.5
 	var suspension=absf(ride.roll)*.22+hop-jump_squat-settle
 	if manual: suspension+=absf(ride.pitch_load)*2.76
 	var pivot=Vector3.UP*1.52
 	train.rotation=Vector3(tilt,yaw+yaw_offset+turn,bank)
-	if ride.switch_stance: train.rotate_object_local(Vector3.UP,PI)
+	# Fold the final half turn into the stance in exactly the same local frame.
+	if ride.switch_stance or half_turn!=0:
+		train.rotate_object_local(Vector3.UP,half_turn+(PI if ride.switch_stance else 0.0))
 	var right=tangent.cross(Vector3.UP).normalized()
 	var transfer=rail_destination() if grind else rail_shift
 	var extent=cab_extent(right)
@@ -1239,11 +1246,14 @@ func update_view(dt):
 		pitch=-5.84-minf(height*.19,4.2)*blend
 	# Dampen the height change as a pipe, wire or wall lets go.
 	camera_lift=lerpf(camera_lift,follow,1-exp(-dt*(9 if calm else 15)))
-	var pace=smoothstep(32.0,58.0,speed)
+	var road_target=Track.point(s+clampf(speed*.79,26,47),route)
+	var road=(road_target-Track.point(s,route)).normalized()
+	chase.sample(self,dt,tangent,right,road)
+	var pace=chase.pace
 	var target_side=(side+transfer)*(1.0 if dropping else .82)
 	camera_side=lerpf(camera_side,target_side,1-exp(-dt*(24 if calm else 13)))
 	camera_side=clampf(camera_side,target_side-.85,target_side+.85)
-	var eye=Track.point(s,route,camera_side+shake,7.05+camera_lift-settle*(0 if calm else 2.1))
+	var eye=Track.point(s,route,camera_side+shake,7.05+camera_lift-chase.impact*1.75)
 	var angle=absf(drift)
 	var lookahead=18.0+pace*11.0
 	if not calm: lookahead+=minf(9,height*.85)+angle*4
@@ -1255,16 +1265,18 @@ func update_view(dt):
 		lead=lead.lerp(horizon.normalized(),.24*pace+.15*angle).normalized()
 	if camera_lead==Vector3.ZERO or dt>=.5: camera_lead=lead
 	camera_lead=camera_lead.lerp(lead,1-exp(-dt*12)).normalized()
-	var kick=0.0 if calm else ride.launch
-	var arm=13.65+angle*1.15+kick*.8
+	var kick=chase.surge
+	var arm=13.65+angle*1.15+kick*.84-chase.load_in*.34
 	if not calm: arm+=minf(1.7,height*.15)
 	if not calm: arm-=pace*.64
 	cam.position=eye-tangent*arm+right*(.28 if calm else 1.0)*ride.camera_shift
 	cam.position.y-=angle*.64+kick*.34
+	cam.position-=right*chase.bend*.46
 	if not calm: cam.position.y-=pace*.32
 	var preview=5.0 if calm else 6.5+pace*2.0
 	var look=eye+camera_lead*preview+tangent*(14.0-preview)+Vector3.UP*(pitch-angle*.55)-right*((side+transfer)*.27+ride.camera_shift*.28)
-	if burst_time>.31 and not calm:
+	look+=right*chase.bend*.88
+	if burst_time>.31 and not calm and burst_title in ["IMPACT","SMASH!","BREAK!"]:
 		var t=.48-burst_time
 		cam.position+=right*sin(t*112.0)*.15*(1.0-t/.17)
 	cam.look_at(look)
@@ -1273,9 +1285,11 @@ func update_view(dt):
 	if not calm: cam.rotation.z+=camera_bank+shake*.16
 	var view_run=Track.section(s,55)
 	var wide=0.0 if view_run.is_empty() else smoothstep(view_run[0]-55,view_run[0],s)*(1.0-smoothstep(view_run[1],view_run[1]+40,s))
-	var lens=51.0+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
+	var lens=51.0+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*5.4-chase.load_in*2.2
 	if dropping: lens=maxf(lens,59)
-	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))
+	var lens_goal=clampf(lens,50,54) if calm else clampf(lens,48,68)
+	cam.fov=lerpf(cam.fov,lens_goal,1-exp(-dt*(13 if kick>.45 else 8)))
+	if not calm: chase.project_road(cam,road_target,dt)
 	# Only sub-pixel detail is culled by race distance. Let the frustum handle
 	# road, wall, buildings, landmarks and every available branch.
 	var cell=floori(s/Track.CHUNK_LENGTH)

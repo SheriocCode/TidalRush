@@ -10,6 +10,8 @@ var right=PackedVector3Array()
 var head=0
 var count=0
 var clock=0.0
+var last_a=Vector3.ZERO
+var last_b=Vector3.ZERO
 
 func _init():
 	left.resize(COUNT)
@@ -49,22 +51,35 @@ func follow(g,dt):
 	origin-=tangent*2.8
 	var a=origin-lateral*1.17
 	var b=origin+lateral*1.17
-	if count and a.distance_squared_to(left[head])>64: reset()
-	clock+=dt
-	if count==0 or clock>=INTERVAL:
-		head=(head+1)%COUNT
-		count=mini(COUNT,count+1)
-		clock=fmod(clock,INTERVAL)
-	left[head]=a
-	right[head]=b
+	if count and (dt>.12 or a.distance_squared_to(last_a)>64): reset()
+	# Fixed 45 Hz samples plus one live tip, even on 30 Hz displays.
+	if count==0:
+		count=1
+		left[head]=a
+		right[head]=b
+	else:
+		var next=INTERVAL-clock
+		while next<=dt+.000001:
+			var u=clampf(next/maxf(.000001,dt),0,1)
+			head=(head+1)%COUNT
+			count=mini(COUNT,count+1)
+			left[head]=last_a.lerp(a,u)
+			right[head]=last_b.lerp(b,u)
+			next+=INTERVAL
+		clock=maxf(0,INTERVAL+dt-next)
+	last_a=a
+	last_b=b
 	if count<2: return
 	var tint=Color("ff51ab") if g.ride.style.rank>=5 else Color("50fff1") if g.boost>0 or g.grind or g.wall else Color("ffb52d")
 	ribbon.clear_surfaces()
-	for path in [left,right]:
+	for side_index in 2:
+		var path=left if side_index==0 else right
+		var tip=a if side_index==0 else b
 		ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for i in count:
-			var p=path[(head-i+COUNT)%COUNT]
-			var strength=(1.0-float(i)/(count-1))*minf(1.0,intensity)
+		for i in range(-1 if clock>.00001 else 0,count):
+			var p=tip if i<0 else path[(head-i+COUNT)%COUNT]
+			var age=0.0 if i<0 else float(i)+clock/INTERVAL
+			var strength=(1.0-age/(count-1+clock/INTERVAL))*minf(1.0,intensity)
 			var width=Vector3.UP*(.017+strength*.116)
 			var color=tint.lerp(Color.WHITE,strength*.68)
 			color.a=strength*.9

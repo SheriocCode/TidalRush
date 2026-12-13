@@ -241,14 +241,18 @@ func meter():
 func streaks():
 	if g.calm: return
 	var r=g.ride
-	if g.boost>0 or g.stun>0 or g.burst_time>.15:
-		var center=Vector2(w*.5,h*.42)
-		for i in (18 if g.eco else 36):
+	var rush=maxf(g.chase.surge,g.chase.pace*.66)
+	if g.stun>0 or g.burst_time>.15: rush=1.0
+	if rush>.14:
+		var center=g.chase.focus*Vector2(w,h)
+		var total=roundi(lerpf(9,36,rush))
+		for i in (ceili(total*.5) if g.eco else total):
 			var v=Vector2.from_angle(i*2.39996)
-			var extent=minf(w*.5/maxf(.001,absf(v.x)),(h-center.y if v.y>0 else center.y)/maxf(.001,absf(v.y)))
+			var extent=minf((w-center.x if v.x>0 else center.x)/maxf(.001,absf(v.x)),(h-center.y if v.y>0 else center.y)/maxf(.001,absf(v.y)))
 			var root=center+v*(extent+5)
 			var offset=v.orthogonal()*(3+i%6)
-			var tip=center+v*extent*(.63+fmod(i*.73+g.tick*1.86,.34))
+			var phase=fmod(i*.73+g.elapsed*1.86,1.0)
+			var tip=center+v*extent*(.98-(.10+.26*rush)*(1-phase))
 			draw_colored_polygon(PackedVector2Array([root-offset,tip,root+offset]),navy)
 			if i%3==0:
 				draw_colored_polygon(PackedVector2Array([root-offset*.65,tip.lerp(root,.19),root+offset*.65]),Color.WHITE)
