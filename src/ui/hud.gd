@@ -133,7 +133,8 @@ func controls():
 	label(brake.x,by+62,"点按落地" if land_now else "完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy,true)
 	var z=b[4]
 	var running=g.boost>0 and not air
-	var ready=not g.pounding and (air or (g.power>=35 and not running))
+	var charged=g.tour!=null and g.tour.ready() and not air and g.stun<=0
+	var ready=not g.pounding and (air or charged or (g.power>=35 and not running))
 	var fill=mint if running else pink if ready else Color("a3b1cf")
 	var rad=47 if g.pounding else 52
 	draw_circle(z+Vector2(1,5),63,navy)
@@ -145,6 +146,19 @@ func controls():
 		draw_line(z+threshold*52,z+threshold*62,lemon,4)
 	var mode="SLAM" if air else "RUSH" if running else "BOOST"
 	var detail="砸地" if air else "%.1f s"%g.boost if running else "%d%%"%int(g.power)
+	if g.tour!=null:
+		var tour=g.tour
+		slab(z.x-66,z.y-106,127,31,navy)
+		label(z.x,z.y-84,tour.CARDS[tour.cards[0]][0],17,mint,true)
+		for j in (1 if 11 in tour.cards else 2):
+			slab(z.x-54+j*55,z.y-74,104 if 11 in tour.cards else 49,7,lemon if j<tour.cells else navy)
+		if charged:
+			draw_circle(z,rad,lemon)
+			mode="超频"
+			detail="点按释放"
+		elif tour.remaining>0 and not air:
+			mode="MAX"
+			detail="%.1f s"%tour.remaining
 	label(z.x,z.y+4,mode,22,navy,true)
 	label(z.x,z.y+27,detail,17,navy,true)
 	draw_circle(b[5],34,navy)
@@ -440,7 +454,10 @@ func race_hud():
 		slab(53+i*18,101,11,7,(pink if i>=8 else mint) if active else Color("34425d"))
 	var section_name=g.Track.Layout.district_at(g.s) if g.route==0 else g.Track.Layout.TITLES[g.route]
 	label(52,137,section_name+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
-	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
+	if g.tour!=null:
+		var tour=g.tour
+		label(52,168,"%d/3  %s"%[tour.leg+1,"任务达成 +5000" if tour.accomplished(g) else tour.JOBS[g.practice]],17,mint,false,5)
+	elif g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
 	journal()
 	route_cue()
 	if g.s>=5184: district_hud()
@@ -522,6 +539,13 @@ func result_button(retry):
 	return Rect2(w*.5+(12 if retry else -412),(h-720)*.5+559,400,88)
 
 func hit(p):
+	if g.state==g.State.DRAFT:
+		if p.x<235 and p.y<140: return 10
+		for i in 2:
+			if tour_route(i).has_point(p): return 31+i
+		for i in 3:
+			if tour_card(i).has_point(p): return 33+i
+		return -2
 	if g.state==g.State.HOME:
 		var dx=maxf(0,w-1280)*.22+72
 		if g.mode_select:
@@ -531,6 +555,7 @@ func hit(p):
 			return -2
 		if Rect2(w-358,25,326,92).has_point(p): return 17
 		if Rect2(w-342,h-131,318,111).has_point(p): return 20
+		if tour_button().has_point(p): return 30
 		if Rect2(dx-36,565+(h-720)*.5,362,92).has_point(p): return 11
 		if Rect2(dx-36,453+(h-720)*.5,372,112).has_point(p) or p.x>dx+360: return 2
 		return -2
@@ -578,6 +603,9 @@ func result_distance():
 	return maxi(0,mini(int(g.s),end)-g.STAGES[g.practice])
 
 func finish_panel():
+	if g.tour!=null:
+		tour_result()
+		return
 	var x=w*.5
 	var y=(h-720)*.5
 	var grade=g.ride.style
@@ -646,6 +674,9 @@ func pause_panel():
 	slab(x-178,h-179,364,84,navy)
 	slab(x-185,h-187,364,84,lemon)
 	label(x,h-132,"继续行驶   >>",34,navy,true)
+	if g.tour!=null:
+		label(x,h-45,loadout()+"   /   重开仅重试本站",21,lemon,true,6)
+		return
 	label(x,h-45,"青区松漂移    /    磨轨左右调平衡    /    滑动跳跃键做特技",22,Color.WHITE,true,7)
 
 func _draw():
@@ -653,6 +684,7 @@ func _draw():
 	h=get_viewport_rect().size.y
 	match g.state:
 		g.State.HOME: front()
+		g.State.DRAFT: draft()
 		g.State.PAUSED: pause_panel()
 		g.State.FINISHED: finish_panel()
 		g.State.RUNNING: race_hud()
@@ -724,6 +756,10 @@ func front():
 		var x=edge+trim[0]
 		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(x+98,0),Vector2(x-65,h),Vector2(0,h)]),trim[1])
 	weather_switch()
+	var tab=tour_button().position
+	slab(tab.x+6,tab.y+6,264,73,navy)
+	slab(tab.x,tab.y,264,73,mint)
+	label(tab.x+25,tab.y+46,"特急远征    3 RUN",26,navy)
 	var u=g.updates
 	slab(w-351,38,299,64,lemon if u.available else navy)
 	label(w-195,79,u.caption(),22,navy if u.available else mint,true)
@@ -812,3 +848,74 @@ func rail_approach(seconds):
 		draw_polyline(arrow,tint,4,true)
 	var caption="左转 180°" if dir<0 else "右转 180°" if dir>0 else "横划接转体" if ready else "准备接轨"
 	label(mid.x,mid.y-16,caption,20,tint,true,5)
+
+func tour_button():
+	return Rect2(maxf(0,w-1280)*.22+450,(h-720)*.5+575,276,75)
+
+func tour_route(i):
+	return Rect2(w*.5-530+i*540,(h-720)*.5+153,518,107)
+
+func tour_card(i):
+	return Rect2(w*.5-530+i*360,(h-720)*.5+326,338,254)
+
+func loadout():
+	var names=[]
+	for id in g.tour.cards: names.append(g.tour.CARDS[id][0])
+	return "   +   ".join(names)
+
+func draft():
+	var r=g.tour
+	var x=w*.5
+	var y=(h-720)*.5
+	draw_rect(Rect2(0,0,w,h),navy)
+	for i in 12: slab(x-705+i*137,y+10,66,8,pink if i%3==0 else mint)
+	back_tab()
+	label(x,y+79,"特急远征   /   0%d  —  03"%(r.leg+1),40,lemon,true)
+	label(x,y+124,"选一条线路   ·   完成沿线任务另得 5000 分",22,Color.WHITE,true)
+	for i in 2:
+		var p=tour_route(i).position
+		var k=r.LEGS[r.leg][i]
+		var tint=navy if i==r.side else Color.WHITE
+		slab(p.x,p.y,506,107,mint if i==r.side else Color("233054"))
+		label(p.x+32,p.y+43,("▶   " if i==r.side else "")+NAMES[k],30,tint)
+		label(p.x+32,p.y+81,r.JOBS[k],22,tint)
+		label(p.x+438,p.y+43,"%d M"%(g.LIMITS[k]-g.STAGES[k]),17,tint,true)
+	label(x,y+302,["01   充能","02   续航","03   爆发"][r.leg]+"    /    点选一张车票，立即发车",24,Color.WHITE,true)
+	for i in 3:
+		var p=tour_card(i).position
+		var c=r.CARDS[r.offers[i]]
+		var tone=[lemon,mint,pink][i]
+		slab(p.x+6,p.y+7,321,250,tone)
+		slab(p.x,p.y,321,248,Color("fff6df"))
+		slab(p.x,p.y,321,72,tone)
+		label(p.x+31,p.y+48,c[0],32,navy)
+		label(p.x+276,p.y+45,"0%d"%(i+1),22,navy,true)
+		label(p.x+28,p.y+119,c[1],22,navy)
+		label(p.x+28,p.y+156,c[2],21,navy)
+		draw_dashed_line(p+Vector2(13,181),p+Vector2(315,181),navy,2,9)
+		label(p.x+28,p.y+224,"装配发车       >>>",23,navy)
+	label(x,y+631,"电量满格后，落地按 BOOST 超频   /   不消耗普通能量" if r.leg==0 else loadout()+"     ·     上站 +%d"%r.results[-1][1],22,mint,true)
+	label(x,y+678,"车次  #%d       /       累计  %07d       /       最佳  %07d"%[r.ticket,r.total,g.tour_best],19,Color.WHITE,true)
+
+func tour_result():
+	var r=g.tour
+	var x=w*.5
+	var y=(h-720)*.5
+	draw_rect(Rect2(0,0,w,h),Color("080916ed"))
+	back_tab()
+	label(x,y+88,"特急到站    /    #%d"%r.ticket,32,mint,true)
+	label(x,y+187,"%07d"%r.total,94,lemon,true)
+	label(x,y+227,loadout(),23,Color.WHITE,true)
+	for i in 3:
+		var a=r.results[i]
+		var cy=y+286+i*73
+		slab(x-441,cy-37,874,62,Color("233054"))
+		label(x-411,cy+5,NAMES[a[0]],24,Color.WHITE)
+		label(x-125,cy+5,"任务 +5000" if a[2] else "自由通过",20,mint if a[2] else Color.WHITE,true)
+		label(x+74,cy+5,"超频 ×%d"%a[3],21,lemon,true)
+		label(x+307,cy+5,"%07d"%a[1],26,Color.WHITE,true)
+	label(x,y+510,("新纪录    " if g.new_record else "远征最佳    ")+str(g.tour_best),24,pink,true)
+	for fresh in [false,true]:
+		var b=result_button(fresh)
+		slab(b.position.x,b.position.y,388,83,lemon if fresh else mint)
+		label(b.get_center().x,b.position.y+53,"新车次   >>" if fresh else "同一车次再战",28,navy,true)

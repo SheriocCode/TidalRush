@@ -553,6 +553,7 @@ func land(g):
 	air_trim=0
 	if moves.size()>0 and g.stun<=0:
 		g.spins+=moves.size()
+		if g.tour!=null: g.tour.landed(g,moves.size())
 		var unique={}
 		for m in moves: unique[m]=true
 		best_line=maxi(best_line,moves.size())
@@ -619,6 +620,7 @@ func propulsion(g,dt):
 		var slope=(g.Track.elevation(g.s+2)-g.Track.elevation(g.s-2))*.25
 		base+=clampf(-slope*48,-5,9)
 	if g.stun>0: g.speed=move_toward(g.speed,16,dt*52)
+	elif g.tour!=null and g.tour.remaining>0: g.speed=move_toward(g.speed,70 if 8 in g.tour.cards else 64,dt*64)
 	elif g.boost>0: g.speed=move_toward(g.speed,56+launch*4,dt*48)
 	elif g.grind or g.wall: g.speed=move_toward(g.speed,45 if g.sweet or g.wall else 36,dt*8)
 	elif braking:

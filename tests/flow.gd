@@ -272,8 +272,77 @@ func run():
 	check_hud()
 	check_highlands()
 	check_phrases()
+	check_expedition()
 	print("FLOW PASS")
 	quit()
+
+func check_expedition():
+	game.go_home()
+	var best=game.best
+	var hud=game.hud
+	assert(hud.hit(hud.tour_button().get_center())==30)
+	game.action(30,1)
+	var number=game.tour.ticket
+	var first=game.tour.offers.duplicate()
+	var total=0
+	for i in 3:
+		assert(game.state==game.State.DRAFT)
+		var r=game.tour
+		assert(r.offers.size()==3 and r.leg==i)
+		for c in r.offers: assert(c>=4*i and c<4*i+4 and r.offers.count(c)==1)
+		game.action(hud.hit(hud.tour_route(i%2).get_center()),1)
+		game.action(hud.hit(hud.tour_card(i).get_center()),1)
+		assert(game.practice==[7,10,11][i] and game.state==game.State.RUNNING)
+		assert(r.cards.size()==i+1 and r.cells==0)
+		r.add(game,2)
+		var power=game.power
+		game.action(4,2)
+		assert(r.remaining>0 and game.power==power and r.spent==1)
+		game.pause_run()
+		game.action(9,2)
+		assert(game.tour==r and r.cells==0 and r.remaining==0)
+		if i==0: game.city_taken=true
+		game.score=200+i
+		total+=game.score+(5000 if i==0 else 0)
+		game.s=game.LIMITS[game.practice]-.01
+		game.cursor=game.items.size()
+		game._physics_process(1.0/60)
+		assert(r.total==total)
+	assert(game.state==game.State.FINISHED and game.best==best)
+	game.action(21,1)
+	assert(game.tour.ticket==number and game.tour.offers==first and game.tour.cards.is_empty())
+	game.action(33,1)
+	var t=game.tour
+	t.cards=[0,4,9]
+	game.reward("PERFECT EXIT",300)
+	assert(t.ready() and t.fire(game))
+	t.landed(game,1)
+	assert(t.remaining>3 and t.score_event(game,"AIR CLEAR")==2)
+	t.reset_leg()
+	t.cards=[1,5,11]
+	t.landed(game,1)
+	assert(t.fire(game))
+	game.manual=true
+	t.tick(game,.65)
+	assert(t.cells==1)
+	t.reset_leg()
+	t.cards=[2,6,10]
+	t.tick(game,.65)
+	t.tick(game,.65)
+	assert(t.fire(game))
+	t.score_event(game,"COUNTER EXIT")
+	assert(t.cells==2)
+	t.reset_leg()
+	t.cards=[3,7,8]
+	game.chain=6
+	t.score_event(game,"AIR CLEAR")
+	t.score_event(game,"AIR CLEAR")
+	assert(t.fire(game))
+	t.score_event(game,"BREAK!")
+	assert(t.cells==2)
+	game.go_home()
+	assert(game.tour==null)
+	print("EXPEDITION PASS")
 
 func check_style():
 	game.scenario(485)

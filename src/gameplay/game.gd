@@ -1,6 +1,9 @@
 extends Node3D
 
-enum State { HOME, RUNNING, PAUSED, FINISHED }
+enum State { HOME, RUNNING, PAUSED, FINISHED, DRAFT }
+const Expedition=preload("res://src/gameplay/expedition.gd")
+var tour=null
+var tour_best=0
 const Track=preload("res://src/world/track.gd")
 const Ride=preload("res://src/gameplay/riding.gd")
 const END=Track.LENGTH
@@ -278,6 +281,7 @@ func setup_interface():
 	var save=ConfigFile.new()
 	save.load("user://record.cfg")
 	best=save.get_value("game","best14",0)
+	tour_best=save.get_value("game","tour1",0)
 	quiet=save.get_value("game","quiet",false)
 	calm=save.get_value("game","calm",false)
 	eco=save.get_value("game","eco",false)
@@ -305,6 +309,7 @@ func persist():
 	var save=ConfigFile.new()
 	save.load("user://record.cfg")
 	save.set_value("game","best14",best)
+	save.set_value("game","tour1",tour_best)
 	save.set_value("game","calm",calm)
 	save.set_value("game","quiet",quiet)
 	save.set_value("game","eco",eco)
@@ -382,10 +387,37 @@ func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state==State.RUNNING: pause_run()
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		if state in [State.RUNNING,State.PAUSED]: pause_run()
-		elif state==State.FINISHED or mode_select: go_home()
+		elif state in [State.FINISHED,State.DRAFT] or mode_select: go_home()
 		else: get_tree().quit()
 
+func open_tour(number):
+	tour=Expedition.new(number)
+	show_draft()
+
+func show_draft():
+	state=State.DRAFT
+	get_viewport().disable_3d=true
+	audio.pause_motion(true)
+	hud.queue_redraw()
+
 func action(key,id):
+	if state==State.HOME and not mode_select and key==30:
+		open_tour(randi_range(100000,999999))
+		return
+	if state==State.DRAFT:
+		if key in [10,5]: go_home()
+		elif key in [31,32,0,1]:
+			tour.side=int(key in [32,1])
+			hud.queue_redraw()
+		elif key in [33,34,35]:
+			tour.choose(key-33)
+			begin_stage(tour.stage())
+		return
+	if state==State.FINISHED and tour!=null:
+		if key in [10,5]: go_home()
+		elif key==2: open_tour(randi_range(100000,999999))
+		elif key==21: open_tour(tour.ticket)
+		return
 	if state==State.FINISHED and key==21:
 		var next=hud.next_practice()
 		if next!=0: begin_stage(next)
@@ -462,6 +494,7 @@ func action(key,id):
 				spin_left=0
 				vy=-44
 				play(2)
+			elif tour!=null and tour.fire(self): return
 			elif power>=35 and boost<=0:
 				power-=35
 				boost=1.65
@@ -471,6 +504,7 @@ func action(key,id):
 
 func begin_stage(which):
 	start()
+	if tour!=null: tour.reset_leg()
 	practice=which
 	s=float(STAGES[which])
 	if which==2:
@@ -489,6 +523,7 @@ func sync_gate():
 			break
 
 func go_home():
+	tour=null
 	start()
 	state=State.HOME
 	audio.pause_motion(true)
@@ -754,6 +789,9 @@ func continue_swipe(id,p):
 
 func _input(e):
 	if e is InputEventKey and not e.echo:
+		if state==State.DRAFT and e.pressed and e.keycode in [KEY_1,KEY_2,KEY_3]:
+			action(33+[KEY_1,KEY_2,KEY_3].find(e.keycode),-1)
+			return
 		if state==State.RUNNING and e.pressed and e.keycode in [KEY_Q,KEY_E,KEY_F,KEY_R,KEY_B]:
 			var x=-1 if e.keycode==KEY_Q else 1
 			if grind: ride.rail_flick(self,x)
@@ -1224,6 +1262,7 @@ func reward(t,points):
 	peak=maxi(peak,chain)
 	combo_time=2.5
 	var earned=points*mini(chain,10)*Track.multiplier(route)
+	if tour!=null: earned*=tour.score_event(self,t)
 	score+=earned
 	ride.style.account(earned)
 	last_points=earned
@@ -1260,6 +1299,7 @@ func _physics_process(dt):
 		side=lerpf(drop_x,float(lane*4),u)
 	else: ride.shift(self,dt)
 	ride.step(self,dt)
+	if tour!=null: tour.tick(self,dt)
 	ride.propulsion(self,dt)
 	var prev=s
 	s+=speed*dt
@@ -1307,7 +1347,15 @@ func _physics_process(dt):
 		state=State.FINISHED
 		audio.pause_motion(true)
 		held.clear()
-		if practice==0:
+		if tour!=null:
+			tour.settle(self)
+			if tour.leg<tour.LEGS.size():
+				show_draft()
+				return
+			new_record=tour.total>tour_best
+			tour_best=maxi(tour_best,tour.total)
+			persist()
+		elif practice==0:
 			new_record=score>best
 			best=maxi(score,best)
 			persist()
@@ -1525,7 +1573,7 @@ func update_view(dt):
 
 func _process(dt):
 	frame+=1
-	if state==State.PAUSED: return
+	if state in [State.PAUSED,State.DRAFT]: return
 	tick+=dt
 	harbour.sample_motion(dt,eco,calm)
 	coast_life.sample_motion(harbour.clock,eco,calm)
