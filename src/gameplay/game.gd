@@ -281,7 +281,7 @@ func setup_interface():
 	var save=ConfigFile.new()
 	save.load("user://record.cfg")
 	best=save.get_value("game","best14",0)
-	tour_best=save.get_value("game","tour1",0)
+	tour_best=save.get_value("game","tour2",0)
 	quiet=save.get_value("game","quiet",false)
 	calm=save.get_value("game","calm",false)
 	eco=save.get_value("game","eco",false)
@@ -309,7 +309,7 @@ func persist():
 	var save=ConfigFile.new()
 	save.load("user://record.cfg")
 	save.set_value("game","best14",best)
-	save.set_value("game","tour1",tour_best)
+	save.set_value("game","tour2",tour_best)
 	save.set_value("game","calm",calm)
 	save.set_value("game","quiet",quiet)
 	save.set_value("game","eco",eco)
@@ -1078,6 +1078,11 @@ func junctions(prev):
 		on_gap=true
 		if height<.1 and not gap_failed:
 			gap_failed=true
+			if tour!=null and tour.contract.protect(self):
+				height=1.5
+				air=.65
+				vy=10
+				return
 			hits+=1
 			chain=0
 			stun=.9
@@ -1335,6 +1340,8 @@ func _physics_process(dt):
 					ride.buzz(self,22)
 					boost=maxf(boost,.36)
 				elif height>1.15: reward("AIR CLEAR",250)
+				elif stun<=0 and tour!=null and tour.contract.protect(self):
+					pass
 				elif stun<=0:
 					hits+=1
 					stun=.86

@@ -453,10 +453,10 @@ func race_hud():
 		var active=speed>i*22
 		slab(53+i*18,101,11,7,(pink if i>=8 else mint) if active else Color("34425d"))
 	var section_name=g.Track.Layout.district_at(g.s) if g.route==0 else g.Track.Layout.TITLES[g.route]
-	label(52,137,section_name+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
+	label(52,137,section_name+("   /   "+str(g.stars)+" OF 3" if g.tour==null else ""),18,Color.WHITE,false,5)
 	if g.tour!=null:
 		var tour=g.tour
-		label(52,168,"%d/3  %s"%[tour.leg+1,"任务达成 +5000" if tour.accomplished(g) else tour.JOBS[g.practice]],17,mint,false,5)
+		label(52,168,"%d/3  %s"%[tour.leg+1,"沿线任务完成" if tour.accomplished(g) else tour.JOBS[g.practice]],17,mint,false,5)
 	elif g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
 	journal()
 	route_cue()
@@ -489,6 +489,14 @@ func race_hud():
 			var v=Vector2(radius,0)
 			var u=v.orthogonal()
 			draw_colored_polygon(PackedVector2Array([center+u,center+v,center-u,center-v]),navy if radius==12 else lemon if g.s>=d else Color.WHITE)
+	if g.tour!=null:
+		var event=g.tour.contract
+		var tint=[mint,pink,lemon,Color("c0c8d7")][event.state]
+		if event.state==event.State.OPEN:
+			var zone=event.WINDOWS[g.practice]
+			slab(a+332.0*(zone[0]-start)/(end-start),31,332.0*(zone[1]-zone[0])/(end-start),7,pink)
+		slab(x-147,88,252,30,navy)
+		label(x-15,110,event.caption(g,g.tour),18,tint,true)
 	var marker=Vector2(a+6+332*prog,49)
 	draw_circle(marker,10,navy)
 	draw_circle(marker,7,pink)
@@ -675,7 +683,12 @@ func pause_panel():
 	slab(x-185,h-187,364,84,lemon)
 	label(x,h-132,"继续行驶   >>",34,navy,true)
 	if g.tour!=null:
-		label(x,h-45,loadout()+"   /   重开仅重试本站",21,lemon,true,6)
+		var info=loadout()
+		var r=g.tour
+		if r.cards.size()>1 and r.paired(r.cards[1]): info+="    /    "+r.LINKS[r.cards[1]]
+		for i in 3:
+			if r.contract.has_relic(i): info+="    "+r.contract.RELICS[i]
+		label(x,h-45,info,19,lemon,true,6)
 		return
 	label(x,h-45,"青区松漂移    /    磨轨左右调平衡    /    滑动跳跃键做特技",22,Color.WHITE,true,7)
 
@@ -871,16 +884,25 @@ func draft():
 	for i in 12: slab(x-705+i*137,y+10,66,8,pink if i%3==0 else mint)
 	back_tab()
 	label(x,y+79,"特急远征   /   0%d  —  03"%(r.leg+1),40,lemon,true)
-	label(x,y+124,"选一条线路   ·   完成沿线任务另得 5000 分",22,Color.WHITE,true)
+	var event=r.contract
+	var zone=event.WINDOWS[r.LEGS[r.leg][event.red]]
+	label(x,y+124,"沿线任务 +5000    /    挑战线在达标前撞车或错过区间，本站奖金归零",21,Color.WHITE,true)
 	for i in 2:
 		var p=tour_route(i).position
 		var k=r.LEGS[r.leg][i]
 		var tint=navy if i==r.side else Color.WHITE
-		slab(p.x,p.y,506,107,mint if i==r.side else Color("233054"))
-		label(p.x+32,p.y+43,("▶   " if i==r.side else "")+NAMES[k],30,tint)
+		var red=i==event.red
+		var color=pink if red else mint
+		slab(p.x,p.y,506,107,color if i==r.side else Color("233054"))
+		slab(p.x,p.y,7,107,color)
+		label(p.x+32,p.y+43,("✓  " if i==r.side else "")+NAMES[k],27,tint)
 		label(p.x+32,p.y+81,r.JOBS[k],22,tint)
-		label(p.x+438,p.y+43,"%d M"%(g.LIMITS[k]-g.STAGES[k]),17,tint,true)
-	label(x,y+302,["01   充能","02   续航","03   爆发"][r.leg]+"    /    点选一张车票，立即发车",24,Color.WHITE,true)
+		label(p.x+405,p.y+43,"挑战  +8000" if red else "稳行  保护 ×1",21,tint if i==r.side else color,true)
+		label(p.x+410,p.y+80,"%d M"%(g.LIMITS[k]-g.STAGES[k]),17,tint,true)
+	var hint="稳行保障    /    首次撞栏或断桥失误自动救援，保留连击"
+	if r.side==event.red:
+		hint="%d–%d m  %s    /    %s · %s"%[zone[0],zone[1],event.TASKS[event.move],event.RELICS[r.leg],event.EFFECTS[r.leg]]
+	label(x,y+301,hint,21,lemon if r.side==event.red else mint,true)
 	for i in 3:
 		var p=tour_card(i).position
 		var c=r.CARDS[r.offers[i]]
@@ -893,8 +915,16 @@ func draft():
 		label(p.x+28,p.y+119,c[1],22,navy)
 		label(p.x+28,p.y+156,c[2],21,navy)
 		draw_dashed_line(p+Vector2(13,181),p+Vector2(315,181),navy,2,9)
-		label(p.x+28,p.y+224,"装配发车       >>>",23,navy)
-	label(x,y+631,"电量满格后，落地按 BOOST 超频   /   不消耗普通能量" if r.leg==0 else loadout()+"     ·     上站 +%d"%r.results[-1][1],22,mint,true)
+		var id=r.offers[i]
+		var combo=r.leg==1 and r.PARTNER[id]==r.cards[0]
+		if combo: slab(p.x+10,p.y+189,300,50,mint)
+		label(p.x+28,p.y+224,r.LINKS[id] if combo else "装配发车       >>>",20 if combo else 23,navy)
+	var recap="选线路，再点一张车票发车    /    满电后落地按 BOOST 超频"
+	if r.leg>0:
+		var prev=r.results[-1]
+		var outcome=["稳行到站","","获得"+event.RELICS[r.leg-1],"失约"][prev[4]]
+		recap=loadout()+"    /    上站%s  +%d    /    点票发车"%[outcome,prev[1]]
+	label(x,y+631,recap,21,mint,true)
 	label(x,y+678,"车次  #%d       /       累计  %07d       /       最佳  %07d"%[r.ticket,r.total,g.tour_best],19,Color.WHITE,true)
 
 func tour_result():
@@ -911,7 +941,8 @@ func tour_result():
 		var cy=y+286+i*73
 		slab(x-441,cy-37,874,62,Color("233054"))
 		label(x-411,cy+5,NAMES[a[0]],24,Color.WHITE)
-		label(x-125,cy+5,"任务 +5000" if a[2] else "自由通过",20,mint if a[2] else Color.WHITE,true)
+		var route_note=["稳行","",r.contract.RELICS[i],"失约"][a[4]]
+		label(x-125,cy+5,route_note+" +%d"%a[5],19,lemon if a[4]==2 else mint,true)
 		label(x+74,cy+5,"超频 ×%d"%a[3],21,lemon,true)
 		label(x+307,cy+5,"%07d"%a[1],26,Color.WHITE,true)
 	label(x,y+510,("新纪录    " if g.new_record else "远征最佳    ")+str(g.tour_best),24,pink,true)

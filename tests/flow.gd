@@ -303,7 +303,7 @@ func check_expedition():
 		assert(game.tour==r and r.cells==0 and r.remaining==0)
 		if i==0: game.city_taken=true
 		game.score=200+i
-		total+=game.score+(5000 if i==0 else 0)
+		total+=game.score+(5000 if i==0 and r.side!=r.contract.red else 0)
 		game.s=game.LIMITS[game.practice]-.01
 		game.cursor=game.items.size()
 		game._physics_process(1.0/60)
@@ -359,7 +359,81 @@ func check_expedition():
 		check.leg=1
 		check.deal()
 		assert(not check.offers.has(6 if first_card==0 else 5))
+	check_contracts()
 	print("EXPEDITION PASS")
+
+func check_contracts():
+	game.open_tour(246810)
+	var r=game.tour
+	var c=r.contract
+	for i in 3:
+		assert(r.side!=c.red)
+		game.action(31+c.red,1)
+		game.action(33,1)
+		var z=c.WINDOWS[game.practice]
+		c.move=i
+		game.s=z[0]-1
+		c.attempt(game,r,i,50)
+		assert(c.state==c.State.OPEN)
+		game.s=z[0]+50
+		if i==0:
+			game.reward("PERFECT EXIT",300)
+			assert(r.cells==2)
+			game.pause_run()
+			game.action(9,1)
+			assert(c.inventory==0 and r.cells==0)
+			game.s=z[0]+50
+			game.reward("COUNTER EXIT",300)
+		elif i==1:
+			assert(r.cells==2)
+			r.landed(game,1)
+			assert(r.fire(game))
+			var before=r.remaining
+			game.air=1
+			r.tick(game,.75)
+			assert(r.remaining==before)
+			r.tick(game,.75)
+			assert(absf(r.remaining-before+.3)<.001)
+			game.air=0
+		else:
+			game.manual=true
+			game.speed=40
+			r.tick(game,.4)
+			assert(c.state==c.State.OPEN)
+			r.tick(game,.21)
+			game.manual=false
+			r.cards[2]=9
+			assert(r.fire(game))
+			assert(r.score_event(game,"AIR CLEAR")==4)
+		assert(c.state==c.State.WON)
+		game.s=game.LIMITS[game.practice]-.1
+		game.cursor=game.items.size()
+		game._physics_process(.016)
+		assert(c.bank==(1<<(i+1))-1 and r.results[i][5]>=8000)
+	game.go_home()
+	game.open_tour(246810)
+	r=game.tour
+	c=r.contract
+	game.action(33,1)
+	assert(c.shield and c.protect(game) and not c.protect(game))
+	c.begin(c.red)
+	assert(not c.protect(game) and c.close_leg(true)==0)
+	c.begin(c.red)
+	game.s=c.WINDOWS[game.practice][1]+1
+	r.tick(game,.01)
+	assert(c.state==c.State.LOST)
+	for second in [4,5,6,7]:
+		r.cards=[r.PARTNER[second],second]
+		r.reset_leg()
+		r.cells=2
+		assert(r.fire(game))
+		r.link(game,second)
+		var charge=r.cells
+		var time=r.remaining
+		r.link(game,second)
+		assert(r.linked and r.cells==charge and r.remaining==time)
+	game.go_home()
+	print("CONTRACT PASS")
 
 func check_style():
 	game.scenario(485)
