@@ -294,8 +294,10 @@ func style_plate(x):
 	for i in 7:
 		var dx=x-39+i*11
 		draw_line(Vector2(dx,y+34),Vector2(dx+3,y+27),tone if i<span else Color("48506b"),7)
+	if level<6 and style.value>=style.STEPS[level+1]:
+		label(x,y+61,"换招升阶",16,lemon,true,5)
 	if g.ride.switch_stance:
-		label(x,y+61,"SWITCH",16,mint,true,5)
+		label(x,y+86 if level<6 and style.value>=style.STEPS[level+1] else y+61,"SWITCH",16,mint,true,5)
 
 func race_hud():
 	var x=w*.5

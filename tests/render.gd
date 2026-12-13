@@ -25,6 +25,16 @@ func run():
 						break
 				assert(found,"Missing deck corner at %d m, side %s"%[d,edge])
 	root.add_child(game)
+	for player in [game.audio.music_player,game.audio.rhythm,game.audio.melody]:
+		assert(player.stream.loop_end==64*4410)
+	game.audio.mix_track(.5,0.0,false,false,54,0,6,0,false)
+	assert(game.audio.melody.volume_db> -15)
+	game.audio.pause_motion(true)
+	assert(game.audio.melody.volume_db== -72)
+	game.coast_life.sample_motion(1,true,false)
+	assert(not game.coast_life.visible)
+	game.coast_life.sample_motion(1,false,false)
+	assert(game.coast_life.visible and game.coast_life.get_child_count()==2)
 	game.set_physics_process(false)
 	game.set_process(false)
 	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776,3324,461,2266]:
@@ -109,10 +119,6 @@ func run():
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
-		if d in [25,83,3324,461,2266,3432]:
-			var thumb=shot.duplicate()
-			thumb.resize(560,315,Image.INTERPOLATE_BILINEAR)
-			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.88)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)

@@ -12,6 +12,7 @@ var cam=Camera3D.new()
 var hud=preload("res://src/ui/hud.gd").new()
 var audio=preload("res://src/audio/train_audio.gd").new()
 var trails=preload("res://src/visuals/rail_trails.gd").new()
+var coast_life=preload("res://src/visuals/coast_life.gd").new()
 var camera_lift=0.0
 var camera_side=0.0
 var camera_bank=0.0
@@ -181,6 +182,7 @@ func setup_course():
 	train.material_override=cab_paint
 	add_child(train)
 	add_child(trails)
+	add_child(coast_life)
 	c.box(-Track.R,-8.1,0,6100,.1,6100,"1fc4d9")
 	var sea=c.finish()
 	var water=ShaderMaterial.new()
@@ -1259,6 +1261,7 @@ func _process(dt):
 	frame+=1
 	if state==State.PAUSED: return
 	tick+=dt
+	coast_life.sample_motion(tick,eco,calm)
 	if state==State.HOME:
 		if frame%3==0: hud.queue_redraw()
 		return
