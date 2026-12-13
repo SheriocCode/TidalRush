@@ -133,8 +133,8 @@ func controls():
 	label(brake.x,by+62,"点按落地" if land_now else "完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy,true)
 	var z=b[4]
 	var running=g.boost>0 and not air
-	var charged=g.tour!=null and g.tour.ready() and not air and g.stun<=0
-	var ready=not g.pounding and (air or charged or (g.power>=35 and not running))
+	var over_ready=g.tour!=null and g.tour.ready() and not air and g.stun<=0
+	var ready=not g.pounding and (air or over_ready or (g.power>=35 and not running))
 	var fill=mint if running else pink if ready else Color("a3b1cf")
 	var rad=47 if g.pounding else 52
 	draw_circle(z+Vector2(1,5),63,navy)
@@ -152,7 +152,7 @@ func controls():
 		label(z.x,z.y-84,tour.CARDS[tour.cards[0]][0],17,mint,true)
 		for j in (1 if 11 in tour.cards else 2):
 			slab(z.x-54+j*55,z.y-74,104 if 11 in tour.cards else 49,7,lemon if j<tour.cells else navy)
-		if charged:
+		if over_ready:
 			draw_circle(z,rad,lemon)
 			mode="超频"
 			detail="点按释放"
