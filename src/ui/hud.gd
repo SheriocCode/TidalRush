@@ -463,7 +463,7 @@ func race_hud():
 		var dest=g.Rail.NODES[g.practice]
 		var progress=g.Rail.finale_status(g)
 		var caption="沿线任务完成" if g.Rail.done(g) else dest.job if progress=="" else progress
-		var prefix="直达 " if g.direct else "%d/3  "%(g.tour.leg+1)
+		var prefix="灾变 " if g.crisis.active else "直达 " if g.direct else "%d/3  "%(g.tour.leg+1)
 		label(52,168,prefix+caption,17,mint,false,5)
 		if g.regional_flash>0:
 			label(330,121,dest.pass+" !",20,Color(dest.color),true,5)
@@ -499,7 +499,9 @@ func race_hud():
 			var v=Vector2(radius,0)
 			var u=v.orthogonal()
 			draw_colored_polygon(PackedVector2Array([center+u,center+v,center-u,center-v]),navy if radius==12 else lemon if g.s>=d else Color.WHITE)
-	if g.tour!=null:
+	if g.crisis.active:
+		event_gauge()
+	elif g.tour!=null:
 		var event=g.tour.contract
 		var tint=[mint,pink,lemon,Color("c0c8d7")][event.state]
 		if event.state==event.State.OPEN:
@@ -557,6 +559,12 @@ func result_button(retry):
 	return Rect2(w*.5+(12 if retry else -412),(h-720)*.5+559,400,88)
 
 func hit(p):
+	if g.state==g.State.EVENTS:
+		if p.x<226 and p.y<128: return 10
+		for i in 5:
+			if event_rect(i).has_point(p): return 71+i
+		return -2
+	if g.state==g.State.HOME and not g.mode_select and not g.garage and event_button().has_point(p): return 70
 	if g.garage:
 		if p.x<210 and p.y<112: return 10
 		for i in 4:
@@ -632,6 +640,9 @@ func result_distance():
 	return maxi(0,mini(int(g.s),end)-g.departure())
 
 func finish_panel():
+	if g.crisis.active:
+		event_result()
+		return
 	if g.tour!=null:
 		tour_result()
 		return
@@ -710,6 +721,9 @@ func pause_panel():
 	slab(x-178,h-179,364,84,navy)
 	slab(x-185,h-187,364,84,lemon)
 	label(x,h-132,"继续行驶   >>",34,navy,true)
+	if g.crisis.active:
+		label(x,h-45,g.crisis.BRIEF[g.practice],21,lemon,true,6)
+		return
 	if g.tour!=null:
 		var info=loadout()
 		var r=g.tour
@@ -724,6 +738,7 @@ func _draw():
 	w=get_viewport_rect().size.x
 	h=get_viewport_rect().size.y
 	match g.state:
+		g.State.EVENTS: event_panel()
 		g.State.HOME: front()
 		g.State.DRAFT:
 			if g.world_open: railway_map()
@@ -802,6 +817,10 @@ func front():
 		var x=edge+trim[0]
 		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(x+98,0),Vector2(x-65,h),Vector2(0,h)]),trim[1])
 	weather_switch()
+	var alarm=event_button().position
+	slab(alarm.x+4,alarm.y+5,172,73,navy)
+	slab(alarm.x,alarm.y,172,73,pink)
+	label(alarm.x+91,alarm.y+46,"灾变列车",26,navy,true)
 	var tab=tour_button().position
 	var depot=garage_button().position
 	var car=g.fleet.model
@@ -957,29 +976,38 @@ func draft():
 	var y=(h-720)*.5
 	draw_rect(Rect2(0,0,w,h),navy)
 	for i in 12: slab(x-705+i*137,y+10,66,8,pink if i%3==0 else mint)
-	slab(49,43,158,57,navy)
-	label(132,81,"<   路线图",22,mint,true)
-	label(x,y+79,"特急远征   /   0%d  —  03"%(r.leg+1),40,lemon,true)
-	var event=r.contract
-	var zone=g.Rail.NODES[r.routes[event.red]].zone
-	label(x,y+124,"沿线任务 +5000    /    挑战线在达标前撞车或错过区间，本站奖金归零",21,Color.WHITE,true)
-	for i in 2:
-		var p=tour_route(i).position
-		var k=r.routes[i]
-		var dest=g.Rail.NODES[k]
-		var tint=navy if i==r.side else Color.WHITE
-		var red=i==event.red
-		var color=pink if red else mint
-		slab(p.x,p.y,506,107,color if i==r.side else Color("233054"))
-		slab(p.x,p.y,7,107,color)
-		label(p.x+32,p.y+43,("✓  " if i==r.side else "")+dest.name,27,tint)
-		label(p.x+32,p.y+81,dest.job,20,tint)
-		label(p.x+405,p.y+43,"挑战  +8000" if red else "稳行  保护 ×1",21,tint if i==r.side else color,true)
-		label(p.x+410,p.y+80,"%d M"%(dest.track[1]-dest.track[0]),17,tint,true)
-	var hint="稳行保障    /    首次撞栏或断桥失误自动救援，保留连击"
-	if r.side==event.red:
-		hint="%d–%d m  %s    /    %s · %s"%[zone[0],zone[1],event.TASKS[event.move],event.RELICS[r.leg],event.EFFECTS[r.leg]]
-	label(x,y+301,hint,21,lemon if r.side==event.red else mint,true)
+	if g.crisis.series:
+		var stage=g.crisis.ORDER[g.crisis.index]
+		back_tab()
+		label(x,y+86,"最终特急     0%d / 04"%(g.crisis.index+1),34,Color.WHITE,true)
+		slab(x-491,y+131,969,135,Color("233054"))
+		label(x,y+190,g.crisis.TITLES[stage]+"   /   "+g.Rail.NODES[stage].name,37,lemon,true)
+		label(x,y+235,g.crisis.BRIEF[stage],23,Color.WHITE,true)
+		label(x,y+303,"选票发车   /   三张车票全部带进第四关",21,mint,true)
+	else:
+		slab(49,43,158,57,navy)
+		label(132,81,"<   路线图",22,mint,true)
+		label(x,y+79,"特急远征   /   0%d  —  03"%(r.leg+1),40,lemon,true)
+		var event=r.contract
+		var zone=g.Rail.NODES[r.routes[event.red]].zone
+		label(x,y+124,"沿线任务 +5000    /    挑战线在达标前撞车或错过区间，本站奖金归零",21,Color.WHITE,true)
+		for i in 2:
+			var p=tour_route(i).position
+			var k=r.routes[i]
+			var dest=g.Rail.NODES[k]
+			var tint=navy if i==r.side else Color.WHITE
+			var red=i==event.red
+			var color=pink if red else mint
+			slab(p.x,p.y,506,107,color if i==r.side else Color("233054"))
+			slab(p.x,p.y,7,107,color)
+			label(p.x+32,p.y+43,("✓  " if i==r.side else "")+dest.name,27,tint)
+			label(p.x+32,p.y+81,dest.job,20,tint)
+			label(p.x+405,p.y+43,"挑战  +8000" if red else "稳行  保护 ×1",21,tint if i==r.side else color,true)
+			label(p.x+410,p.y+80,"%d M"%(dest.track[1]-dest.track[0]),17,tint,true)
+		var hint="稳行保障    /    首次撞栏或断桥失误自动救援，保留连击"
+		if r.side==event.red:
+			hint="%d–%d m  %s    /    %s · %s"%[zone[0],zone[1],event.TASKS[event.move],event.RELICS[r.leg],event.EFFECTS[r.leg]]
+		label(x,y+301,hint,21,lemon if r.side==event.red else mint,true)
 	for i in 3:
 		var p=tour_card(i).position
 		var c=r.CARDS[r.offers[i]]
@@ -997,12 +1025,14 @@ func draft():
 		if combo: slab(p.x+10,p.y+189,300,50,mint)
 		label(p.x+28,p.y+224,r.LINKS[id] if combo else "装配发车       >>>",20 if combo else 23,navy)
 	var recap="选线路，再点一张车票发车    /    满电后落地按 BOOST 超频"
-	if r.leg>0:
+	if g.crisis.series: recap="累计 %d   /   "%g.crisis.total+loadout()+"   ·   闯关失败可重试本站"
+	elif r.leg>0:
+		var event=r.contract
 		var prev=r.results[-1]
 		var outcome=["稳行到站","","获得"+event.RELICS[r.leg-1],"失约"][prev[4]]
 		recap=loadout()+"    /    上站%s  +%d    /    点票发车"%[outcome,prev[1]]
 	label(x,y+631,recap,21,mint,true)
-	label(x,y+678,"车次  #%d       /       累计  %07d       /       最佳  %07d"%[r.ticket,r.total,g.tour_best],19,Color.WHITE,true)
+	label(x,y+678,"车次  #%d       /       累计  %07d       /       最佳  %07d"%[r.ticket,g.crisis.total if g.crisis.series else r.total,g.crisis.best if g.crisis.series else g.tour_best],19,Color.WHITE,true)
 
 func tour_result():
 	var r=g.tour
@@ -1035,6 +1065,7 @@ func map_button(i):
 	return Rect2(w*.5+166,(h-720)*.5+478+i*91,386,76)
 
 func map_hit(p):
+	if g.tour.leg==0 and g.focus_node in g.crisis.ORDER and Rect2(w*.5+64,(h-720)*.5+38,253,74).has_point(p): return 64
 	if p.x<219 and p.y<118: return 10
 	for i in 9:
 		if stop_rect(i).has_point(p): return 50+i
@@ -1060,6 +1091,9 @@ func railway_map():
 	label(x-368,y+90,"世界铁路",46,Color.WHITE)
 	label(x-155,y+85,"WORLD RAIL    /    #%d"%r.ticket,21,lemon)
 	if r.leg==0:
+		if k in g.crisis.ORDER:
+			slab(x+67,y+42,239,59,pink)
+			label(x+190,y+81,g.crisis.TITLES[k]+"  >>",22,navy,true)
 		slab(x+335,y+42,207,59,Color("223254"))
 		label(x+445,y+81,"换一班车   >>",21,Color.WHITE,true)
 	else: label(x+434,y+84,"累计  %07d"%r.total,23,lemon,true)
@@ -1121,3 +1155,71 @@ func railway_map():
 		slab(p.x,p.y,374,76,lemon if enabled and i==0 else mint if enabled else Color("263754"))
 		var msg=("远征选票   >>" if available else "本段不可达") if i==0 else ("本站直达   >>" if enabled else "远征中   /   只可换乘")
 		label(p.x+192,p.y+49,msg,25,navy if enabled else Color("98b1d0"),true)
+
+func event_button():
+	return Rect2(tour_button().position+Vector2(296,0),Vector2(184,74))
+
+func event_rect(i):
+	var x=w*.5
+	var y=(h-720)*.5
+	if i==4: return Rect2(x-525,y+526,1050,122)
+	return Rect2(x-525+535*(i%2),y+147+182*floori(i/2.0),515,163)
+
+func event_panel():
+	var c=g.crisis
+	var y=(h-720)*.5
+	draw_rect(Rect2(0,0,w,h),navy)
+	back_tab()
+	label(w*.5,y+89,"灾变列车   /   ALERT",44,lemon,true)
+	for i in 4:
+		var p=event_rect(i).position
+		var k=c.ORDER[i]
+		var tint=[mint,Color("ff8850"),Color("a1eaff"),pink][i]
+		slab(p.x+5,p.y+6,500,156,tint)
+		slab(p.x,p.y,500,156,Color("1b2947"))
+		slab(p.x,p.y,8,156,tint)
+		label(p.x+33,p.y+56,c.TITLES[k],35,tint)
+		label(p.x+384,p.y+53,g.Rail.NODES[k].name,21,Color.WHITE,true)
+		label(p.x+31,p.y+100,c.BRIEF[k],18,Color.WHITE)
+		label(p.x+31,p.y+135,"单站试驾   >>>",17,tint)
+	var q=event_rect(4).position
+	slab(q.x,q.y,1038,122,lemon)
+	label(q.x+34,q.y+60,"最终特急    /    四站连战",35,navy)
+	label(q.x+34,q.y+96,"前三站各选一张车票，第四站全套迎战紫电号",20,navy)
+	label(q.x+839,q.y+75,"BEST   %07d   >>"%c.best,24,navy,true)
+
+func event_gauge():
+	var c=g.crisis
+	var x=w*.5-15
+	var tint=pink if c.edge>.65 else lemon
+	slab(x-174,87,338,40,navy)
+	label(x,114,c.prompt(g),20,tint,true)
+	slab(x-169,126,327,5,Color("273356"))
+	slab(x-169,126,maxf(1,327*(1-c.edge)),5,tint)
+	if c.stage==11 and c.started:
+		var size=12+52*c.edge
+		for i in (6 if g.eco else 14):
+			var u=fposmod(i*.618+(0 if g.calm else c.clock*.55),1.0)
+			var p=Vector2(w*(.12+u*.76),h-(i%4)*size*.16)
+			draw_colored_polygon(PackedVector2Array([p+Vector2(-size,h-p.y),p-Vector2(0,size*.58),p+Vector2(size,h-p.y)]),Color("d4f6ff") if i%2 else Color("91c4ee"))
+
+func event_result():
+	var c=g.crisis
+	var x=w*.5
+	var y=(h-720)*.5
+	var tone=pink if c.lost else mint
+	draw_rect(Rect2(0,0,w,h),Color("080916df"))
+	slab(49,43,158,57,navy)
+	label(132,81,"<   灾变列车",21,mint,true)
+	var title="脱险失败" if c.lost else "全线制霸" if c.series and c.index==3 else "安全到站"
+	label(x,y+145,c.TITLES[c.stage]+("    0%d/04"%(c.index+1) if c.series else ""),30,Color.WHITE,true)
+	slab(x-428,y+185,844,122,tone)
+	label(x,y+272,title,69,navy,true)
+	label(x,y+360,c.result,30,tone,true)
+	label(x,y+421,"本段 %07d    /    %.2f 秒"%[g.score,g.elapsed],27,Color.WHITE,true)
+	if c.series: label(x,y+475,"累计 %07d    /    最佳 %07d"%[c.total,c.best],24,lemon,true)
+	for retry in [false,true]:
+		var b=result_button(retry)
+		var cmd="重试本站" if c.lost else "下一关" if c.series and c.index<3 else "再来一趟"
+		slab(b.position.x,b.position.y,386,80,lemon if retry else mint)
+		label(b.get_center().x,b.position.y+52,cmd+"  >>" if retry else "返回灾变列车",28,navy,true)

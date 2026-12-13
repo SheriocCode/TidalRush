@@ -4,6 +4,9 @@ render_mode unshaded, cull_disabled;
 
 // Cool distant solids toward the sky palette without changing their opacity.
 uniform vec3 weather=vec3(0.);
+uniform float washout=0.;
+uniform vec3 wash_origin;
+uniform vec3 wash_forward;
 uniform float local_time=0.;
 uniform vec3 lift_axis=vec3(1.,0.,0.);
 varying vec3 world;
@@ -18,6 +21,13 @@ void vertex(){
 		}
 	}
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	if(washout>0.){
+		vec3 delta=world-wash_origin;
+		if(dot(delta,delta)<4900.){
+			float cut=1.-smoothstep(3.,8.,abs(dot(delta,wash_forward)));
+			VERTEX.y-=washout*cut*5.;
+		}
+	}
 	float d=length((MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	distance_ink=.14*smoothstep(70.,175.,d)+.18*smoothstep(205.,395.,d);
 }

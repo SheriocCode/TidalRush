@@ -1,6 +1,8 @@
 extends Node3D
 
-enum State { HOME, RUNNING, PAUSED, FINISHED, DRAFT }
+enum State { HOME, RUNNING, PAUSED, FINISHED, DRAFT, EVENTS }
+var crisis=preload("res://src/gameplay/disaster.gd").new()
+var debris=preload("res://src/visuals/disaster_view.gd").new()
 const Expedition=preload("res://src/gameplay/expedition.gd")
 const Rail=preload("res://src/gameplay/railway.gd")
 var world_open=false
@@ -231,6 +233,8 @@ func show_depot():
 func setup_course():
 	coast_paint.shader=preload("res://assets/shaders/cel.gdshader")
 	coast_paint.set_shader_parameter("lift_axis",Track.point(8186,0,1)-Track.point(8186,0))
+	coast_paint.set_shader_parameter("wash_origin",Track.point(4520,0))
+	coast_paint.set_shader_parameter("wash_forward",Vector3(-sin(4520.0/Track.R),0,-cos(4520.0/Track.R)))
 	var c=preload("res://src/world/coast.gd").new()
 	shadow=MeshInstance3D.new()
 	var patch=PlaneMesh.new()
@@ -247,6 +251,7 @@ func setup_course():
 	cab_paint.shader=preload("res://assets/shaders/cab.gdshader")
 	train.material_override=cab_paint
 	add_child(train)
+	add_child(debris)
 	add_child(trails)
 	add_child(coast_life)
 	add_child(harbour)
@@ -319,6 +324,7 @@ func setup_interface():
 	display_car(fleet.model)
 	audio.motor=fleet.model
 	best=save.get_value("game","best14",0)
+	crisis.best=save.get_value("game","express_best",0)
 	tour_best=save.get_value("game","tour3",0)
 	var saved_stamps=save.get_value("game","destinations",{})
 	if saved_stamps is Dictionary: stamps=saved_stamps
@@ -348,6 +354,7 @@ func apply_settings():
 func persist():
 	var save=ConfigFile.new()
 	save.load("user://record.cfg")
+	save.set_value("game","express_best",crisis.best)
 	save.set_value("game","car",fleet.model)
 	save.set_value("game","best14",best)
 	save.set_value("game","tour3",tour_best)
@@ -359,6 +366,8 @@ func persist():
 	save.save("user://record.cfg")
 
 func start():
+	debris.clear_view(self)
+	audio.danger=0.0
 	regional_hold=0
 	regional_flash=0
 	fleet.reset()
@@ -433,6 +442,7 @@ func _notification(what):
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		if garage: garage_input(10)
 		elif state==State.DRAFT: action(5,-1)
+		elif state==State.EVENTS: go_home()
 		elif state in [State.RUNNING,State.PAUSED]: pause_run()
 		elif state in [State.FINISHED,State.DRAFT] or mode_select: go_home()
 		else: get_tree().quit()
@@ -464,6 +474,8 @@ func world_action(key):
 		focus_node=tour.stage()
 	elif key in [2,60] and focus_node in tour.routes:
 		world_open=false
+	elif key==64 and tour.leg==0 and focus_node in crisis.ORDER:
+		launch_event(crisis.ORDER.find(focus_node))
 	elif key==61 and tour.leg==0:
 		tour=null
 		world_open=false
@@ -486,7 +498,61 @@ func show_draft():
 	audio.pause_motion(true)
 	hud.queue_redraw()
 
+func event_menu():
+	go_home()
+	state=State.EVENTS
+	get_viewport().disable_3d=true
+	hud.queue_redraw()
+
+func launch_event(i):
+	crisis.active=true
+	crisis.series=i==4
+	crisis.index=0 if crisis.series else i
+	crisis.total=0
+	if crisis.series:
+		open_tour(randi_range(100000,999999))
+	else:
+		tour=null
+		world_open=false
+		direct=true
+		begin_stage(crisis.ORDER[i])
+
+func next_event():
+	if crisis.index>=3:
+		event_menu()
+		return
+	crisis.index+=1
+	if crisis.index<3:
+		tour.results.append([crisis.stage,score])
+		tour.leg=crisis.index
+		tour.deal()
+		show_draft()
+	else:
+		begin_stage(crisis.ORDER[3])
+
 func action(key,id):
+	if state==State.EVENTS:
+		if key in [10,5]: go_home()
+		elif key>=71 and key<=75: launch_event(key-71)
+		return
+	if state==State.HOME and key==70:
+		event_menu()
+		return
+	if state==State.FINISHED and crisis.active:
+		if key in [10,5]: event_menu()
+		elif key==2:
+			if crisis.lost: begin_stage(practice)
+			elif crisis.series and crisis.index<3: next_event()
+			elif crisis.series: launch_event(4)
+			else: launch_event(crisis.index)
+		elif key==21: event_menu()
+		return
+	if state==State.DRAFT and crisis.series:
+		if key in [10,5]: event_menu()
+		elif key in [33,34,35]:
+			tour.choose(key-33)
+			begin_stage(crisis.ORDER[crisis.index])
+		return
 	if state==State.HOME and garage:
 		garage_input(key)
 		return
@@ -608,6 +674,8 @@ func begin_stage(which):
 	start()
 	if tour!=null: tour.reset_leg()
 	practice=which
+	crisis.reset(which)
+	if crisis.series: tour.contract.shield=false
 	s=float(departure())
 	if which==2:
 		sky_ready=true
@@ -625,6 +693,9 @@ func sync_gate():
 			break
 
 func go_home():
+	crisis.active=false
+	crisis.series=false
+	crisis.reset(0)
 	direct=false
 	world_open=false
 	if garage: garage_input(10)
@@ -1468,10 +1539,21 @@ func _physics_process(dt):
 					play(2)
 					if not calm and OS.has_feature("mobile"): Input.vibrate_handheld(45)
 				if a[2]==1: obstacle_resolved=true
-	if s>=arrival():
+	if crisis.active: crisis.tick(self,dt,prev)
+	if s>=arrival() or crisis.lost:
 		state=State.FINISHED
 		audio.pause_motion(true)
 		held.clear()
+		if crisis.active:
+			audio.danger=0
+			if not crisis.lost:
+				crisis.total+=score
+				if crisis.series and crisis.index==3:
+					crisis.best=maxi(crisis.best,crisis.total)
+					persist()
+			play(2 if crisis.lost else 6)
+			hud.queue_redraw()
+			return
 		if world_mode() and Rail.done(self):
 			var key=Rail.NODES[practice].id
 			if not stamps.has(key):
@@ -1685,6 +1767,7 @@ func update_view(dt):
 	if not calm: chase.project_road(cam,road_target,dt)
 	# Only sub-pixel detail is culled by race distance. Let the frustum handle
 	# road, wall, buildings, landmarks and every available branch.
+	if crisis.active: debris.sample(self,crisis)
 	flight.position_swift(self)
 	var cell=floori(s/Track.CHUNK_LENGTH)
 	if cell!=last_detail or eco!=last_eco:
@@ -1704,7 +1787,7 @@ func update_view(dt):
 
 func _process(dt):
 	frame+=1
-	if state in [State.PAUSED,State.DRAFT]: return
+	if state in [State.PAUSED,State.DRAFT,State.EVENTS]: return
 	tick+=dt
 	harbour.sample_motion(dt,eco,calm)
 	coast_life.sample_motion(harbour.clock,eco,calm)
@@ -1716,6 +1799,8 @@ func _process(dt):
 	if state==State.HOME:
 		if frame%3==0: hud.queue_redraw()
 		return
+	if crisis.active and state==State.RUNNING:
+		audio.danger=.36+.64*crisis.edge if crisis.started or crisis.stage!=11 else .13
 	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air, ride.style.rank, boost, route==0 and Track.Layout.covered(s), balance, ride.bend_load, ride.counter_ready)
 	# Hold just the rendered scene for the contact frame. Physics and input stay live.
 	var hold=ride.exit_hold>0 or (burst_time>.446 and burst_title=="IMPACT")

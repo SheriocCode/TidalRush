@@ -45,6 +45,7 @@ func run():
 	game.set_process(false)
 	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776,3324,461,2266,1130,492,84,486,2210,882,1610,2950,3204,4020,2404,2516,2616,174,175,860,-2,-3,-4,-5,2030,2170,5420,5924,6030,6520,6900,7810,7970,8760,9570,10280,5730,7250,9018,9626,9708,5302,6820,8322,4120,7568,6320,1948,6796,8126,8996,9822,-11,-6,-7,-8,-9,-10]:
 		if d>=0:
+			if game.crisis.active: game.go_home()
 			game.weather.mode=4 if d==461 else 0
 			game.scenario(d)
 			game.flight.visit(game)
@@ -182,6 +183,16 @@ func run():
 			if d==1150:
 				game.press(2,7)
 				game.advance_charge(.6)
+			if d in [4312,6030,7970,9570]:
+				game.launch_event([4312,6030,7970,9570].find(d))
+				game.s=d
+				game.crisis.started=true
+				game.crisis.clock=4
+				game.crisis.frontier=d+(14 if d==9570 else -24)
+				game.crisis.edge=.76
+				game.crisis.gap=-14 if d==9570 else 24
+				if d==4312: game.crisis.cursor=1
+				game.sync_gate()
 			game.hud.queue_redraw()
 			game.update_view(1)
 			if d==1150: assert(game.train.material_override.get_shader_parameter("charge_steps")==3.0)
@@ -254,6 +265,10 @@ func run():
 		if d==-1: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
+		if d in [4312,6030,7970,9570,-1]:
+			var preview=shot.duplicate()
+			preview.resize(560,315)
+			print("VIEW_",d,"=",Marshalls.raw_to_base64(preview.save_jpg_to_buffer(.78)))
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross",174:"sweet-sparks",175:"edge-sparks",860:"gulls",-2:"training",-3:"pause",-4:"finish",-5:"practice-finish",2030:"onsen",2170:"onsen-return",5420:"maple",5924:"portal",6030:"bore",6520:"jungle",6900:"forest-ramp",7810:"summit-snow",7970:"slalom",8760:"clock",9570:"towers",10280:"home",5730:"stamp",7250:"snowline",9018:"chime",9626:"skyline",9708:"neon",5302:"lantern",6820:"falls",8322:"glacier",4120:"swift",7568:"peak",6320:"exit-bore",1948:"river-town",6796:"market",8126:"cablecar",8996:"plaza",9822:"neon-harbour",-11:"world-railway",-6:"expedition",-7:"red-ticket",-8:"ember",-9:"plume",-10:"iron"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
 		if path!="":

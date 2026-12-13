@@ -595,6 +595,7 @@ func shift(g,dt):
 			var free=smoothstep(.16,.40,g.air)
 			if g.route==0 and not g.Track.section(g.s,26).is_empty(): free=0.0
 			goal=clampf(goal+axis*2.6*free,-4,4)
+	if g.crisis.active: goal=clampf(goal+g.crisis.push(g),-4.0,4.0)
 	var before=g.side
 	# Match the same spring response at 30, 60 and 120 Hz, including reversals.
 	var slices=clampi(ceili(dt*120-.00001),1,8)

@@ -275,8 +275,59 @@ func run():
 	check_expedition()
 	check_fleet()
 	check_world()
+	check_events()
 	print("FLOW PASS")
 	quit()
+
+func check_events():
+	var c=game.crisis
+	var hud=game.hud
+	game.go_home()
+	game.action(hud.hit(hud.event_button().get_center()),1)
+	assert(game.state==game.State.EVENTS)
+	game.action(hud.hit(hud.event_rect(2).get_center()),1)
+	assert(c.active and game.practice==11)
+	game.advance_to(7480)
+	assert(c.started)
+	var gap=c.gap
+	game.pause_run()
+	game._physics_process(1)
+	assert(c.gap==gap)
+	game.pause_run()
+	game.press(3,77)
+	game.advance_to(8448)
+	print("SLOW SNOW ",c.lost," ",game.s," ",c.gap)
+	assert(c.lost and game.state==game.State.FINISHED)
+	game.action(2,1)
+	assert(not c.started and not c.lost and game.s==7296)
+	game.event_menu()
+	game.action(75,1)
+	var sum=0
+	for i in 4:
+		if i<3: game.action(33,1)
+		assert(game.practice==c.ORDER[i] and game.tour.cards.size()==mini(i+1,3))
+		for step in 5000:
+			if game.state!=game.State.RUNNING: break
+			if i==0:
+				game.lane=-1 if game.s<4560 else 1
+				if game.s>=4502 and game.s<4504 and game.air<=0: game.jump()
+			if i==1 and game.s>5940:
+				game.lane=-1 if game.s<=6060 else 1 if game.s<6140 else 0
+			if i==2:
+				game.lane=1 if game.s>7950 and game.s<8000 else -1 if game.s>8080 else 0
+			if game.air<=0 and game.upcoming<18 and game.boost<=0: game.jump()
+			if game.air<=0 and game.power>=35 and game.boost<=0: game.action(4,100)
+			game._physics_process(1.0/60)
+		print("EVENT RUN ",i," ",game.s," ",c.result," ",c.gap," ",game.elapsed)
+		assert(game.state==game.State.FINISHED and not c.lost)
+		sum+=game.score
+		assert(c.total==sum)
+		if i<3: game.action(2,1)
+	assert(c.best>=sum)
+	game.action(21,1)
+	game.action(10,1)
+	assert(not c.active and game.tour==null and not game.debris.visible)
+	print("EVENT PASS")
 
 func check_world():
 	var net=game.Rail

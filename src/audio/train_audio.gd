@@ -1,5 +1,7 @@
 extends Node
 
+var danger=0.0
+var alarm=AudioStreamPlayer.new()
 var motor=0
 var horn=AudioStreamPlayer.new()
 var cues=[]
@@ -94,10 +96,29 @@ func install_loop(player,pcm,volume):
 	player.stream=wave
 	player.volume_db=volume
 
+func danger_loop():
+	var noise=RandomNumberGenerator.new()
+	noise.seed=7510
+	var pcm=PackedByteArray()
+	pcm.resize(70560)
+	var low=0.0
+	for n in 35280:
+		var t=n/22050.0
+		var beat=fmod(t,.2)
+		var hz=[55,55,82,65,55,110,98,82][mini(7,int(t*5))]
+		low+=.045*(noise.randf_range(-1,1)-low)
+		var bass=sin(TAU*(hz*beat+2.7*(1-exp(-beat*36))))*exp(-beat*12)
+		var stabs=sin(TAU*hz*4*beat)*exp(-beat*23)
+		pcm.encode_s16(n*2,int(clampf(bass*.45+low*1.25+stabs*.21,-.95,.95)*18000*minf(1,beat*600)*minf(1,(.2-beat)*160)))
+	install_loop(alarm,pcm,-72)
+	alarm.play()
+
 func music():
 	music_player=AudioStreamPlayer.new()
+	add_child(alarm)
 	for player in [music_player,rhythm,melody]: add_child(player)
 	if DisplayServer.get_name()=="headless": return
+	danger_loop()
 	var bed=PackedByteArray()
 	var drums=PackedByteArray()
 	var lead=PackedByteArray()
@@ -172,6 +193,8 @@ func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered, balance
 	var airborne=air>0
 	var drive=clampf((speed-29)/30.0,0,1)
 	var gain=1-exp(-dt*4.5)
+	alarm.volume_db=lerpf(alarm.volume_db,-72.0 if danger==0 else -14.0+10*danger,gain)
+	music_player.volume_db=-1.0-6*danger
 	rhythm.volume_db=lerpf(rhythm.volume_db,-2.0 if rank>=2 or boost>0 else -38.0,gain)
 	melody.volume_db=lerpf(melody.volume_db,-1.5 if rank>=5 else -8.0 if rank>=3 else -46.0,gain)
 	wind.volume_db=lerpf(wind.volume_db,-35+drive*15+(5 if airborne else 0)-(8 if covered else 0),gain)
@@ -187,6 +210,9 @@ func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered, balance
 
 
 func pause_motion(paused):
+	if paused:
+		alarm.volume_db=-72
+		music_player.volume_db=-1
 	chimes.stream_paused=paused
 	skid.stream_paused=paused
 	whine.stream_paused=paused
