@@ -273,8 +273,90 @@ func run():
 	check_highlands()
 	check_phrases()
 	check_expedition()
+	check_fleet()
 	print("FLOW PASS")
 	quit()
+
+func check_fleet():
+	game.go_home()
+	var hud=game.hud
+	var car=game.fleet
+	var handling=[]
+	var seen=[]
+	var measured=[]
+	for i in 4:
+		game.action(hud.hit(hud.garage_button().get_center()),1)
+		assert(game.garage)
+		game.action(hud.hit(hud.car_row(i).get_center()),1)
+		assert(game.preview==i)
+		var mesh=game.train.mesh
+		assert(not seen.has(mesh) and mesh.get_surface_count()==1)
+		seen.append(mesh)
+		assert(mesh.surface_get_array_index_len(0)/3<5000)
+		game.action(hud.hit(hud.confirm_car().get_center()),1)
+		assert(not game.garage and car.model==i and game.audio.motor==i)
+		game.scenario(20)
+		game.lane=1
+		for frame in 6: game.ride.shift(game,1.0/60)
+		var ground=game.side
+		game.scenario(20)
+		game.jump()
+		game.lane=1
+		for frame in 6: game.ride.shift(game,1.0/60)
+		handling.append([ground,game.side])
+		game.scenario(20)
+		game.jump()
+		game.stick.y=-1
+		for frame in 180:
+			game._physics_process(1.0/60)
+			if game.air<=0: break
+		measured.append(game.elapsed)
+		assert(car.bursts==(1 if i==2 else 0))
+		game.scenario(20)
+		match i:
+			0:
+				game.reward("PERFECT EXIT",300)
+				assert(car.relay>0)
+				game.reward("PERFECT LAND",300)
+				assert(car.bursts==1 and game.boost>=1.25)
+			1:
+				game.reward("COUNTER EXIT",300)
+				car.tick(game,.44)
+				assert(car.bursts==0)
+				car.tick(game,.07)
+				assert(car.bursts==1 and game.boost>=1.6)
+			2:
+				game.jump()
+				game.stick.y=-1
+				game.advance_to(30)
+				game.action(4,1)
+				game.advance_to(45)
+				assert(car.bursts==0)
+			3:
+				game.reward("BREAK!",300)
+				game.reward("SMASH!",300)
+				assert(car.pressure==2)
+				game.jump()
+				game.advance_to(30)
+				game.action(4,1)
+				game.advance_to(45)
+				assert(car.pressure==0 and car.bursts==1 and game.boost>1)
+		game.go_home()
+		assert(car.model==i and car.bursts==0 and car.pressure==0)
+		game.open_tour(556677)
+		game.action(33,1)
+		assert(game.train.mesh==mesh and car.model==i)
+		game.go_home()
+	assert(handling[3][0]<handling[0][0] and handling[2][1]>handling[0][1])
+	assert(measured[2]>measured[0]+.2)
+	game.action(40,1)
+	game.action(41,1)
+	game.action(10,1)
+	assert(car.model==3 and game.train.mesh==seen[3])
+	game.action(40,1)
+	game.action(41,1)
+	game.action(2,1)
+	print("FLEET PASS ",handling," air ",measured)
 
 func check_expedition():
 	game.go_home()

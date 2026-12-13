@@ -452,6 +452,11 @@ func race_hud():
 	for i in 10:
 		var active=speed>i*22
 		slab(53+i*18,101,11,7,(pink if i>=8 else mint) if active else Color("34425d"))
+	var car=g.fleet
+	var tint_car=Color(car.INK[car.model])
+	slab(261,37,127,62,navy)
+	label(330,62,car.NAMES[car.model],19,tint_car,true)
+	label(330,86,car.status(),15,Color.WHITE,true)
 	var section_name=g.Track.Layout.district_at(g.s) if g.route==0 else g.Track.Layout.TITLES[g.route]
 	label(52,137,section_name+("   /   "+str(g.stars)+" OF 3" if g.tour==null else ""),18,Color.WHITE,false,5)
 	if g.tour!=null:
@@ -547,6 +552,13 @@ func result_button(retry):
 	return Rect2(w*.5+(12 if retry else -412),(h-720)*.5+559,400,88)
 
 func hit(p):
+	if g.garage:
+		if p.x<210 and p.y<112: return 10
+		for i in 4:
+			if car_row(i).has_point(p): return 41+i
+		if confirm_car().has_point(p): return 2
+		return -2
+	if g.state==g.State.HOME and not g.mode_select and garage_button().has_point(p): return 40
 	if g.state==g.State.DRAFT:
 		if p.x<235 and p.y<140: return 10
 		for i in 2:
@@ -760,6 +772,9 @@ func practice_menu():
 	label(w*.5,y+684,"练习成绩不计入环线纪录",21,Color.WHITE,true,5)
 
 func front():
+	if g.garage:
+		garage_panel()
+		return
 	if g.mode_select:
 		practice_menu()
 		return
@@ -770,6 +785,11 @@ func front():
 		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(x+98,0),Vector2(x-65,h),Vector2(0,h)]),trim[1])
 	weather_switch()
 	var tab=tour_button().position
+	var depot=garage_button().position
+	var car=g.fleet.model
+	slab(depot.x,depot.y,264,73,navy)
+	slab(depot.x,depot.y,9,73,Color(g.fleet.INK[car]))
+	label(depot.x+24,depot.y+46,"车库   /   "+g.fleet.NAMES[car],25,Color.WHITE)
 	slab(tab.x+6,tab.y+6,264,73,navy)
 	slab(tab.x,tab.y,264,73,mint)
 	label(tab.x+25,tab.y+46,"特急远征    3 RUN",26,navy)
@@ -861,6 +881,43 @@ func rail_approach(seconds):
 		draw_polyline(arrow,tint,4,true)
 	var caption="左转 180°" if dir<0 else "右转 180°" if dir>0 else "横划接转体" if ready else "准备接轨"
 	label(mid.x,mid.y-16,caption,20,tint,true,5)
+
+func garage_button():
+	return Rect2(tour_button().position-Vector2(0,98),Vector2(276,75))
+
+func car_row(i):
+	return Rect2(55,(h-720)*.5+139+91*i,401,80)
+
+func confirm_car():
+	return Rect2(w-374,(h-720)*.5+584,314,86)
+
+func garage_panel():
+	var car=g.fleet
+	var index=g.preview
+	var y=(h-720)*.5
+	var accent=Color(car.INK[index])
+	for layer in [12,0]:
+		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(555+layer,0),Vector2(493+layer,h),Vector2(0,h)]),accent if layer else navy)
+	back_tab()
+	label(231,81,"车辆基地  /  04",26,Color.WHITE)
+	for i in 4:
+		var p=car_row(i).position
+		var chosen=i==index
+		var tint=Color(car.INK[i])
+		var ink=navy if chosen else Color.WHITE
+		slab(p.x,p.y,389,77,tint if chosen else Color("202b4b"))
+		slab(p.x,p.y,7,77,tint)
+		label(p.x+27,p.y+49,"0%d"%(i+1),21,ink)
+		label(p.x+82,p.y+51,car.NAMES[i],32,ink)
+		label(p.x+255,p.y+47,car.TYPE[i],19,ink,true)
+		if i==car.model: label(p.x+347,p.y+47,"现役",17,ink,true)
+	label(65,y+546,car.SKILLS[index],33,accent)
+	for line in 2: label(65,y+586+line*33,car.TIPS[index][line],22,Color.WHITE)
+	label(65,y+664,"推荐   /   "+car.BUILD[index],18,accent)
+	var b=confirm_car().position
+	slab(b.x+6,b.y+7,301,82,navy)
+	slab(b.x,b.y,301,82,accent)
+	label(b.x+155,b.y+53,"选用"+car.NAMES[index]+"  >>",27,navy,true)
 
 func tour_button():
 	return Rect2(maxf(0,w-1280)*.22+450,(h-720)*.5+575,276,75)

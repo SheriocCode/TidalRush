@@ -86,16 +86,55 @@ func roof_crest():
 				var y=2.82+j*.075
 				face(Vector3(side*.15,y,end*(3.49-j*.08)),Vector3(side*.59,y,end*(3.49-j*.08)),Vector3(side*.73,y+.059,end*(3.43-j*.08)),Vector3(side*.28,y+.059,end*(3.43-j*.08)),ICE if j==0 else GOLD)
 
-func train():
+# The running gear, lamps and glazing stay registered with the shared cab shader.
+func equipment(model,accent):
+	for side in [-1,1]:
+		match model:
+			1:
+				# Twin swept fins and a deep side skirt.
+				for end in [-1,1]:
+					var a=Vector3(side*1.10,3.13,end*1.34)
+					var b=Vector3(side*1.10,3.13,end*3.07)
+					var c=Vector3(side*1.30,3.85,end*3.07)
+					var d=Vector3(side*1.25,3.62,end*2.62)
+					face(a,b,c,d,"ff3820")
+					face(d,c,c+Vector3.UP*.08,d+Vector3.UP*.08,accent)
+					box(side*1.59,.91,end*2.5,.07,.31,1.56,"ff3c17")
+				box(side*1.53,.63,0,.13,.18,6.55,INK)
+				for i in 4: box(side*1.59,1.05,.55*i-1,.05,.58,.26,accent)
+			2:
+				# Feathered shoulder ducts. Staggering the vanes preserves lamp sightlines.
+				for n in 4:
+					var z=1.52-n*.92
+					box(side*1.27,3.16,z,.54,.13,.77,"218be8",side*.53)
+					box(side*1.36,3.33,z+.04,.56,.12,.67,ICE,side*.65)
+				for end in [-1,1]:
+					box(side*1.05,2.94,end*3.26,.61,.09,.18,"167ac3",side*.22)
+					box(side*1.57,1.38,end*1.86,.09,.22,2.6,accent)
+			3:
+				# Armoured shutters, reinforced end sill and ribbed roof packs.
+				for end in [-1,1]:
+					box(side*.74,.45,end*3.72,1.32,.28,.34,INK)
+					for i in 4: box(side*(.26+i*.29),.45,end*3.90,.14,.25,.025,accent,-.38)
+				for i in 5:
+					box(side*1.58,1.07,i*1.24-2.48,.12,.57,1.11,"374563")
+					box(side*1.60,1.28,i*1.24-2.48,.09,.07,1.04,accent)
+				box(side*1.03,3.38,.29,.49,.46,3.43,INK)
+				for i in 7: box(side*1.03,3.63,i*.45-1.08,.45,.07,.28,"e39732" if i%2 else accent)
+
+func train(model=0):
+	var body=["ff1722","aa1234","effeff","e7a225"][model]
+	var panel=["b51c46","590f37","69c7ef","38435a"][model]
+	var accent=[GOLD,"ffea50","54edff","ffcb23"][model]
 	# Octagonal body, slanted glazing and inset end plates.
 	box(0,.51,0,2.48,.33,6.75,INK)
 	shell(.43,.66,1.25,1.48,3.29,3.58,.21,"293050",INK)
-	shell(.66,1.39,1.48,1.52,3.58,3.72,.21,"ff1722","b51c46")
-	shell(1.39,1.55,1.52,1.52,3.72,3.72,.21,ICE,GOLD)
+	shell(.66,1.39,1.48,1.52,3.58,3.72,.21,body,panel)
+	shell(1.39,1.55,1.52,1.52,3.72,3.72,.21,ICE,accent)
 	shell(1.55,2.71,1.52,1.46,3.72,3.49,.21,INK,"293a67")
-	shell(2.71,2.83,1.46,1.43,3.49,3.44,.21,"ff6052","dc2142")
-	shell(2.83,3.06,1.43,1.21,3.44,3.23,.21,"ff944e","fa5044")
-	box(0,3.04,0,2.39,.07,6.34,"ff6143")
+	shell(2.71,2.83,1.46,1.43,3.49,3.44,.21,"ff6052" if model==0 else body,"dc2142" if model==0 else panel)
+	shell(2.83,3.06,1.43,1.21,3.44,3.23,.21,"ff944e" if model==0 else accent,"fa5044" if model==0 else body)
+	box(0,3.04,0,2.39,.07,6.34,"ff6143" if model==0 else panel)
 	box(0,3.118,-.12,1.86,.14,4.6,"313951")
 	for j in 2:
 		box(0,3.22,1.13-j*2.23,1.68,.13,2.08,"bacde0")
@@ -197,4 +236,5 @@ func train():
 	for end in [-1,1]:
 		box(0,3.16,end*2.68,.34,.13,.74,INK)
 		box(0,3.24,end*2.68,.18,.04,.48,GOLD)
+	equipment(model,accent)
 	return finish()

@@ -283,7 +283,7 @@ func step(g,dt):
 		elif trim>.38:
 			counter_ready=false
 			catch_time=0
-		torque=minf(1,torque+dt*(.88+.38*trim))
+		torque=minf(1,torque+dt*(.88+.38*trim)*(1.24 if g.fleet.model==1 else 1.0))
 		g.power=minf(100,g.power+dt*(12+7*trim))
 		if absf(distance)<=perfect_radius(g) and not pulse and loaded>=.22 and torque>=.29:
 			pulse=true
@@ -601,6 +601,12 @@ func shift(g,dt):
 	var step_dt=dt/slices
 	var stiffness=370.0 if g.air>0 else 535.0
 	var damping=31.0 if g.air>0 else 38.0
+	if g.fleet.model==2 and g.air>0:
+		stiffness=540.0
+		damping=37.0
+	elif g.fleet.model==3 and g.air<=0:
+		stiffness=410.0
+		damping=35.0
 	for i in slices:
 		slide_v+=((goal-g.side)*stiffness-slide_v*damping)*step_dt
 		slide_v=clampf(slide_v,-24,24)
@@ -628,4 +634,5 @@ func propulsion(g,dt):
 		g.speed=move_toward(g.speed,target_speed,dt*16)
 	elif g.air>0: g.speed=move_toward(g.speed,base,dt*3)
 	elif not g.held.is_empty() and not g.manual: g.speed=move_toward(g.speed,21,dt*18)
+	elif g.fleet.model==3: g.speed=move_toward(g.speed,base,dt*(5.5 if g.speed>base else 12))
 	else: g.speed=move_toward(g.speed,base,dt*(10 if g.speed>base else 15))

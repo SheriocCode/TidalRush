@@ -1,5 +1,34 @@
 extends Node
 
+var motor=0
+var horn=AudioStreamPlayer.new()
+var cues=[]
+
+func signature(index):
+	if DisplayServer.get_name()=="headless": return
+	horn.stream=cues[index]
+	horn.play()
+
+func build_cues():
+	add_child(horn)
+	if DisplayServer.get_name()=="headless": return
+	for i in 4:
+		var signal_wave=AudioStreamWAV.new()
+		signal_wave.mix_rate=22050
+		signal_wave.format=AudioStreamWAV.FORMAT_16_BITS
+		var samples=PackedByteArray()
+		samples.resize(13230)
+		for n in 6615:
+			var t=n/22050.0
+			var phase=TAU*[440,220,740,110][i]*t
+			var value=sin(phase)+.48*sin(phase*1.5)
+			if i==1: value=sin(phase*(1+2*t))+.42*sin(phase*2)
+			if i==2: value=sin(phase*(1+.55*t))+.3*sin(phase*2.01)
+			if i==3: value=sin(phase*(1-.65*t))+.55*sin(phase*3)*exp(-20*t)
+			samples.encode_s16(n*2,int(value*7100*exp(-10*t)*minf(1,t*320)*minf(1,(.3-t)*80)))
+		signal_wave.data=samples
+		cues.append(signal_wave)
+
 var sounds=[]
 var voices=[]
 var music_player
@@ -25,6 +54,7 @@ func _ready():
 		var player=AudioStreamPlayer.new()
 		add_child(player)
 		voices.append(player)
+	build_cues()
 	music()
 	setup_sound()
 	add_child(chimes)
@@ -153,7 +183,7 @@ func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered, balance
 	skid.volume_db=move_toward(skid.volume_db,linear_to_db(maxf(.0003,wet*.32)),dt*340)
 	skid.pitch_scale=clampf(speed/38.0,.62,1.6)*(.78+.24*absf(balance) if grind else 1.24 if counter else 1.02+.13*bend)
 	whine.volume_db=move_toward(whine.volume_db,-29 if air>0 else -12 if covered else -17,dt*92)
-	whine.pitch_scale=.35+speed*.019
+	whine.pitch_scale=(.35+speed*.019)*[1.0,1.17,1.32,.74][motor]
 
 
 func pause_motion(paused):

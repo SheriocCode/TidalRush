@@ -31,6 +31,32 @@ var weather=preload("res://src/visuals/weather.gd").new()
 var coast_paint=ShaderMaterial.new()
 var shadow
 var train
+var fleet=preload("res://src/gameplay/fleet.gd").new()
+var garage=false
+var preview=0
+var cars={}
+
+func display_car(index):
+	if not cars.has(index):
+		var shell=preload("res://src/visuals/train.gd").new().train(index)
+		cars[index]=shell.mesh
+		shell.free()
+	train.mesh=cars[index]
+	preview=index
+
+func garage_input(key):
+	if key in [10,5]:
+		display_car(fleet.model)
+		garage=false
+	elif key==2:
+		fleet.model=preview
+		audio.motor=preview
+		garage=false
+		persist()
+	elif key in [0,1] or (key>=41 and key<=44):
+		display_car((preview+(1 if key==1 else 3))%4 if key<2 else key-41)
+		audio.signature(preview)
+	hud.queue_redraw()
 var chunks=[]
 var world_groups=[]
 var last_detail=-1
@@ -208,6 +234,7 @@ func setup_course():
 	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
 	train=preload("res://src/visuals/train.gd").new().train()
+	cars[0]=train.mesh
 	var cab_paint=ShaderMaterial.new()
 	cab_paint.shader=preload("res://assets/shaders/cab.gdshader")
 	train.material_override=cab_paint
@@ -280,6 +307,9 @@ func setup_interface():
 	layer.add_child(hud)
 	var save=ConfigFile.new()
 	save.load("user://record.cfg")
+	fleet.model=clampi(int(save.get_value("game","car",0)),0,3)
+	display_car(fleet.model)
+	audio.motor=fleet.model
 	best=save.get_value("game","best14",0)
 	tour_best=save.get_value("game","tour2",0)
 	quiet=save.get_value("game","quiet",false)
@@ -308,6 +338,7 @@ func apply_settings():
 func persist():
 	var save=ConfigFile.new()
 	save.load("user://record.cfg")
+	save.set_value("game","car",fleet.model)
 	save.set_value("game","best14",best)
 	save.set_value("game","tour2",tour_best)
 	save.set_value("game","calm",calm)
@@ -317,6 +348,7 @@ func persist():
 	save.save("user://record.cfg")
 
 func start():
+	fleet.reset()
 	new_record=false
 	burst_time=0
 	trails.reset()
@@ -386,7 +418,8 @@ func pause_run():
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state==State.RUNNING: pause_run()
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
-		if state in [State.RUNNING,State.PAUSED]: pause_run()
+		if garage: garage_input(10)
+		elif state in [State.RUNNING,State.PAUSED]: pause_run()
 		elif state in [State.FINISHED,State.DRAFT] or mode_select: go_home()
 		else: get_tree().quit()
 
@@ -401,6 +434,13 @@ func show_draft():
 	hud.queue_redraw()
 
 func action(key,id):
+	if state==State.HOME and garage:
+		garage_input(key)
+		return
+	if state==State.HOME and not mode_select and key==40:
+		garage=true
+		hud.queue_redraw()
+		return
 	if state==State.HOME and not mode_select and key==30:
 		open_tour(randi_range(100000,999999))
 		return
@@ -523,6 +563,7 @@ func sync_gate():
 			break
 
 func go_home():
+	if garage: garage_input(10)
 	tour=null
 	start()
 	state=State.HOME
@@ -789,6 +830,9 @@ func continue_swipe(id,p):
 
 func _input(e):
 	if e is InputEventKey and not e.echo:
+		if state==State.HOME and e.pressed and e.keycode==KEY_G and not mode_select:
+			action(40,-1)
+			return
 		if state==State.DRAFT and e.pressed and e.keycode in [KEY_1,KEY_2,KEY_3]:
 			action(33+[KEY_1,KEY_2,KEY_3].find(e.keycode),-1)
 			return
@@ -951,10 +995,12 @@ func update_air(dt):
 		landing=.22
 		if pounding:
 			smash=.35
+			if not on_gap: fleet.slam(self)
 			if s>=1800 and s<=1880:
 				spring_key=true
 				reward("ONSEN KEY",600)
 			elif not district.pound(self): popup("SMASH")
+		fleet.used=false
 		ride.land(self)
 		pounding=false
 		spinning=false
@@ -1263,6 +1309,7 @@ func reward(t,points):
 		return
 	if chain==0: ride.style.clear_line()
 	points=trick(t,points)
+	fleet.event(self,t)
 	chain+=1
 	peak=maxi(peak,chain)
 	combo_time=2.5
@@ -1295,6 +1342,7 @@ func _physics_process(dt):
 	boost=maxf(0,boost-dt)
 	stun=maxf(0,stun-dt)
 	landing=maxf(0,landing-dt)
+	fleet.tick(self,dt)
 	update_air(dt)
 	ride.landing_tap=maxf(0,ride.landing_tap-dt)
 	rail_shift=move_toward(rail_shift,rail_destination(),dt*SHIFT_SPEED)
