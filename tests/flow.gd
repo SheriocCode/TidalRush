@@ -258,6 +258,7 @@ func run():
 	check_camera()
 	check_signs()
 	check_footprint()
+	check_harbour()
 	print("FLOW PASS")
 	quit()
 
@@ -414,3 +415,42 @@ func check_footprint():
 	assert((sideways*Vector3(3,0,0)).length()<1)
 	assert((sideways*Vector3(0,3,0)).length()>1)
 	print("PROJECTION PASS")
+
+func check_harbour():
+	game.scenario(460)
+	game.eco=false
+	game.calm=false
+	var h=game.harbour
+	assert(h.get_child_count()==3)
+	assert(h.rotors.multimesh.instance_count==6)
+	assert(h.hoists.multimesh.instance_count==9)
+	assert(h.express.multimesh.instance_count==20)
+	for node in h.get_children(): assert(node.multimesh.mesh.get_surface_count()==1)
+	for i in h.express.multimesh.instance_count:
+		var p=h.express.multimesh.get_instance_transform(i).origin
+		assert(absf(Vector2(p.x,p.z).length()-h.RADIUS)<.002)
+		assert(absf(p.y-h.Land.DECK)<.001)
+	for i in range(0,game.Track.LENGTH,8):
+		for route in game.Track.START.size():
+			if i<game.Track.START[route] or i>game.Track.STOP[route]: continue
+			assert(game.Track.road(i)+game.Track.offset(i,route).x-h.Land.INNER>60)
+	var angle=h.express.rotation.y
+	game._process(.25)
+	assert(absf(angle_difference(h.express.rotation.y,angle)-.25*h.SPEED/h.RADIUS)<.0001)
+	var t=h.clock
+	var water_time=game.water.get_shader_parameter("clock")
+	game.pause_run()
+	game._process(.5)
+	assert(h.clock==t and game.water.get_shader_parameter("clock")==water_time)
+	game.pause_run()
+	game.calm=true
+	game._process(.25)
+	assert(h.clock==t and h.express.visible)
+	game.calm=false
+	game.eco=true
+	game._process(.25)
+	assert(h.clock==t and not h.express.visible and h.rotors.visible and h.hoists.visible)
+	game.eco=false
+	game._process(.25)
+	assert(h.express.visible and is_equal_approx(h.clock,t+.25))
+	print("HARBOUR PASS")

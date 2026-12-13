@@ -162,9 +162,33 @@ func run():
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
+		if d in [25,2176,3204,4020,882]:
+			var thumb=shot.duplicate()
+			thumb.resize(560,315,Image.INTERPOLATE_BILINEAR)
+			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.87)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
+	# Look along the unplayable inner line. Only the express moves inside this crop.
+	game.hud.visible=false
+	game.cam.fov=37
+	var h=game.harbour
+	var position=h.express.to_global(h.express.multimesh.get_instance_transform(1).origin)
+	var outward=Vector3(position.x+game.Track.R,0,position.z).normalized()
+	game.cam.position=position+outward*88+Vector3.UP*14
+	game.cam.look_at(position+Vector3.UP*2)
+	var prior
+	for i in 2:
+		h.sample_motion(.64,false,false)
+		for frame in 2: await RenderingServer.frame_post_draw
+		var view=root.get_texture().get_image()
+		var crop=view.get_region(Rect2i(300,205,360,72))
+		if i==1: assert(crop.get_data()!=prior)
+		prior=crop.get_data()
+		var path=OS.get_environment("RUSH_FRAMES")
+		if path!="": assert(view.save_png(path.path_join("express-%d.png"%i))==OK)
+		view.resize(560,315,Image.INTERPOLATE_BILINEAR)
+		print("VIEW_",7000+i,"=",Marshalls.raw_to_base64(view.save_jpg_to_buffer(.87)))
 	# Release the scene while the dummy audio driver can still drain its mix queue.
 	game.queue_free()
 	await process_frame

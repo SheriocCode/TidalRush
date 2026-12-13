@@ -8,12 +8,29 @@ const RED="fa384d"
 const WHITE="fff4d7"
 const GOLD="ffce39"
 
+const WIND=[2256,2448,2640,4320,4512,4704]
+const INNER=-178.0
+const DECK=6.0
+
+static func hub_height(s):
+	return 30+(int(s/48)%3)*5
+
+static func crane_at(d):
+	return d>=3000 and d<3900 and int(d)%96==2
+
 static func build(m,s):
+	# A separate commuter ring. Baked into the existing permanent chunks.
+	for i in 3:
+		var z=-s-8-i*16
+		m.box(INNER,DECK-.68,z,4.7,1.36,16,"416491")
+		m.box(INNER+2.36,DECK-.26,z,.14,.5,16,"c8e1ed")
+	m.box(INNER,-1.5,-s,2.1,14,2.7,"4f6894")
+	m.box(INNER,4,-s,4.3,1.5,3.5,INK)
+	m.box(INNER,-7.6,-s,5,1.4,6,"2d4783")
 	var x=Track.road(s)
 	if s==1008: ferry(m,x-82,-s)
 	if s==1728: shrine(m,x-75,-s)
-	if s in [2256,2448,2640,4320,4512,4704]:
-		turbine(m,x-89,-s,30+(int(s/48)%3)*5,s*.016)
+	if s in WIND: turbine(m,x-89,-s,hub_height(s))
 	if s==3216 or s==3792:
 		tower(m,x-94,-s)
 	if s==5088: ferry(m,x-66,-s)
@@ -56,17 +73,12 @@ static func shrine(m,x,z):
 	m.box(x,34,z,.52,10,.55,INK)
 	for i in 5: m.box(x,32+i*1.32,z,3-i*.44,.47,3-i*.44,GOLD)
 
-static func turbine(m,x,z,h,phase):
+static func turbine(m,x,z,h):
 	m.box(x,-5,z,9,7,9,"384c77")
 	m.box(x,h*.5-1,z,2.3,h+3,2.3,WHITE)
 	m.box(x,1,z,2.6,5,2.6,RED)
 	m.box(x,h,z,4.4,3.4,5.2,INK)
-	for i in 3:
-		var a=phase+i*TAU/3.0
-		for j in 4:
-			var r=3.5+5*j
-			m.box(x-r*sin(a),h+r*cos(a),z+3,2.45-.43*j,5.1,.8,RED if j==3 else WHITE,a)
-	m.box(x,h,z+3.8,3.5,3.5,1.5,GOLD,phase)
+	m.box(x,h,z+2.64,1.9,1.9,1.2,GOLD)
 
 static func tower(m,x,z):
 	m.box(x,-4,z,30,10,24,"334875")

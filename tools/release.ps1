@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.22') { $notes = "新增海面白浪、海上通勤列车、风机与港口吊装动画，暂停时同步冻结环境。 $notes" }
     if ($version -eq '1.21') { $notes = "双端驾驶室、线路数字牌、车顶风扇与轨面投影，调整隧道光影和远景色彩。 $notes" }
     if ($version -eq '1.20') { $notes = "沿途地标、动态分岔指引和穿廊三门预告，调整进出隧道的障碍间距。 $notes" }
     if ($version -eq '1.19') { $notes = "优化追车镜头、空中换向、落地悬挂与高速拖尾。 $notes" }

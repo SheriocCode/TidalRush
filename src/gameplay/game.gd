@@ -22,6 +22,8 @@ var camera_lead=Vector3.ZERO
 var elevated=[]
 const SHIFT_SPEED=28.0
 var rail_shift=0.0
+var harbour=preload("res://src/visuals/harbour.gd").new()
+var water=ShaderMaterial.new()
 var coast_paint=ShaderMaterial.new()
 var shadow
 var train
@@ -194,9 +196,9 @@ func setup_course():
 	add_child(train)
 	add_child(trails)
 	add_child(coast_life)
+	add_child(harbour)
 	c.box(-Track.R,-8.1,0,6100,.1,6100,"1fc4d9")
 	var sea=c.finish()
-	var water=ShaderMaterial.new()
 	water.shader=preload("res://assets/shaders/water.gdshader")
 	sea.material_override=water
 	add_child(sea)
@@ -1382,7 +1384,10 @@ func _process(dt):
 	frame+=1
 	if state==State.PAUSED: return
 	tick+=dt
-	coast_life.sample_motion(tick,eco,calm)
+	harbour.sample_motion(dt,eco,calm)
+	coast_life.sample_motion(harbour.clock,eco,false)
+	water.set_shader_parameter("clock",harbour.clock)
+	water.set_shader_parameter("economy",eco)
 	if state==State.HOME:
 		if frame%3==0: hud.queue_redraw()
 		return

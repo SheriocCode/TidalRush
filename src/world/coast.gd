@@ -206,11 +206,10 @@ func district(d,n):
 		for i in 3:
 			world_batch.box(x-8,1+i*3,z,5.2,2.9,17,PALETTE[(int(d/24)+i)%7])
 			for rib in 5: box(x-10.7,1+i*3,z-7+3.5*rib,.21,2.7,.23,INK)
-		if int(d/24)%4==0:
+		if Landmarks.crane_at(d):
 			for side in [-1,1]: world_batch.box(x+side*3,11,z,1.3,24,2,GOLD,-side*.21)
 			world_batch.box(x-7,23,z,34,1.5,2.35,GOLD)
-			world_batch.box(x-19,18,z,.2,10,.25,INK)
-			world_batch.box(x-19,13,z,4,2,6,RED)
+			world_batch.box(x-7,22.21,z,33,.26,1.24,INK)
 	if d>=4070 and d<4960 and n%4==0:
 		var h=13+9*sin(d*.027)
 		for tier in 3:
