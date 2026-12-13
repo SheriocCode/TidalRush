@@ -72,8 +72,8 @@ void fragment() {
 	if (COLOR.a<.75) {
 		float level=floor(COLOR.a*5.+.5);
 		vec3 on_color=charge_steps>2.5 ? vec3(1.,.19,.46) : vec3(1.,.82,.09);
-		if(thrust>.5) on_color=vec3(.11,1.,.94);
-		ink=(level<=charge_steps || thrust>.5) ? on_color : vec3(.08,.16,.28);
+		ink=level<=charge_steps ? on_color : vec3(.08,.16,.28);
+		if(thrust>.5 && charge_steps<.5) ink=vec3(.11,1.,.94);
 		if(brake>.5 && charge_steps<.5) ink=vec3(1.,.08,.035);
 	}
 	ALBEDO=ink;

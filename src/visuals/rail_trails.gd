@@ -56,8 +56,9 @@ func spray(g,tangent,lateral):
 		var kick=.8+.41*(i%4)
 		p+=lateral*(side*.19+t*spread)+Vector3.UP*(t*kick-.76*t*t)
 		var velocity=-tangent*(.177*g.speed)+lateral*spread+Vector3.UP*(kick-1.52*t)
-		var tail=p-velocity*(.065+.016*(i%3))
-		var edge=Vector3.UP*(.066-.045*t)
+		var tail=p-velocity*(.096+.024*(i%3))
+		# A vertical-only triangle collapses when seen directly along the rail.
+		var edge=(Vector3.UP-lateral*(side*.68))*(.118-.064*t)
 		ribbon.surface_set_color(cool)
 		ribbon.surface_add_vertex(tail)
 		ribbon.surface_set_color(hot)
@@ -120,7 +121,8 @@ func follow(g,dt):
 			var p=tip if i<0 else path[(head-i+COUNT)%COUNT]
 			var age=0.0 if i<0 else float(i)+clock/INTERVAL
 			var strength=(1.0-age/(count-1+clock/INTERVAL))*minf(1.0,intensity)
-			var width=Vector3.UP*(strength*(.141+maxf(0,outside)*.14))
+			var flare=1.0 if side_index==0 else -1.0
+			var width=(Vector3.UP+lateral*flare)*strength*(.145+maxf(0,outside)*.14)
 			var color=tint if strength<.57 else tint.lerp(Color.WHITE,.56)
 			if g.grind and not g.sweet: color=Color("ff7632")
 			if outside>.3 and g.boost<=0: color=Color("ff4267") if strength<.52 else Color("ffe445")
