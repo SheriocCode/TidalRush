@@ -421,6 +421,7 @@ func hit(p):
 				if Rect2(dx-35,132+85*i,595,84).has_point(p): return [16,12,13,14,15,17][i]
 			return -2
 		if Rect2(w-358,25,326,92).has_point(p): return 17
+		if Rect2(w-342,h-131,318,111).has_point(p): return 20
 		if Rect2(dx-36,567,330,85).has_point(p): return 11
 		return 2
 	if g.state in [g.State.PAUSED,g.State.FINISHED] and p.x<235 and p.y<140: return 10
@@ -502,6 +503,34 @@ func _draw():
 const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙","港城三层立交","跨海大桥"]
 const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨","左轨上高架，特技落地后右跳","右轨上桥，交叉处向右跳回主线"]
 
+func weather_switch():
+	var mode=g.weather.mode
+	var x=w-323
+	var y=h-113
+	var tint=[mint,lemon,Color("71dcff"),Color("ff9456"),Color("ed94ff")][mode]
+	slab(x+3,y+6,274,76,tint)
+	slab(x,y,274,76,navy)
+	var center=Vector2(x+43,y+35)
+	if mode==4:
+		draw_circle(center,19,tint)
+		draw_circle(center+Vector2(8,-6),16,navy)
+	elif mode==2:
+		draw_circle(center+Vector2(-11,1),10,tint)
+		draw_circle(center+Vector2(1,-5),14,tint)
+		draw_circle(center+Vector2(12,1),10,tint)
+		for i in [-1,0,1]: draw_line(center+Vector2(i*11,14),center+Vector2(i*11-3,20),tint,3)
+	else:
+		draw_circle(center,13,tint)
+		for j in 8:
+			var ray=Vector2.from_angle(j*PI/4)
+			draw_line(center+ray*17,center+ray*23,tint,3)
+		if mode!=1:
+			draw_rect(Rect2(center.x-26,center.y+4,52,23),navy)
+			for i in 3: draw_line(center+Vector2(-22+i*5,9+i*6),center+Vector2(22-i*5,9+i*6),tint,3)
+	label(x+82,y+36,g.weather.NAMES[mode],25,Color.WHITE)
+	for i in 5: slab(x+79+i*25,y+49,19,6,tint if i==mode else Color("40485e"))
+	label(x+236,y+49,">",32,tint,true)
+
 func front():
 	var dx=maxf(0,w-1280)*.22+72
 	var edge=dx+(550 if g.mode_select else 397)
@@ -510,8 +539,7 @@ func front():
 		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(x+98,0),Vector2(x-65,h),Vector2(0,h)]),trim[1])
 	for i in 8:
 		slab(dx+315+i*14,18,7,33,pink if i%3==0 else mint)
-	for i in 3:
-		slab(w-235+i*54,h-43,42,14,[mint,lemon,pink][i])
+	if not g.mode_select: weather_switch()
 	if g.mode_select:
 		draw_rect(Rect2(0,0,w,h),Color("06153362"))
 		slab(dx-16,63,92,47,mint)

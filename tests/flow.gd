@@ -259,6 +259,7 @@ func run():
 	check_signs()
 	check_footprint()
 	check_harbour()
+	check_weather()
 	print("FLOW PASS")
 	quit()
 
@@ -454,3 +455,31 @@ func check_harbour():
 	game._process(.25)
 	assert(h.express.visible and is_equal_approx(h.clock,t+.25))
 	print("HARBOUR PASS")
+
+func check_weather():
+	game.go_home()
+	var w=game.weather
+	w.mode=0
+	var button=game.hud.hit(Vector2(game.hud.w-162,game.hud.h-78))
+	assert(button==20)
+	for i in range(1,6):
+		game.action(button,1)
+		assert(game.state==game.State.HOME and w.mode==i%5)
+		assert(w.current==w.FIXED[i%5])
+		if i<5: assert(w.palette(3100)==w.current)
+	var previous=Vector3.ZERO
+	for d in range(game.Track.LENGTH+1):
+		var tint=w.palette(d)
+		assert(tint.x+tint.y+tint.z<1.0001 and previous.distance_to(tint)<.01)
+		previous=tint
+	assert(previous==Vector3.ZERO)
+	for d in [25,1100,2300,3200]:
+		game.scenario(d)
+		game.update_view(1)
+		assert(w.current==w.FIXED[[25,1100,2300,3200].find(d)+1])
+		game.pause_run()
+		var held=w.current
+		game._process(1)
+		assert(w.current==held)
+		game.pause_run()
+	print("WEATHER PASS")

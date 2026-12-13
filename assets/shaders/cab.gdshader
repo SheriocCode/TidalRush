@@ -38,6 +38,7 @@ float destination(vec2 uv,int digit) {
 	return (bits & segment)!=0 ? 1. : 0.;
 }
 
+uniform vec3 weather=vec3(0.);
 void fragment() {
 	vec3 ink = paint(COLOR.rgb,VERTEX,mat3(INV_VIEW_MATRIX));
 	vec3 p = abs(local_pos);
@@ -46,6 +47,8 @@ void fragment() {
 		float ray = local_pos.x + .61*local_pos.y + MODEL_MATRIX[2].x*1.7;
 		ink += vec3(.12,.22,.21)*step(.83,fract(ray*.55));
 	}
+	ink*=vec3(1.)+weather.x*vec3(.13,-.19,-.18)+weather.y*vec3(-.25,-.26,-.04)+weather.z*vec3(-.12,-.03,.05);
+	if(p.z>3.82 && p.y>.97 && p.y<1.14 && p.x>.72 && p.x<1.14) ink=mix(ink,vec3(1.,.96,.69),weather.y);
 	ink *= mix(vec3(1.),vec3(.51,.62,.89),cover);
 	if (p.z>3.815 && p.y>.898 && p.y<1.22 && p.x>.64) {
 		ink=mix(ink,vec3(1.,.055,.018),brake);

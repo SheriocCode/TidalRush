@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform vec3 weather=vec3(0.);
 uniform float clock=0.;
 uniform bool economy=false;
 varying vec3 ocean;
@@ -29,5 +30,13 @@ void fragment(){
 		sea=mix(sea,vec3(.46,1.,.96),step(.985,shape)*crest);
 		sea=mix(sea,vec3(.99,1.,.96),step(1.075,shape)*crest);
 	}
+	float gold=step(.944,dot(sight,normalize(vec2(-.27,1.)))+.032*ripple);
+	float silver=step(.96,dot(sight,normalize(vec2(.75,.68)))+.026*ripple);
+	vec3 dusk=vec3(.26,.075,.31)+sea*vec3(.62,.34,.28);
+	dusk=mix(dusk,vec3(1.,.76,.35),gold*step(.16,swell));
+	vec3 night=vec3(.026,.018,.14)+sea*vec3(.24,.22,.36);
+	night=mix(night,vec3(.37,.91,1.),silver*step(.29,swell));
+	night=mix(night,vec3(.97,.28,.69),step(1.84,ripple)*step(.22,swell));
+	sea+=weather.x*(dusk-sea)+weather.y*(night-sea)+weather.z*(vec3(.04,.14,.17)-sea*.29);
 	ALBEDO=sea;
 }

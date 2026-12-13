@@ -24,6 +24,7 @@ const SHIFT_SPEED=28.0
 var rail_shift=0.0
 var harbour=preload("res://src/visuals/harbour.gd").new()
 var water=ShaderMaterial.new()
+var weather=preload("res://src/visuals/weather.gd").new()
 var coast_paint=ShaderMaterial.new()
 var shadow
 var train
@@ -146,6 +147,7 @@ func _ready():
 	setup_course()
 	add_child(updates)
 	setup_interface()
+	weather.materials=[weather.environment.sky.sky_material,coast_paint,water,train.material_override,harbour.moving,coast_life.material]
 	add_child(audio)
 	show_depot()
 
@@ -158,6 +160,7 @@ func setup_environment():
 	env.fog_density=.0023
 	env.fog_sky_affect=0
 	var world=WorldEnvironment.new()
+	weather.environment=env
 	world.environment=env
 	add_child(world)
 	cam.far=Track.FAR_PLANE
@@ -264,6 +267,7 @@ func setup_interface():
 	quiet=save.get_value("game","quiet",false)
 	calm=save.get_value("game","calm",false)
 	eco=save.get_value("game","eco",false)
+	weather.mode=clampi(int(save.get_value("game","weather",0)),0,weather.NAMES.size()-1)
 	apply_settings()
 
 func place(t,k,l,d,line=0):
@@ -290,6 +294,7 @@ func persist():
 	save.set_value("game","calm",calm)
 	save.set_value("game","quiet",quiet)
 	save.set_value("game","eco",eco)
+	save.set_value("game","weather",weather.mode)
 	save.save("user://record.cfg")
 
 func start():
@@ -366,6 +371,12 @@ func _notification(what):
 		else: get_tree().quit()
 
 func action(key,id):
+	if state==State.HOME and not mode_select and key==20:
+		weather.mode=(weather.mode+1)%weather.NAMES.size()
+		weather.sample_at(0)
+		persist()
+		hud.queue_redraw()
+		return
 	if state==State.HOME and key==17 and not mode_select:
 		updates.activate()
 		return
@@ -1233,9 +1244,10 @@ func update_shadow(center,tangent,right,yaw,cover):
 	paint.set_shader_parameter("cast_to",tail*minf(2.48,1.36+height*.38))
 	paint.set_shader_parameter("bounds",Vector2(offset-width,offset+width))
 	paint.set_shader_parameter("contact",1.0-smoothstep(.1,2.4,height))
-	paint.set_shader_parameter("daylight",1.0-.73*cover)
+	paint.set_shader_parameter("daylight",(1.0-.73*cover)*(1.-.64*weather.current.y-.4*weather.current.z))
 
 func update_view(dt):
+	weather.sample_at(0 if state==State.HOME else s)
 	var y=height
 	if on_gap and gap_failed: y=-2.6*sin(PI*(s-1336)/16)
 	var x=Track.point(s,route,side)

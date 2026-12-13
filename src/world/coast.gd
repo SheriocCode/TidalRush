@@ -36,8 +36,8 @@ func branch(k):
 		var width=1.8 if narrow else 5.85
 		box(middle,-.48,z,width*2,.65,4,"323261" if sky else "244664")
 		for j in ([lead] if narrow else [-4,0,4]):
-			box(j,-.13,z,3.55,.075,4,PALETTE[(idx+j+7)%7] if sky else "4e7096")
-			for i in [-1,1]: box(j+i*.87,.045,z,.19,.16,4,ICE)
+			box(j,-.13,z,3.55,.075,4,PALETTE[(idx+j+7)%7] if sky else "4e7096",0,0.25)
+			for i in [-1,1]: box(j+i*.87,.045,z,.19,.16,4,ICE,0,0.5)
 		for i in [-1,1]:
 			box(middle+i*width,.15,z,.27,.58,4,col)
 			if not narrow and idx%4==0:
@@ -276,7 +276,7 @@ func segment(s):
 			for i in [-4,0,4]: world_batch.box(i,.14,z,1.2,.018,1.1,ICE)
 		if 1312<=-z and -z<1336:
 			for i in [-4,0,4]: world_batch.box(i,.13,z,1,.02,2,GOLD)
-		world_batch.box(0,-.63,z,13,1,4,"354477" if covered else "586184")
+		world_batch.box(0,-.63,z,13,1,4,"354477" if covered else "586184",0,0.25)
 		if s>=2112 and n%6==0:
 			var depth=Track.elevation(-z)+9
 			world_batch.box(0,-depth*.5-1,z,3.1,depth,2.8,"395389")
@@ -299,7 +299,7 @@ func segment(s):
 			break
 		var plaza=Track.deck(-z)
 		if plaza>=0:
-			world_batch.box(0,-.04,z,12.1,.22,4,"52679b" if n%3==0 else "495a8d")
+			world_batch.box(0,-.04,z,12.1,.22,4,"52679b" if n%3==0 else "495a8d",0,0.25)
 			for flank in [-1,1]:
 				world_batch.box(5.7*flank,.09,z,.22,.02,4,"43ffe1")
 				if n%2==0: world_batch.box(5.29*flank,.09,z,.16,.02,2.2,ICE)
@@ -314,9 +314,9 @@ func segment(s):
 				if delta>36:
 					for i in 4: world_batch.box(pad,.14+(delta-38+i)*.055,z+1.5-i,3.28,.17,1,"21dfdd" if i%2==0 else "3170a7")
 		for lane in ([] if plaza>=0 else [-4,0,4]):
-			for j in 3: box(lane,-.09,z-1.33+j*1.33,2.86,.12,.29,"22264c" if covered else "393b62")
+			for j in 3: box(lane,-.09,z-1.33+j*1.33,2.86,.12,.29,"22264c" if covered else "393b62",0,0.25)
 			for i in [-1,1]:
-				world_batch.box(lane+i*.87,.02,z,.17,.19,4,"8da3e1" if covered else "d1e6f5")
+				world_batch.box(lane+i*.87,.02,z,.17,.19,4,"8da3e1" if covered else "d1e6f5",0,0.5)
 		for i in [-1,1]:
 			world_batch.box(i*6.2,.12,z,.42,.56,4,("98a7db" if covered else "e8eee9") if n%4 else "394170")
 			box(i*6.2,1,z,.12,.16,4,INK)
@@ -342,7 +342,7 @@ func segment(s):
 			world_batch.box(x,h+.2,z,10.4,.41,11.45,"456396")
 			world_batch.box(x,h+1,z,4,2,5,"e4ecee")
 			for j in int(h/2.8):
-				for l in 4: box(x-5.04,h-j*2.8-1.6,z+l*2.55-3.8,.12,1.5,1.95,"385885")
+				for l in 4: box(x-5.04,h-j*2.8-1.6,z+l*2.55-3.8,.12,1.5,1.95,"385885",0,0)
 			if n==0:
 				box(x-5.5,h-1,z+4,.85,5,1.1,RED)
 				for b in 4: box(x-5.5,h+.6-b*1.04,z+4.58,.56,.52,.1,ICE,.25)

@@ -20,7 +20,9 @@ void vertex(){
 	}
 	kind=INSTANCE_CUSTOM.x;
 }
+uniform vec3 weather=vec3(0.);
 void fragment(){
 	ALBEDO=COLOR.rgb;
 	if(kind>.75 && COLOR.r<.17) ALBEDO=vec3(.055,.18,.39);
+	ALBEDO*=vec3(1.)+weather.x*vec3(.13,-.19,-.18)+weather.y*vec3(-.54,-.5,-.14);
 }

@@ -37,6 +37,8 @@ void vertex() {
 	VERTEX=p;
 }
 
+uniform vec3 weather=vec3(0.);
 void fragment() {
 	ALBEDO=COLOR.rgb;
+	ALBEDO*=vec3(1.)+weather.x*vec3(.13,-.19,-.18)+weather.y*vec3(-.54,-.5,-.14);
 }

@@ -29,7 +29,8 @@ func finish():
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return m
 
-func box(x,y,z,w,h,d,t,rot=0.0):
+# Alpha tags opaque scenery for the cel shader (glass, wet decks, rail heads).
+func box(x,y,z,w,h,d,t,rot=0.0,paint_tag=1.0):
 	var p=[]
 	for i in 8:
 		var a=Vector3(w*(float(i&1)-0.5),h*(float((i>>1)&1)-0.5),d*(float(i>>2)-0.5)).rotated(Vector3.BACK,rot)+Vector3(x,y,z)
@@ -38,6 +39,7 @@ func box(x,y,z,w,h,d,t,rot=0.0):
 		elif wrapping: a=Track.ring(-a.z,a.x,a.y)
 		p.append(a)
 	var c=Color(t)
+	c.a=paint_tag
 	var k=0
 	for face in [[0,1,5,4],[0,2,3,1],[1,3,7,5],[0,4,6,2],[4,5,7,6],[2,6,7,3]]:
 		st.set_color(c*([Color("73759a"),Color("a6b3de"),Color("939acd"),Color("ffdeb6"),Color.WHITE,Color.WHITE][k]))
