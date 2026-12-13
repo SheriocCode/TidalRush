@@ -4,8 +4,8 @@ enum State { HOME, RUNNING, PAUSED, FINISHED }
 const Track=preload("res://src/world/track.gd")
 const Ride=preload("res://src/gameplay/riding.gd")
 const END=Track.LENGTH
-const STAGES=[0,250,600,1050,1730,0]
-const LIMITS=[END,610,1085,1380,END,390]
+const STAGES=[0,250,600,1050,1730,0,2080]
+const LIMITS=[END,610,1085,1380,2140,390,END]
 
 # Scene and presentation
 var cam=Camera3D.new()
@@ -93,6 +93,10 @@ var smash=0.0
 var wire=false
 var grind=false
 var wall=false
+var wall_lock=0.0
+var wall_hits=0
+var wall_time=0.0
+var wall_bonus=0.0
 var manual=false
 var balance=0.0
 var sweet=false
@@ -165,7 +169,7 @@ func setup_course():
 	train.material_override=coast_paint
 	add_child(train)
 	add_child(trails)
-	c.box(-Track.R,-8.1,0,1200,.1,1200,"1fc4d9")
+	c.box(-Track.R,-8.1,0,1500,.1,1500,"1fc4d9")
 	var sea=c.finish()
 	var water=ShaderMaterial.new()
 	water.shader=preload("res://assets/shaders/water.gdshader")
@@ -318,7 +322,7 @@ func _notification(what):
 		else: get_tree().quit()
 
 func action(key,id):
-	if state==State.HOME and key==17:
+	if state==State.HOME and key==17 and not mode_select:
 		updates.activate()
 		return
 	if state!=State.RUNNING:
@@ -430,8 +434,8 @@ func leave_bridge():
 
 # Reuse the same descending intersection for trick timing and the HUD.
 func rail_contact_time():
-	if air<=0 or pounding or route!=0 or lane>0: return INF
-	var rail=2.8 if lane<0 else 5.78
+	if air<=0 or pounding or route!=0 or lane*Track.flank(s)>0: return INF
+	var rail=2.8 if lane!=0 else 5.78
 	var disc=vy*vy+62*(height-rail)
 	if disc<0: return INF
 	var t=(vy+sqrt(disc))/31.0
@@ -439,7 +443,7 @@ func rail_contact_time():
 	# A last-tick lane change cannot catch a rail across the whole track.
 	if absf(side-lane*4.0)>1.4+24*t: return INF
 	if Track.pipe(s+t*speed,true):
-		var shift=Track.HIGH_X if lane==0 else Track.LOW_X+4.0
+		var shift=Track.rail_x(s+t*speed,lane==0)-lane*4.0
 		if absf(shift-rail_shift)>1.5+SHIFT_SPEED*t: return INF
 	return t
 
@@ -449,10 +453,10 @@ func landing_target():
 	var x=lane*4.0
 	var contact=rail_contact_time()
 	if contact<INF:
-		level=2.8 if lane<0 else 5.78
+		level=2.8 if lane!=0 else 5.78
 		t=contact
 	var d=s+speed*t
-	if level>0 and Track.pipe(d,true): x=Track.HIGH_X if lane==0 else Track.LOW_X
+	if level>0 and Track.pipe(d,true): x=Track.rail_x(d,lane==0)
 	if route==0 and Track.deck(s)>=0:
 		x=clampf(side+ride.slide_v*.075+ride.steer(self)*10*maxf(0,t-.075),-4.42,4.42)
 		if Track.deck(d)<0: x=roundf(x/4.0)*4
@@ -482,6 +486,10 @@ func reset_flight():
 
 
 func reset_motion():
+	wall_lock=0
+	wall_hits=0
+	wall_time=0
+	wall_bonus=0
 	rail_shift=0.0
 	reset_flight()
 	route=0
@@ -515,6 +523,21 @@ func jump(force=0.0):
 	ride.edge_time=0
 	ride.approach_turn=0
 	ride.queued_turn=0
+	if wall:
+		wall_lock=.65
+		lane=0
+		force=maxf(force,.6)
+		if wall_time>.15:
+			var clean=wall_bonus>0
+			reward("WALL LINK" if clean else "WALL KICK",480 if clean else 180)
+			boost=maxf(boost,.65 if clean else .24)
+			ride.launch=.55
+			ride.buzz(self,22)
+	elif route==0 and Track.crest(s) and height<=0:
+		force=1.0
+		reward("RIDGE AIR",320)
+		ride.launch=.62
+		ride.buzz(self,19)
 	vy=14.2+force*7.6
 	air=(vy+sqrt(vy*vy+62*height))/31
 	grind=false
@@ -650,10 +673,35 @@ func advance_charge(dt):
 	var level=charge_level()
 	if level>previous: ride.buzz(self,CHARGE_PULSES[level-1])
 
+func ride_wall(dt):
+	wall_lock=maxf(0,wall_lock-dt)
+	wall_bonus=maxf(0,wall_bonus-dt)
+	if not wall: return
+	var run=Track.section(s)
+	if run.is_empty() or side*run[2]<2.6 or held.is_empty():
+		wall=false
+		wall_lock=.38
+		air=sqrt(2*height/31.0)
+		vy=0
+		return
+	wall_time+=dt
+	var axis=-stick.y
+	if Input.is_key_pressed(KEY_W): axis=1
+	if Input.is_key_pressed(KEY_S): axis=-1
+	if absf(axis)>.16: height=clampf(height+axis*dt*5.4,1.25,3.8)
+	var d=s-run[0]
+	var gate=floori(d/48)
+	if d>=gate*48+36 and d-speed*dt<gate*48+36 and absf(height-Track.gate_height(gate))<=.58:
+		wall_hits+=1
+		wall_bonus=.52
+		power=minf(100,power+9)
+		reward("WALL BEAT",260)
+		ride.buzz(self,14)
+
 func update_air(dt):
 	advance_charge(dt)
 	smash=maxf(0,smash-dt)
-	if grind and (not Track.pipe(s,wire) or (absf(side)>1.4 if wire else side>-2.6)):
+	if grind and (not Track.pipe(s,wire) or (absf(side)>1.4 if wire else side*Track.flank(s)>-2.6)):
 		if not Track.pipe(s,wire): ride.leave_edge(self)
 		ride.rail_pending=false
 		ride.queued_turn=0
@@ -661,29 +709,29 @@ func update_air(dt):
 		wire=false
 		air=.44
 		vy=0
-	if wall and (s>=1304 or side<2.6 or held.is_empty()):
-		wall=false
-		air=.44
-		vy=0
+	ride_wall(dt)
 	if air<=0: return
 	var prev=height
 	vy-=31*dt
 	height+=vy*dt
 	air=maxf(.001,(vy+sqrt(maxf(0,vy*vy+62*height)))/31)
 	if Track.pipe(s,false) and not pounding:
-		if Track.pipe(s,true) and prev>=5.78 and height<=5.78 and absf(side)<1.5 and absf(side+rail_shift-Track.HIGH_X)<1.6:
+		if Track.pipe(s,true) and prev>=5.78 and height<=5.78 and absf(side)<1.5 and absf(side+rail_shift-Track.rail_x(s,true))<1.6:
 			grind=true
 			wire=true
 			height=5.78
 			sweet=absf(side)<.42 and absf(vy)<11
 			reward("WIRE  x3" if sweet else "WIRE",450 if sweet else 150)
-		elif prev>=2.8 and height<=2.8 and side<-2.6 and (not Track.pipe(s,true) or absf(side+rail_shift-Track.LOW_X)<1.6):
+		elif prev>=2.8 and height<=2.8 and side*Track.flank(s)<-2.6 and (not Track.pipe(s,true) or absf(side+rail_shift-Track.rail_x(s,false))<1.6):
 			wire=false
 			grind=true
 			height=2.8
-			sweet=absf(side+4)<.42 and absf(vy)<8
+			sweet=absf(absf(side)-4)<.42 and absf(vy)<8
 			reward("SWEET  x3" if sweet else "GRIND",300 if sweet else 100)
-		if s>=1120 and side>2.6 and height>=2.35 and not held.is_empty():
+		if route==0 and wall_lock<=0 and side*Track.flank(s)>2.6 and height>=2.35 and height<=3.85 and not held.is_empty():
+			wall_time=0
+			wall_bonus=0
+			ride.buzz(self,16)
 			wall=true
 			height=2.6
 			reward("WALL RIDE",250)
@@ -762,6 +810,18 @@ func junctions(prev):
 	stars=int(sea_done)+int(sky_done)+int(route==4)
 
 func route_hint():
+	if wall:
+		var run=Track.section(s)
+		if run.is_empty(): return ""
+		var d=s-run[0]
+		var step=maxi(0,ceili((d-36)/48.0))
+		var next=step*48+36
+		if next>=run[1]-run[0] or wall_bonus>0: return "跳跃蹬墙接空轨" if s>1120 else "跳跃蹬墙加速"
+		return ("摇杆上推" if step%2==0 else "摇杆下拉")+"   /   绿区 %d m   /   跳跃蹬墙"%ceili(next-d)
+	if s>=2120 and s<2752 and not grind:
+		if Track.crest(s) and air<=0: return "坡顶起跳！   /   中线直上粉轨"
+		if s<2216 or (s>2448 and s<2536): return "坡顶跳跃   /   "+("左侧" if s<2216 else "右侧")+"跳起按漂移贴墙"
+		if Track.pipe(s,true): return "跳起按漂移贴"+("左墙" if s<2400 else "右墙")+"   /   上下拨动控高"
 	var deck=Track.deck(s)
 	if route==0 and deck>=0 and not dropping:
 		if s<deck+47 and air==0: return "自由滑行   /   "+("向右对准跳台  >>" if Track.kicker(deck)>0 else "<<  向左对准跳台")
@@ -779,8 +839,9 @@ func route_hint():
 	for d in [680,1400]:
 		if sky_ready and d-s>0 and d-s<85 and not (s>=1270 and s<1352):
 			return "左轨起跳   /   虹光线  x2    %d m"%int(d-s)
-	if (grind or wall) and s<1270: return ""
-	if s>1050 and s<1160: return "左跳青轨   /   中蓄粉轨   /   右跳贴墙"
+	if grind and s<1270: return ""
+	if s>1050 and s<1160: return "左跳青轨   /   中蓄粉轨   /   右跳按漂移贴墙"
+	if s>=165 and s<252 and not grind: return "右轨跳起按漂移贴墙   /   上下控高"
 	if s>=1270 and s<1336 and air<=0:
 		if 5<1336-s and 1336-s<speed*.76-16: return "现在起跳！"
 		return "断轨   /   跳跃    %d m"%int(1336-s)
@@ -902,21 +963,23 @@ func cab_extent(axis):
 # The lane selects the destination. Travel sideways only while clear of
 # the lower guardrail or wall, then return along the exit's open runout.
 func rail_destination():
-	if route!=0 or s<1020 or s>1336: return 0.0
+	if route!=0 or s<1020: return 0.0
 	if grind and Track.pipe(s,true):
-		return (Track.HIGH_X if wire else Track.LOW_X)-side
+		return Track.rail_x(s,wire)-side
 	if air<=0: return 0.0
 	var eta=rail_contact_time()
 	if eta==INF or not Track.pipe(s+eta*speed,true): return 0.0
 	if lane==0:
-		return Track.HIGH_X*smoothstep(2.2,5.78,height)
-	return (Track.LOW_X+4)*smoothstep(1.0,2.8,height)
+		return Track.rail_x(maxf(s,Track.section(s+eta*speed)[0]),true)*smoothstep(2.2,5.78,height)
+	return (Track.rail_x(s+eta*speed,false)-lane*4)*smoothstep(1.0,2.8,height)
 
 func update_view(dt):
 	var y=height
 	if on_gap and gap_failed: y=-2.6*sin(PI*(s-1336)/16)
 	var x=Track.point(s,route,side)
 	var tangent=(Track.point(s+3,route)-Track.point(s-3,route)).normalized()
+	if grind and wire and s>2160:
+		tangent=(Track.point(s+2,0,Track.rail_x(s+2,true))-Track.point(s-2,0,Track.rail_x(s-2,true))).normalized()
 	var yaw=atan2(-tangent.x,-tangent.z)
 	var blend=1.0
 	if dropping:
@@ -956,12 +1019,13 @@ func update_view(dt):
 		var phase=spin_left/spin_duration
 		var envelope=smoothstep(0,.20,minf(phase,1.0-phase))
 		extent=maxf(extent,lerpf(1.65,4.37,envelope))
-	if s>1108 and s<1316 and height<5.5 and transfer<=0:
+	var run=Track.section(s,12)
+	if not run.is_empty() and height<5.5 and transfer*run[2]<=0:
 		# Shift the model inwards as it turns broadside, without changing lane input.
-		var proximity=smoothstep(1108,1115,s)*(1.0-smoothstep(1309,1316,s))
+		var proximity=smoothstep(run[0]-12,run[0]-5,s)*(1.0-smoothstep(run[1]+5,run[1]+12,s))
 		var spacing=right.dot(Track.point(s,0,1)-Track.point(s,0))
 		var limit=5.9-(extent+.12)/maxf(.7,spacing)
-		var inset=maxf(0,side-limit)*proximity
+		var inset=maxf(0,side*run[2]-limit)*proximity*run[2]
 		x-=right*inset*spacing
 		shadow.position-=right*inset*spacing
 	if transfer!=0:
@@ -1009,7 +1073,8 @@ func update_view(dt):
 	var bank_goal=clampf(drift*.059+ride.slide_v*.00065,-.075,.075)
 	camera_bank=lerpf(camera_bank,bank_goal,1-exp(-dt*11))
 	if not calm: cam.rotation.z+=camera_bank+shake*.16
-	var wide=smoothstep(1060,1118,s)*(1.0-smoothstep(1304,1340,s))
+	var view_run=Track.section(s,55)
+	var wide=0.0 if view_run.is_empty() else smoothstep(view_run[0]-55,view_run[0],s)*(1.0-smoothstep(view_run[1],view_run[1]+40,s))
 	var lens=51.0+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
 	if dropping: lens=maxf(lens,59)
 	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))

@@ -139,21 +139,34 @@ func segment(s):
 			if n%3==0:
 				box(-4,1.12,z,.22,2.22,.3,"2675a4")
 				box(-4,2.44,z,.59,.58,.23,GOLD)
-		if 1120<=-z and -z<1304:
-			# Keep the crest below the transfer arc to the high rail.
-			box(6.2,2.02,z,.32,4.04,4,"26285a")
-			box(6,2.48,z,.16,.74,4,"ff4a88")
-			for i in [-1,1]: box(6,2.05+i*1.65,z,.19,.19,4,GOLD)
+		var run=Track.section(-z)
+		if not run.is_empty():
+			var side=run[2]
+			var dist=-z-run[0]
+			box(side*6.2,2.02,z,.32,4.04,4,"26285a")
+			box(side*6,2.48,z,.16,.52,4,"ff4a88" if side>0 else "447aff")
+			for i in [-1,1]: box(side*6,2.05+i*1.65,z,.19,.19,4,GOLD)
+			# The broad mint bands mark scoring windows, entirely flush to the wall.
+			var step=int(dist/48)
+			if absf(dist%48-36)<=6:
+				var level=Track.gate_height(step)
+				box(side*5.94,level,z,.12,.88,4,"20f9d4")
+				box(side*5.86,level,z,.08,.19,2.7,ICE)
+		if Track.crest(-z):
+			box(0,.15,z,3.12,.05,4,"194681")
+			for i in [-1,1]:
+				box(i*1.47,.2,z,.13,.06,4,GOLD)
+				face(Track.point(-z+1,0,0,.2),Track.point(-z,0,0,.2),Track.point(-z-1,0,i*1.28,.2),Track.point(-z,0,i*1.28,.2),ICE)
 		if 1800<=-z and -z<1880:
 			box(0,.121,z,11.8,.02,4,"ff4b73" if n%2 else "ffa133")
 			for i in [-4,0,4]: box(i,.14,z,1.2,.018,1.1,ICE)
 		if 1312<=-z and -z<1336:
 			for i in [-4,0,4]: box(i,.13,z,1,.02,2,GOLD)
 		box(0,-.63,z,13,1,4,"586184")
-		for corner in [-83,207,-288,-494,624,-740,-918,1032,-1164,-1576,1704,-1818,-1999,2112]:
+		for corner in Track.CORNERS:
 			var ahead=abs(corner)+z
 			if ahead< -9 or ahead>43: continue
-			if corner<0 and Track.pipe(-z,true): continue
+			if not run.is_empty(): continue
 			var outside=-signi(corner)
 			var color="43ffd5" if abs(ahead)<6 else GOLD
 			box(5.96*outside,.65,z,.085,.42,3.65,color)
@@ -289,7 +302,7 @@ func launch_signs(end_m):
 		var tint=GOLD if i==0 else "44ffe0"
 		var h=3.8+i*.55
 		for side in [-1,1]:
-			var x=side*(14.4 if end_m==1304 else 7.6)
+			var x=side*(14.4 if end_m>=1304 else 7.6)
 			box(x,h*.5,z,.18,h,.28,INK)
 			box(x,h,z,1.72,2.32,.24,INK)
 			box(x,h+1.13,z+.14,1.68,.11,.07,tint)
@@ -308,16 +321,21 @@ func launch_signs(end_m):
 func elevated_rail(upper):
 	bent=true
 	line=0
-	for d in range(1120,1304,4):
-		var z=-d-2
-		if upper:
-			box(Track.HIGH_X,5.58,z,.44,.32,4,"ff3e94")
-			box(Track.HIGH_X,5.76,z,.24,.05,4,"fff1a5")
-		else:
-			box(Track.LOW_X,2.48,z,.49,.47,4,"13dfff")
-			box(Track.LOW_X,2.75,z,.23,.09,4,ICE)
-			box(Track.LOW_X,2.25,z,.61,.12,4,INK)
-	for i in 3:
-		box(Track.HIGH_X if upper else Track.LOW_X,5.81 if upper else 2.81,-1280-i*12,.17 if upper else .32,.035,.74,GOLD if i==0 else "44ffe0")
+	on_wire=upper
+	for run in Track.RUNS:
+		if run[0]<1120: continue
+		var x=run[2]*(Track.HIGH_X if upper else Track.LOW_X)
+		for d in range(run[0],run[1],4):
+			var z=-d-2
+			if upper:
+				box(x,5.58,z,.44,.32,4,"ff3e94")
+				box(x,5.76,z,.24,.05,4,"fff1a5")
+			else:
+				box(x,2.48,z,.49,.47,4,"13dfff")
+				box(x,2.75,z,.23,.09,4,ICE)
+				box(x,2.25,z,.61,.12,4,INK)
+		for i in 3:
+			box(x,5.81 if upper else 2.81,-run[1]+24-i*12,.17 if upper else .32,.035,.74,GOLD if i==0 else "44ffe0")
+	on_wire=false
 	bent=false
 	return finish()

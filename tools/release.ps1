@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.13') { $notes = "海风环线扩至 2.88 km，新增山脊练习、坡顶飞跃、左右墙控高、蹬墙接轨和两组绕行空轨。 $notes" }
     if ($version -eq '1.12') { $notes = "高架段改用固定实体双轨，取消轨道裁切与渐隐，落点提示对准实体轨面。 $notes" }
     if ($version -eq '1.11') { $notes = "修复高架段空轨断裂、右墙缺失和转体穿墙。 $notes" }
     if ($version -eq '1.10') { $notes = "沿海商店街、折面樱花、车窗雨刷与 01 方向牌，保留 1.9 操控参数。 $notes" }

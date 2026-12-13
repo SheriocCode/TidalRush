@@ -10,9 +10,19 @@ func run():
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.set_process(false)
-	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201]:
+	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550]:
 		if d>=0:
 			game.scenario(d)
+			if d==2250:
+				game.side=-4
+				game.lane=-1
+				game.wall=true
+				game.height=3.5
+				game.ride.roll=-.98
+			if d==2304:
+				game.grind=true
+				game.wire=true
+				game.height=5.78
 			if d==158:
 				game.lane=-1
 				game.side=-4
@@ -54,8 +64,12 @@ func run():
 		for i in 4: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
-		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail"}[d]
+		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
+		if d>=2176:
+			var preview=shot.duplicate()
+			preview.resize(510,287,Image.INTERPOLATE_BILINEAR)
+			print("VIEW_",d,"=",Marshalls.raw_to_base64(preview.save_jpg_to_buffer(.85)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)

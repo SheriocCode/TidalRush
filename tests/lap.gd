@@ -1,7 +1,39 @@
 extends "res://tests/fixture.gd"
 
 func test_routes():
-	assert(Track.point(0,0).distance_to(Track.point(2160,0))<.01)
+	begin_stage(6)
+	assert(s==2080 and practice==6)
+	for lip in Track.CRESTS:
+		scenario(lip)
+		jump()
+		assert(vy>21)
+		advance_to(lip+54)
+		assert(grind and wire)
+	for run in Track.RUNS:
+		scenario(run[0],run[2])
+		action(3,7)
+		jump()
+		advance_to(run[0]+18)
+		assert(wall)
+		stick.y=-1
+		advance_to(run[0]+38)
+		assert(wall_hits==1)
+		stick.y=1
+		advance_to(run[0]+86)
+		assert(wall_hits==2)
+		jump()
+		release(7)
+		stick.y=0
+		assert(not wall and lane==0 and boost>.5)
+		if run[0]>=1120:
+			advance_to(run[0]+144)
+			assert(grind and wire)
+			scenario(run[0],-run[2])
+			jump()
+			advance_to(run[0]+29)
+			assert(grind and not wire)
+	print("RIDGE AND WALL TESTS OK")
+	assert(Track.point(0,0).distance_to(Track.point(Track.LENGTH,0))<.01)
 	scenario(300)
 	press(2,7)
 	for i in 36: _physics_process(1.0/60)
@@ -155,7 +187,7 @@ func smoke_test():
 	for i in 30: _physics_process(1.0/60)
 	assert(perfect==1 and hits==0)
 	start()
-	for i in 5000:
+	for i in 6500:
 		if upcoming>14 and upcoming<17 and air==0: action(2,1)
 		_physics_process(1.0/60)
 		if state==State.FINISHED: break

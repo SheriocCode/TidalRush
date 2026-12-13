@@ -3,7 +3,7 @@ extends RefCounted
 # Signed release distances. Negative means a left turn. Calibrated from
 # the change in horizontal track tangent over 22 m on each side of the apex.
 const CORNERS=[
-	[-83,207,-288,-494,624,-740,-918,1032,-1164,-1576,1704,-1818,-1999,2112],
+	preload("res://src/world/track.gd").CORNERS,
 	[404,-523],[820,-948,1060],[1494,-1627],[-2028,2116]]
 const PERFECT=5.4
 const GOOD=12.0
@@ -221,7 +221,7 @@ func step(g,dt):
 		if g.combo_time==0: g.chain=0
 	var aim=0.0
 	if g.grind: aim=g.balance*.34
-	elif g.wall: aim=.98
+	elif g.wall: aim=.98*g.Track.flank(g.s)
 	elif g.manual: aim=g.balance*.18
 	else: aim=yaw*.21-slide_v*.007
 	roll=lerpf(roll,aim,1-exp(-dt*14))
@@ -374,6 +374,9 @@ func shift(g,dt):
 
 func propulsion(g,dt):
 	var base=34+g.s*.003
+	if g.s>=2112 and g.route==0:
+		var slope=(g.Track.elevation(g.s+2)-g.Track.elevation(g.s-2))*.25
+		base+=clampf(-slope*48,-5,9)
 	if g.stun>0: g.speed=move_toward(g.speed,16,dt*52)
 	elif g.boost>0: g.speed=move_toward(g.speed,56+launch*4,dt*48)
 	elif g.grind or g.wall: g.speed=move_toward(g.speed,45 if g.sweet or g.wall else 36,dt*8)

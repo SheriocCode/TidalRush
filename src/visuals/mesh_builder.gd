@@ -3,6 +3,7 @@ var st=SurfaceTool.new()
 var mat=StandardMaterial3D.new()
 var rng=RandomNumberGenerator.new()
 var bent=false
+var on_wire=false
 const INK="182044"
 const RED="ff394e"
 const ICE="fff6dc"
@@ -32,6 +33,7 @@ func box(x,y,z,w,h,d,t,rot=0.0):
 	var p=[]
 	for i in 8:
 		var a=Vector3(w*(float(i&1)-0.5),h*(float((i>>1)&1)-0.5),d*(float(i>>2)-0.5)).rotated(Vector3.BACK,rot)+Vector3(x,y,z)
+		if on_wire: a.x+=Track.rail_x(-a.z,true)-Track.HIGH_X*Track.flank(-a.z)
 		if bent: a=Track.point(-a.z,line,a.x,a.y)
 		elif wrapping: a=Track.ring(-a.z,a.x,a.y)
 		p.append(a)
