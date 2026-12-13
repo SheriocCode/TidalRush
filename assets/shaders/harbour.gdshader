@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform float clock=0.;
-varying vec3 tint;
+varying float kind;
 
 void vertex(){
 	float seed=INSTANCE_CUSTOM.y;
@@ -18,11 +18,9 @@ void vertex(){
 		VERTEX.x+=11.*across;
 		VERTEX.y+=step(2.,-VERTEX.y)*(4.2*lift-1.2*(1.-across));
 	}
-	tint=COLOR.rgb;
-	if(INSTANCE_CUSTOM.x>.75 && COLOR.r<.17 && VERTEX.y>2. && VERTEX.y<3.7){
-		tint=vec3(.11,.28,.53);
-	}
+	kind=INSTANCE_CUSTOM.x;
 }
 void fragment(){
-	ALBEDO=tint;
+	ALBEDO=COLOR.rgb;
+	if(kind>.75 && COLOR.r<.17) ALBEDO=vec3(.055,.18,.39);
 }

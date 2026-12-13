@@ -17,11 +17,13 @@ func batch(builder,poses,kind):
 	var data=MultiMesh.new()
 	data.transform_format=MultiMesh.TRANSFORM_3D
 	data.use_custom_data=true
+	data.use_colors=true
 	builder.st.index()
 	data.mesh=builder.st.commit()
 	data.instance_count=poses.size()
 	for i in poses.size():
 		data.set_instance_transform(i,poses[i])
+		data.set_instance_color(i,Color.WHITE)
 		data.set_instance_custom_data(i,Color(kind,fposmod(.618034*i+.13,1.0),0,1))
 	var node=MultiMeshInstance3D.new()
 	node.multimesh=data
