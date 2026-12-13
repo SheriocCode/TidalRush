@@ -7,6 +7,7 @@ const INTERVAL = 1.0 / 45.0
 var ribbon=ImmediateMesh.new()
 var left=PackedVector3Array()
 var right=PackedVector3Array()
+var flecks=0
 var head=0
 var count=0
 var clock=0.0
@@ -27,18 +28,51 @@ func _init():
 	visible=false
 
 func reset():
+	flecks=0
 	if count>0: ribbon.clear_surfaces()
 	count=0
 	head=0
 	clock=0
 	visible=false
 
+# Reconstruct each spark from its rail contact in the bounded axle history.
+# Ages follow the fixed sample clock, not the number of rendered frames.
+func spray(g,tangent,lateral):
+	var hot=Color("fff9ca") if g.sweet else Color("ffde50")
+	var cool=Color("52ffed") if g.sweet else Color("ff6322")
+	var amount=16 if g.sweet else 10
+	ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in amount:
+		var side=-1.0 if i%2==0 else 1.0
+		var t=fposmod(g.elapsed*5.65+i*.618034,1.0)
+		var sample_age=maxf(0,t*.177-clock)/INTERVAL
+		if sample_age>=count-1: continue
+		var idx=(head-floori(sample_age)+COUNT)%COUNT
+		var prior=(idx+COUNT-1)%COUNT
+		var contact=(left[idx]+right[idx])*.5
+		var previous=(left[prior]+right[prior])*.5
+		var p=contact.lerp(previous,sample_age-floorf(sample_age))-Vector3.UP*.32
+		var spread=side*(1.65+.32*(i%5))
+		var kick=.8+.41*(i%4)
+		p+=lateral*(side*.19+t*spread)+Vector3.UP*(t*kick-.76*t*t)
+		var velocity=-tangent*(.177*g.speed)+lateral*spread+Vector3.UP*(kick-1.52*t)
+		var tail=p-velocity*(.065+.016*(i%3))
+		var edge=Vector3.UP*(.066-.045*t)
+		ribbon.surface_set_color(cool)
+		ribbon.surface_add_vertex(tail)
+		ribbon.surface_set_color(hot)
+		ribbon.surface_add_vertex(p+edge)
+		ribbon.surface_set_color(hot)
+		ribbon.surface_add_vertex(p-edge)
+		flecks+=1
+	ribbon.surface_end()
+
 func follow(g,dt):
 	if g.eco or g.calm or g.stun>0 or g.state!=g.State.RUNNING or g.spinning:
 		if count: reset()
 		return
 	var intensity=maxf(absf(g.drift),g.ride.launch)
-	if g.grind and g.sweet: intensity=maxf(intensity,.6)
+	if g.grind: intensity=maxf(intensity,.72 if g.sweet else .45)
 	if g.wall: intensity=maxf(intensity,.68)
 	if g.boost>0: intensity=maxf(intensity,.78)
 	if intensity<.22:
@@ -48,7 +82,10 @@ func follow(g,dt):
 	# Use the track tangent so that a rail 180 does not twist through the car.
 	var tangent=(g.Track.point(g.s+1,g.route)-g.Track.point(g.s-1,g.route)).normalized()
 	var lateral=tangent.cross(Vector3.UP).normalized()
-	origin-=tangent*2.8
+	var slip=0.0 if g.grind or g.wall or g.air>0 else clampf(g.drift,-1,1)
+	# Match the cab yaw, including the outward arc of the rear bogie.
+	var rear=2.8*cos(slip*.94)
+	origin+=-tangent*rear-lateral*(2.8*sin(slip*.94))
 	var a=origin-lateral*1.17
 	var b=origin+lateral*1.17
 	if count and (dt>.12 or a.distance_squared_to(last_a)>64): reset()
@@ -72,7 +109,10 @@ func follow(g,dt):
 	if count<2: return
 	var tint=Color("ff51ab") if g.ride.style.rank>=5 else Color("50fff1") if g.boost>0 or g.grind or g.wall else Color("ffb52d")
 	ribbon.clear_surfaces()
+	flecks=0
+	if g.grind and count>=4: spray(g,tangent,lateral)
 	for side_index in 2:
+		var outside=slip*(1 if side_index==0 else -1)
 		var path=left if side_index==0 else right
 		var tip=a if side_index==0 else b
 		ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
@@ -80,9 +120,11 @@ func follow(g,dt):
 			var p=tip if i<0 else path[(head-i+COUNT)%COUNT]
 			var age=0.0 if i<0 else float(i)+clock/INTERVAL
 			var strength=(1.0-age/(count-1+clock/INTERVAL))*minf(1.0,intensity)
-			var width=Vector3.UP*(.017+strength*.116)
-			var color=tint.lerp(Color.WHITE,strength*.68)
-			color.a=strength*.9
+			var width=Vector3.UP*(strength*(.141+maxf(0,outside)*.14))
+			var color=tint if strength<.57 else tint.lerp(Color.WHITE,.56)
+			if g.grind and not g.sweet: color=Color("ff7632")
+			if outside>.3 and g.boost<=0: color=Color("ff4267") if strength<.52 else Color("ffe445")
+			color.a=.94 if strength>.28 else .62
 			ribbon.surface_set_color(color)
 			ribbon.surface_add_vertex(p-width)
 			ribbon.surface_set_color(color)

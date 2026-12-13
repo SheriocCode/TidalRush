@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.27') { $notes = "新增车顶蓄力灯、轨面火花、漂移拖尾与沿线鸟群互动。 $notes" }
     if ($version -eq '1.26') { $notes = "新增风车岭风切空廊和三面风旗挑战。 $notes" }
     if ($version -eq '1.25') { $notes = "空中转向连招、踏点蹬墙接轨和轨尾极限弹射。 $notes" }
     if ($version -eq '1.24') { $notes = "弯道负荷、空中微调、分岔预览与磨轨触感更新。 $notes" }

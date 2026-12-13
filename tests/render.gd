@@ -43,7 +43,7 @@ func run():
 	game.weather.mode=0
 	game.set_physics_process(false)
 	game.set_process(false)
-	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776,3324,461,2266,1130,492,84,486,2210,882,1610,2950,3204,4020,2404,2516,2616]:
+	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776,3324,461,2266,1130,492,84,486,2210,882,1610,2950,3204,4020,2404,2516,2616,174,175,860]:
 		if d>=0:
 			game.weather.mode=4 if d==461 else 0
 			game.scenario(d)
@@ -132,13 +132,13 @@ func run():
 				game.grind=true
 				game.wire=true
 				game.height=5.78
-			if d==158:
+			if d in [158,174,175]:
 				game.lane=-1
 				game.side=-4
 				game.grind=true
 				game.height=2.8
-				game.sweet=true
-				game.balance=.16
+				game.sweet=d!=175
+				game.balance=.55 if d==175 else .16
 			game.calm=false
 			if d==1126 or d==1194:
 				game.height=2.94
@@ -170,6 +170,20 @@ func run():
 				game.advance_charge(.6)
 			game.hud.queue_redraw()
 			game.update_view(1)
+			if d==1150: assert(game.train.material_override.get_shader_parameter("charge_steps")==3.0)
+			if d in [174,175,84,77]:
+				game.eco=false
+				game.trails.reset()
+				for frame in 16:
+					game.s=(174 if d==175 else d)-(15-frame)*game.speed/60.0
+					game.elapsed=frame/60.0
+					game.update_view(1.0/60)
+				assert(game.trails.visible)
+				if game.grind:
+					assert(game.trails.flecks==(16 if game.sweet else 10))
+					assert(game.trails.mesh.get_surface_count()==3)
+			if d==860:
+				game.coast_life.material.set_shader_parameter("cab",game.train.global_position)
 			if d==461: assert(game.weather.current==Vector3.UP)
 			if d==2266: assert(game.weather.current==Vector3.RIGHT)
 			if d==1126: assert(game.weather.current==Vector3.BACK)
@@ -184,8 +198,12 @@ func run():
 		if d==-1: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
-		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross"}[d]
+		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross",174:"sweet-sparks",175:"edge-sparks",860:"gulls"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
+		if d in [-1,77,84,174,175,1150,860]:
+			var thumb=shot.duplicate()
+			thumb.resize(640,360,Image.INTERPOLATE_BILINEAR)
+			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.88)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)

@@ -254,6 +254,8 @@ func streaks():
 	if g.calm: return
 	var r=g.ride
 	var rush=maxf(g.chase.surge,g.chase.pace*.66)
+	var punch=smoothstep(.58,1.0,g.ride.launch)
+	var accent=pink if g.ride.style.rank>=5 else mint if g.boost>0 else lemon
 	if g.stun>0 or g.burst_time>.15: rush=1.0
 	if rush>.14:
 		var center=g.chase.focus*Vector2(w,h)
@@ -262,12 +264,18 @@ func streaks():
 			var v=Vector2.from_angle(i*2.39996)
 			var extent=minf((w-center.x if v.x>0 else center.x)/maxf(.001,absf(v.x)),(h-center.y if v.y>0 else center.y)/maxf(.001,absf(v.y)))
 			var root=center+v*(extent+5)
-			var offset=v.orthogonal()*(3+i%6)
+			var offset=v.orthogonal()*(3+i%6+punch*4.0)
 			var phase=fmod(i*.73+g.elapsed*1.86,1.0)
 			var tip=center+v*extent*(.98-(.10+.26*rush)*(1-phase))
 			draw_colored_polygon(PackedVector2Array([root-offset,tip,root+offset]),navy)
+			if punch>.1 and i%4==1 and not g.eco:
+				var edge=root+offset*1.42
+				draw_colored_polygon(PackedVector2Array([edge,tip.lerp(edge,.34),edge+offset*.48]),accent)
 			if i%3==0:
 				draw_colored_polygon(PackedVector2Array([root-offset*.65,tip.lerp(root,.19),root+offset*.65]),Color.WHITE)
+	# Grinding uses world-space sparks. Keep a small fallback on budget devices.
+	if g.grind and not g.eco: return
+	if g.spinning or (g.air>0 and not g.wall): return
 	if g.landing>0 or absf(g.drift)>.25 or g.grind or g.wall or g.boost>0:
 		for i in [-1,1]:
 			var anchor=g.train.to_global(Vector3(i*.96,.32,-2.85 if r.switch_stance else 2.85))

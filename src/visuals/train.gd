@@ -67,6 +67,25 @@ func roof_fan():
 	for side in [-1,1]:
 		box(side*.58,3.354,1.89,.19,.044,.09,RED)
 
+# Three pairs of lamp wells frame a swept roof crest. The same mesh carries
+# the running lights, so charging never adds another material or draw.
+func roof_crest():
+	for side in [-1,1]:
+		for end in [-1,1]:
+			for i in 3:
+				var x=side*(.33+i*.31)
+				var z=end*(2.49+i*.13)
+				box(x,3.224,z,.30,.088,.42,INK)
+				box(x,3.282,z,.215,.04,.31,ICE,0,.2*(i+1))
+			# Winglets and a hard lower edge, set back from the windscreen.
+			box(side*1.025,3.135,end*2.68,.145,.12,.97,INK)
+			box(side*1.025,3.212,end*2.68,.109,.042,.92,GOLD)
+			box(side*1.022,3.25,end*3.04,.118,.053,.15,RED)
+			# Split blade motif above each destination plate.
+			for j in 2:
+				var y=2.82+j*.075
+				face(Vector3(side*.15,y,end*(3.49-j*.08)),Vector3(side*.59,y,end*(3.49-j*.08)),Vector3(side*.73,y+.059,end*(3.43-j*.08)),Vector3(side*.28,y+.059,end*(3.43-j*.08)),ICE if j==0 else GOLD)
+
 func train():
 	# Octagonal body, slanted glazing and inset end plates.
 	box(0,.51,0,2.48,.33,6.75,INK)
@@ -148,6 +167,7 @@ func train():
 			box(0,3.32,fan+.79-j*.21,1.34,.02,.026,"d7fbff")
 	roof_fan()
 	cab_trim()
+	roof_crest()
 	# Dark sill, chrome windscreen rim and split signal clusters on both ends.
 	for end in [-1,1]:
 		box(0,1.574,end*3.726,2.56,.062,.06,"0c1431")
@@ -172,11 +192,9 @@ func train():
 		box(i*.97,3.24,.32,.044,.042,4.83,GOLD)
 		for z in [-1.54,.06,1.73]:
 			box(i*.97,3.24,z,.16,.09,.09,"bdd9eb")
-		box(i*.98,3.105,2.89,.28,.06,.34,INK)
-		box(i*.98,3.144,2.89,.18,.03,.18,"6dfaff")
 		for n in 3:
 			box(i*1.535,1.03,1.36+n*.34,.045,.62,.135,ICE if n==0 else GOLD)
-		box(i*.52,3.12,2.68,.75,.08,.13,ICE)
-	box(0,3.13,2.68,.52,.09,.52,INK)
-	box(0,3.19,2.68,.32,.045,.32,GOLD)
+	for end in [-1,1]:
+		box(0,3.16,end*2.68,.34,.13,.74,INK)
+		box(0,3.24,end*2.68,.18,.04,.48,GOLD)
 	return finish()

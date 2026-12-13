@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled;
 
 uniform vec2 fan=vec2(1.,0.);
 uniform int service = 1;
+uniform float charge_steps = 0.0;
 uniform float brake = 0.0;
 uniform float thrust = 0.0;
 uniform float cover = 0.0;
@@ -66,6 +67,14 @@ void fragment() {
 			vec2 uv=vec2((x-(units ? .32 : 0.))/.125,(local_pos.y-2.655)/.12);
 			ink=mix(vec3(.025,.045,.12),vec3(1.,.88,.24),destination(uv,units ? service : 0));
 		}
+	}
+	// Alpha is an opaque per-vertex lamp ID. No transparency or bloom.
+	if (COLOR.a<.75) {
+		float level=floor(COLOR.a*5.+.5);
+		vec3 on_color=charge_steps>2.5 ? vec3(1.,.19,.46) : vec3(1.,.82,.09);
+		if(thrust>.5) on_color=vec3(.11,1.,.94);
+		ink=(level<=charge_steps || thrust>.5) ? on_color : vec3(.08,.16,.28);
+		if(brake>.5 && charge_steps<.5) ink=vec3(1.,.08,.035);
 	}
 	ALBEDO=ink;
 }

@@ -77,6 +77,12 @@ func run():
 		game.s+=.4
 		game.update_view(1.0/60)
 	assert(game.trails.count==game.trails.COUNT and game.trails.visible)
+	assert(game.trails.flecks==16)
+	game.calm=true
+	game.update_view(.016)
+	assert(game.trails.flecks==0 and not game.trails.visible)
+	game.calm=false
+	game.update_view(.016)
 	var lift=game.camera_lift
 	game.action(2,1)
 	game.update_view(1.0/60)

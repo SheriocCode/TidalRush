@@ -1366,6 +1366,7 @@ func update_view(dt):
 	train.material_override.set_shader_parameter("fan",Vector2.from_angle(fan_angle))
 	train.material_override.set_shader_parameter("service",route+1)
 	train.material_override.set_shader_parameter("cover",cover)
+	train.material_override.set_shader_parameter("charge_steps",float(charge_level()))
 	train.material_override.set_shader_parameter("brake",1.0 if ride.braking else 0.0)
 	train.material_override.set_shader_parameter("thrust",1.0 if boost>0 else 0.0)
 	trails.follow(self,dt)
@@ -1448,7 +1449,9 @@ func _process(dt):
 	if state==State.PAUSED: return
 	tick+=dt
 	harbour.sample_motion(dt,eco,calm)
-	coast_life.sample_motion(harbour.clock,eco,false)
+	coast_life.sample_motion(harbour.clock,eco,calm)
+	if not eco and not calm:
+		coast_life.material.set_shader_parameter("cab",train.global_position if state==State.RUNNING else Vector3(0,-500,0))
 	water.set_shader_parameter("clock",harbour.clock)
 	water.set_shader_parameter("economy",eco)
 	if state==State.HOME:

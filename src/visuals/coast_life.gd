@@ -54,7 +54,7 @@ func batch(petal,origins):
 		var pos=Track.point(data.x,0,data.y,data.z)
 		instances.set_instance_transform(i,Transform3D(orientation,pos))
 		instances.set_instance_color(i,Color.WHITE)
-		instances.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),1.0 if petal else 0.0,1.0))
+		instances.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),1.0 if petal else 0.0,0.0 if data.y>0 and not petal else 1.0))
 	var visual=MultiMeshInstance3D.new()
 	visual.multimesh=instances
 	visual.material_override=material
@@ -71,6 +71,11 @@ func _ready():
 		for i in 7:
 			var wing=(i+1)>>1
 			birds.append(Vector3(d-wing*3,-32+wing*(4 if i%2 else -4),10+rng.randf_range(-2,3)))
+	# Low flights at the outer shoulder. The vertex shader steers the flock
+	# away from the cab, leaving the middle of the driving view clear.
+	for d in [188,855,1504,2104,2920,4030,4860]:
+		for i in 5:
+			birds.append(Vector3(d+2*i,10+i*.87,3.3+i*.68))
 	for i in Track.CHUNKS:
 		var d=i*Track.CHUNK_LENGTH+14
 		if d>=666 or (d>=300 and d<620): continue
@@ -80,4 +85,6 @@ func _ready():
 
 func sample_motion(clock,eco,calm):
 	visible=not eco
-	if visible: material.set_shader_parameter("clock",clock if not calm else 0.0)
+	if visible:
+		material.set_shader_parameter("clock",clock if not calm else 0.0)
+		if calm: material.set_shader_parameter("cab",Vector3(0,-500,0))
