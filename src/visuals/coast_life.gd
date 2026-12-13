@@ -14,8 +14,8 @@ func shape(petal):
 	if petal:
 		var top=Vector3(0,.025,-.14)
 		var bottom=Vector3(0,-.02,.12)
-		tri(st,top,Vector3(-.083,0,-.04),bottom,"ff92b9")
-		tri(st,top,bottom,Vector3(.08,.045,-.042),"ffe1ec")
+		tri(st,top,Vector3(-.083,0,-.04),bottom,"ffeeef")
+		tri(st,top,bottom,Vector3(.08,.045,-.042),"ffffff")
 	else:
 		# Distinct shoulder, wrist and primary feathers. The shader folds them in sequence.
 		var beak=Vector3(0,0,-.72)
@@ -53,7 +53,13 @@ func batch(petal,origins):
 		var orientation=Basis(Vector3.UP,data.x/Track.R)
 		var pos=Track.point(data.x,0,data.y,data.z)
 		instances.set_instance_transform(i,Transform3D(orientation,pos))
-		instances.set_instance_color(i,Color.WHITE)
+		var tint=Color("ffaaca") if petal else Color.WHITE
+		if petal and data.x>=5000:
+			if data.x<6000: tint=Color("ff7126") if i%3 else Color("ffda41")
+			elif data.x<7090 or (data.x<7450 and i%100>100*smoothstep(7090,7450,data.x)):
+				tint=Color("79dd4b") if i%3 else Color("e4ff6a")
+			else: tint=Color("e4faff")
+		instances.set_instance_color(i,tint)
 		instances.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),1.0 if petal else 0.0,0.0 if data.y>0 and not petal else 1.0))
 	var visual=MultiMeshInstance3D.new()
 	visual.multimesh=instances
@@ -80,6 +86,12 @@ func _ready():
 		var d=i*Track.CHUNK_LENGTH+14
 		if d>=666 or (d>=300 and d<620): continue
 		for j in 15: petals.append(Vector3(d+rng.randf_range(-6,7),rng.randf_range(7,11),rng.randf_range(6,9)))
+	# Keep all seasons in the existing instanced petal draw call.
+	for d in range(5056,8464,24):
+		var weight=smoothstep(5056,5340,d)-smoothstep(5680,5930,d)
+		weight+=smoothstep(6336,6550,d)-smoothstep(8070,8464,d)
+		for j in roundi(weight*(13 if d>7180 else 7)):
+			petals.append(Vector3(d+rng.randf_range(-9,9),rng.randf_range(-5,16),rng.randf_range(6,16)))
 	batch(false,birds)
 	batch(true,petals)
 

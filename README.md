@@ -1,6 +1,10 @@
 # 潮汐快线 · Tidal Rush
 
-Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.29
+Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.30
+
+## 1.30 山海连招
+
+练习 09–12 涵盖赤枫印、藤墙弹射、雪岭储能、星钟三响与双塔光轨。操作和里程见[驾驶指南](docs/handling.md)。旧地图缓存会自动失效，双击 `devtools/Refresh.cmd` 刷新开发地图。
 
 ## 本地开发台
 

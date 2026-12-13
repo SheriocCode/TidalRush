@@ -63,7 +63,7 @@ static func city(m,detail,d,n,night):
 			m.box(side*62,h-2,z,22,h*2,22,"343461")
 			m.box(side*62,h*2-2,z,22,2,22,neon)
 		# Street lights leave the entire grind envelope open.
-		if T.section(d,18).is_empty():
+		if T.section(d,18).is_empty() and not (9540<d and d<9612 or 9932<d and d<10004):
 			m.box(side*8,2.3,z,.22,6,.25,INK)
 			m.box(side*8,5.5,z,.6,1.4,.63,neon if night else GOLD)
 

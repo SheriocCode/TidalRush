@@ -48,7 +48,10 @@ func chime(g):
 func cross(g,prev):
 	if g.route!=L.SKYLINE: return
 	for gate in L.NEON:
-		if prev<gate[0] and g.s>=gate[0] and absf(g.side-4*gate[1])<1.55 and g.air<=0:
+		if prev<gate[0] and g.s>=gate[0] and absf(g.side-4*gate[1])<1.55:
+			if gate[1]==0:
+				if g.height<1.2 or g.pounding or (not g.spinning and g.ride.moves.is_empty()): continue
+			elif g.air>0: continue
 			neon+=1
 			g.boost=maxf(g.boost,2.5 if neon==3 else 1.18)
 			g.reward("LIGHT SPEED" if neon==3 else "VOLT",960 if neon==3 else 320)
@@ -73,6 +76,9 @@ func hint(g):
 		return "靠右上跳台进双塔   /   左中走街道"
 	if g.route==L.SKYLINE:
 		for gate in L.NEON:
+			if gate[0]>s and gate[1]==0:
+				if g.air>0: return "空中再点跳跃   /   旋转穿环！" if not g.spinning and g.ride.moves.is_empty() else "保持中线   /   穿过电环"
+				return "现在起跳！   /   空中再点跳跃" if gate[0]-s<g.speed*.64 else "中轨跳起再点跳跃   /   %d m"%ceili(gate[0]-s)
 			if gate[0]>s: return "光轨充能   /   %s轨贴地  %d m"%[["左","中","右"][gate[1]+1],ceili(gate[0]-s)]
 		return "双塔光轨   /   左侧回到海湾"
 	return ""

@@ -1184,7 +1184,11 @@ func popup(t):
 		"WALL CATCH": impact("ガチッ!",t)
 		"TIP LAUNCH","RAIL LAUNCH": impact("ビュン!",t)
 		"IMPACT": impact("ガン!",t)
-		"SMASH!","BREAK!": impact("ドン!",t)
+		"SMASH!","BREAK!","MAPLE SEAL": impact("ドン!",t)
+		"VINE SLING","CANOPY DOUBLE": impact("ピョン!",t)
+		"ICE BURST": impact("シュッ!",t)
+		"CLOCK CHORUS": impact("カーン!",t)
+		"LIGHT SPEED": impact("キラッ!",t)
 	cue=t
 	flash=.74
 

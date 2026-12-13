@@ -124,8 +124,12 @@ static func offset(d,k):
 	var f=clampf((d-START[k])/float(STOP[k]-START[k]),0,1)
 	if k==Layout.SKYLINE:
 		var edge=minf(d-START[k],STOP[k]-d)
-		var rise=smoothstep(0,96,edge)
-		return Vector2(10.6*sin(TAU*f),rise*(18+2.2*sin(TAU*f)))
+		# Separate the narrow entry from the main track before widening.
+		var rise=smoothstep(6,90,edge)
+		var wave=sin(TAU*f)
+		var flank=13.0*smoothstep(0,44,edge)
+		var offset_x=lerpf(10.6*wave,signf(wave)*flank,1-smoothstep(48,110,edge))
+		return Vector2(offset_x,rise*(18+2.2*wave))
 	if k==Layout.WINDWAY:
 		var edge=minf(d-START[k],STOP[k]-d)
 		var rise=smoothstep(12,132,edge)

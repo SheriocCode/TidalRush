@@ -65,7 +65,7 @@ void fragment() {
 		} else {
 			bool units=x>.16;
 			vec2 uv=vec2((x-(units ? .32 : 0.))/.125,(local_pos.y-2.655)/.12);
-			ink=mix(vec3(.025,.045,.12),vec3(1.,.88,.24),destination(uv,units ? service : 0));
+			ink=mix(vec3(.025,.045,.12),vec3(1.,.88,.24),destination(uv,units ? service%10 : service/10));
 		}
 	}
 	// Alpha is an opaque per-vertex lamp ID. No transparency or bloom.

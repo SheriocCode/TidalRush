@@ -17,6 +17,9 @@ void vertex() {
 	vec3 delta=MODEL_MATRIX[3].xyz-cab;
 	float wake=1.-smoothstep(110.,900.,dot(delta,delta));
 	if (INSTANCE_CUSTOM.z>.5) {
+		bool flake=COLOR.b>.83 && COLOR.g>.80 && COLOR.r<.95;
+		if(flake) p*=vec3(.72,1.,.54);
+		else if(COLOR.g>COLOR.r || COLOR.b<.45) p*=1.65;
 		float t=fract(seed+clock*(.13+.06*INSTANCE_CUSTOM.y));
 		p.xy=turn(phase+clock*3.)*p.xy;
 		p.yz=turn(clock*4.6+seed)*p.yz;

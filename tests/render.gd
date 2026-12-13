@@ -234,10 +234,6 @@ func run():
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross",174:"sweet-sparks",175:"edge-sparks",860:"gulls",-2:"training",-3:"pause",-4:"finish",-5:"practice-finish",2030:"onsen",2170:"onsen-return",5420:"maple",5924:"portal",6030:"bore",6520:"jungle",6900:"forest-ramp",7810:"summit-snow",7970:"slalom",8760:"clock",9570:"towers",10280:"home",5730:"stamp",7250:"snowline",9018:"chime",9626:"skyline",9708:"neon"}[d]
-		if d in [5730,7250,9018,9626,9708,9570,6520]:
-			var preview=shot.duplicate()
-			preview.resize(480,270)
-			print("VIEW_",d,"=",Marshalls.raw_to_base64(preview.save_jpg_to_buffer(.83)))
 		var path=OS.get_environment("RUSH_FRAMES")
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))

@@ -73,6 +73,13 @@ func branch(k):
 				for gate in Track.Layout.NEON:
 					if absf(d+2-gate[0])>13: continue
 					var x=4*gate[1]
+					if gate[1]==0:
+						if d==gate[0]:
+							for j in 16:
+								var angle=TAU*j/16
+								box(4.65*cos(angle),5.2+4.65*sin(angle),-d,.42,1.72,.45,INK,angle)
+								box(4.65*cos(angle),5.2+4.65*sin(angle),-d+.25,.26,1.6,.2,ICE if j%2 else col,angle)
+						continue
 					box(x,.122,z,3.45,.06,4,"7031a5")
 					for sign_x in [-1,1]:
 						box(x+sign_x*1.52,.19,z,.16,.08,4,"3afff4")

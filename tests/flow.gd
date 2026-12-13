@@ -733,10 +733,21 @@ func check_highlands():
 	assert(game.route==game.Track.Layout.SKYLINE)
 	for gate in game.Track.Layout.NEON:
 		game.lane=gate[1]
+		if gate[1]==0:
+			game.advance_to(gate[0]-28)
+			game.press(2,71)
+			game.release(71)
+			game.advance_to(gate[0]-21)
+			game.press(2,72)
+			game.release(72)
 		game.advance_to(gate[0]+1)
 	assert(game.district.neon==3)
 	game.advance_to(10008)
 	assert(game.route==0)
+	game.scenario(9730)
+	game.route=game.Track.Layout.SKYLINE
+	game.advance_to(9763)
+	assert(game.district.neon==0)
 	game.scenario(9480,-1)
 	game.advance_to(9560)
 	assert(game.route==0 and game.district.neon==0)
