@@ -163,6 +163,13 @@ func segment(s):
 		if 1312<=-z and -z<1336:
 			for i in [-4,0,4]: box(i,.13,z,1,.02,2,GOLD)
 		box(0,-.63,z,13,1,4,"586184")
+		if s>=2112 and n%6==0:
+			var depth=Track.elevation(-z)+9
+			box(0,-depth*.5-1,z,3.1,depth,2.8,"395389")
+			box(0,-1.65,z,11.8,1,3.1,"263961")
+			for i in [-1,1]:
+				box(i*3,-3.2,z,.76,5.1,1.45,"ffe4b1",-i*.78)
+				box(i*5.75,-1.51,z,.32,1.24,3.2,GOLD)
 		for corner in Track.CORNERS:
 			var ahead=abs(corner)+z
 			if ahead< -9 or ahead>43: continue
@@ -212,6 +219,10 @@ func segment(s):
 			var clear=(300<=-z and -z<620) or (666<=-z and -z<1100) or -z>1380
 			var x=rng.randf_range(14,27)+(50 if clear else 0)
 			if -z>=1080 and -z<1350: x+=9
+			if -z>=2100:
+				var foundation=Track.elevation(-z)+12
+				box(x,-foundation*.5-2,z,13,foundation,13,"395389")
+				box(x,-2,z,13.35,.45,13.4,ICE)
 			var h=rng.randf_range(2,19)
 			box(x,h/2-4,z,10,h+8,11,["fff2da","ffa683","b4d7ed","fed384"][rng.randi()%4])
 			box(x,h+.2,z,10.4,.41,11.45,"456396")

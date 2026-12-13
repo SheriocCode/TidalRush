@@ -136,7 +136,29 @@ func drift_marker(v):
 	if m<=12: return v/29.0
 	return signf(v)*lerpf(12.0/29.0,1,clampf((m-12)/32.0,0,1))
 
+func wall_meter():
+	var run=g.Track.section(g.s)
+	if run.is_empty(): return
+	var dist=g.s-run[0]
+	var step=maxi(0,ceili((dist-36)/48.0))
+	var x=w*.5+run[2]*204
+	var y=h*.52
+	var goal=g.Track.gate_height(step)
+	var marker=y+(2.5-g.height)*53
+	slab(x-19,y-90,38,180,navy)
+	draw_line(Vector2(x,y-76),Vector2(x,y+76),Color("484470"),12)
+	if 36+step*48<run[1]-run[0]:
+		var zone=y+(2.5-goal)*53
+		draw_line(Vector2(x,zone-30),Vector2(x,zone+30),mint,19)
+	draw_line(Vector2(x-28,marker),Vector2(x+28,marker),navy,13)
+	draw_line(Vector2(x-26,marker),Vector2(x+26,marker),lemon,6)
+	label(x,y+116,"HIT %02d"%g.wall_hits,20,mint,true,5)
+	if g.wall_bonus>0:
+		slab(x-49,y-129,98,30,navy)
+		slab(x-46,y-126,92*g.wall_bonus/.52,24,lemon)
+
 func meter():
+	if g.wall: wall_meter()
 	var r=g.ride
 	var balancing=g.manual or g.grind
 	var x=w*.5

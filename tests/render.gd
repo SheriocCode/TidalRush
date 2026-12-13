@@ -66,10 +66,6 @@ func run():
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
-		if d>=2176:
-			var preview=shot.duplicate()
-			preview.resize(510,287,Image.INTERPOLATE_BILINEAR)
-			print("VIEW_",d,"=",Marshalls.raw_to_base64(preview.save_jpg_to_buffer(.85)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
