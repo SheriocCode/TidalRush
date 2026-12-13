@@ -411,7 +411,7 @@ func race_hud():
 	var end=2140 if g.route==4 else g.LIMITS[g.practice]
 	var start=g.STAGES[g.practice]
 	var prog=clampf((g.s-start)/(end-start),0,1)
-	var a=x-166
+	var a=x-181
 	slab(a-4,43,340,12,navy)
 	slab(a,46,332,6,Color.WHITE)
 	slab(a,46,maxf(1,332*prog),6,mint)
@@ -425,7 +425,7 @@ func race_hud():
 	var marker=Vector2(a+6+332*prog,49)
 	draw_circle(marker,10,navy)
 	draw_circle(marker,7,pink)
-	label(x,81,"%04d   /   %d M"%[int(g.s),end],17,Color.WHITE,true,5)
+	label(x-15,81,"%04d   /   %d M"%[int(g.s),end],17,Color.WHITE,true,5)
 	var right=w-255
 	if g.chain>0 or r.switch_stance: style_plate(right-172)
 	var age=1.18-g.trick_time
@@ -482,7 +482,8 @@ func hit(p):
 		if Rect2(w-358,25,326,92).has_point(p): return 17
 		if Rect2(w-342,h-131,318,111).has_point(p): return 20
 		if Rect2(dx-36,565+(h-720)*.5,362,92).has_point(p): return 11
-		return 2
+		if Rect2(dx-36,453+(h-720)*.5,372,112).has_point(p) or p.x>dx+360: return 2
+		return -2
 	if g.state in [g.State.PAUSED,g.State.FINISHED] and p.x<235 and p.y<140: return 10
 	if g.state==g.State.FINISHED:
 		if result_button(true).has_point(p): return 2
@@ -517,6 +518,10 @@ func back_tab():
 	slab(49,43,158,57,navy)
 	label(132,81,"<   主界面",22,mint,true)
 
+func result_distance():
+	var end=2140 if g.route==4 else g.LIMITS[g.practice]
+	return maxi(0,mini(int(g.s),end)-g.STAGES[g.practice])
+
 func finish_panel():
 	var x=w*.5
 	var y=(h-720)*.5
@@ -531,7 +536,7 @@ func finish_panel():
 	slab(x-501,y+123,695,203,accent)
 	slab(x+204,y+123,281,203,Color("192449"))
 	checker(x-449,y+150,8,12,navy)
-	label(x-330,y+173,"FINISH    /    %d M"%int(g.s),22,navy)
+	label(x-330,y+173,"FINISH    /    %d M"%result_distance(),22,navy)
 	label(x-455,y+270,"%07d"%g.score,105 if g.score<10000000 else 86,navy)
 	var record="最佳连招   ×%d"%g.trick_best if g.practice else "NEW RECORD !" if g.new_record else "BEST   %07d"%g.best
 	label(x-442,y+308,record,22,navy)

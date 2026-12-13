@@ -196,7 +196,10 @@ func run():
 				game.go_home()
 				game.mode_select=true
 			else:
-				game.scenario(2616)
+				game.scenario(2616 if d==-3 else 2880 if d==-5 else game.END)
+				game.update_view(1)
+				game.ride.style.best_line=8
+				game.trick_best=5
 				game.score=1340975
 				game.peak=24
 				game.spins=15
@@ -209,6 +212,8 @@ func run():
 					game.practice=6
 					game.wind_taken=true
 					game.wind_flags=3
+					game.ride.vaults=1
+					game.ride.wall_catches=1
 				game.state=game.State.PAUSED if d==-3 else game.State.FINISHED
 			game.hud.queue_redraw()
 		# Flush deferred HUD work before capturing the next completed draw.
@@ -220,10 +225,6 @@ func run():
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross",174:"sweet-sparks",175:"edge-sparks",860:"gulls",-2:"training",-3:"pause",-4:"finish",-5:"practice-finish"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
-		if d in [-1,-2,-3,-4,-5,77,2266,2404]:
-			var thumb=shot.duplicate()
-			thumb.resize(640,360,Image.INTERPOLATE_BILINEAR)
-			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.88)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)

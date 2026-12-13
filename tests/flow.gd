@@ -667,6 +667,9 @@ func check_hud():
 		assert(ui.hit(ui.result_button(true).get_center())==2)
 		game.action(ui.hit(ui.result_button(false).get_center()),1)
 		assert(game.practice==1 and game.state==game.State.RUNNING)
+		game.practice=6
+		game.s=2880.4
+		assert(ui.result_distance()==800)
 		game.practice=8
 		game.state=game.State.FINISHED
 		game.action(ui.hit(ui.result_button(false).get_center()),1)
