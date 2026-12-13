@@ -4,9 +4,19 @@ render_mode unshaded, cull_disabled;
 
 // Cool distant solids toward the sky palette without changing their opacity.
 uniform vec3 weather=vec3(0.);
+uniform float local_time=0.;
+uniform vec3 lift_axis=vec3(1.,0.,0.);
 varying vec3 world;
 varying float distance_ink;
 void vertex(){
+	if(COLOR.a>.76 && COLOR.a<.96){
+		if(COLOR.a<.83){
+			VERTEX.y+=.62*sin(local_time*3.141593+VERTEX.y*.48);
+			VERTEX.x+=.27*sin(local_time*1.570796+VERTEX.z*.21);
+		}else{
+			VERTEX+=lift_axis*(COLOR.a<.89?1.:-1.)*14.*sin(local_time*.3926991);
+		}
+	}
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	float d=length((MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz);
 	distance_ink=.14*smoothstep(70.,175.,d)+.18*smoothstep(205.,395.,d);
@@ -28,6 +38,9 @@ void fragment() {
 		}
 	} else if(tag<.62){
 		night=vec3(.48,.84,1.);
+	} else if(tag>.66 && tag<.74){
+		float stream=fract(world.y*.105+local_time*1.25+floor(world.x*1.75+world.z*.3)*.323);
+		c=mix(c,vec3(.8,1.,1.),step(.79,stream)*.78);
 	} else {
 		// Preserve coloured route markers and gate strips against the darker deck.
 		float chroma=max(max(daylight.r,daylight.g),daylight.b)-min(min(daylight.r,daylight.g),daylight.b);

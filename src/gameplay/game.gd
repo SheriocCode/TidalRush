@@ -75,6 +75,7 @@ var onsen_done=false
 const Challenges=preload("res://src/gameplay/district_challenges.gd")
 var district=Challenges.new()
 const Flight=preload("res://src/gameplay/flight.gd")
+const Places=preload("res://src/world/places.gd")
 var flight=Flight.new()
 var swift
 var snow_hits=0
@@ -192,6 +193,7 @@ func show_depot():
 
 func setup_course():
 	coast_paint.shader=preload("res://assets/shaders/cel.gdshader")
+	coast_paint.set_shader_parameter("lift_axis",Track.point(8186,0,1)-Track.point(8186,0))
 	var c=preload("res://src/world/coast.gd").new()
 	shadow=MeshInstance3D.new()
 	var patch=PlaneMesh.new()
@@ -1060,6 +1062,7 @@ func junctions(prev):
 					reward("ICE BURST",400)
 				ride.buzz(self,24 if snow_hits==3 else 11)
 	if s>=9544: district.cross(self,prev)
+	flight.visit(self)
 	stars=int(sea_done)+int(sky_done)+int(onsen_done or (rings_hit==3 and bridge_taken))
 
 # Distance scales with pace. The HUD never advertises a locked or unreachable exit.
@@ -1447,7 +1450,7 @@ func update_view(dt):
 		var contact=rail_contact_time()
 		if contact<.26: support=lerpf(.74,.42,smoothstep(0,.26,contact))
 	var follow=y*support
-	var pitch=-5.84+y*.07
+	var pitch=-5.84+y*.07-clampf(tangent.y*4.0,0,1.9)
 	if dropping:
 		follow=y-minf(1.8,maxf(0,y-drop_y)*.38)
 		pitch=-5.84-minf(height*.19,4.2)*blend
@@ -1529,6 +1532,7 @@ func _process(dt):
 	if not eco and not calm:
 		coast_life.material.set_shader_parameter("cab",train.global_position if state==State.RUNNING else Vector3(0,-500,0))
 	water.set_shader_parameter("clock",harbour.clock)
+	coast_paint.set_shader_parameter("local_time",0.0 if calm or eco else fmod(harbour.clock,240.0))
 	water.set_shader_parameter("economy",eco)
 	if state==State.HOME:
 		if frame%3==0: hud.queue_redraw()

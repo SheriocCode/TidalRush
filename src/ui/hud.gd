@@ -184,7 +184,7 @@ func meter():
 	var balancing=g.manual or g.grind
 	var x=w*.5
 	var y=minf(h*.28,222.0)
-	var upcoming=r.target!=0 and r.distance>=0 and g.air<=0 and not g.wall and not r.latched
+	var upcoming=not g.Track.Layout.rest(g.s) and r.target!=0 and r.distance>=0 and g.air<=0 and not g.wall and not r.latched
 	if r.braking or balancing:
 		var pos=g.balance if balancing else drift_marker(-r.distance)
 		var center=.31 if balancing else r.perfect_radius(g)/29.0
@@ -404,6 +404,22 @@ func district_hud():
 		slab(44,180,208,36,navy)
 		label(59,205,caption,19,tint,false,0)
 
+func journal():
+	var i=g.flight.place
+	if i<0 or g.practice!=0: return
+	var p=g.Places.STOPS[i]
+	var tint=Color(p[5])
+	var received=(g.flight.stamps&(1<<i))!=0
+	var text=p[3]+"  ·  "+p[4]
+	if received and g.s-g.flight.stamped_at<82: text="入印   /   "+p[3]+"   %d / 8"%g.flight.stamp_count()
+	elif p[2]-g.s<48: text=p[3]+("   /   已集印" if received else "   /   离站")
+	elif g.s-p[0]>86:
+		if received or g.s>p[1]+80: return
+		text=g.Places.GOALS[i]
+	slab(42,146,210,27,navy)
+	slab(42,146,5,27,tint)
+	label(59,166,text,16,tint,false,0)
+
 func race_hud():
 	var x=w*.5
 	var r=g.ride
@@ -425,6 +441,7 @@ func race_hud():
 	var section_name=g.Track.Layout.district_at(g.s) if g.route==0 else g.Track.Layout.TITLES[g.route]
 	label(52,137,section_name+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
 	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
+	journal()
 	route_cue()
 	if g.s>=5184: district_hud()
 	if g.route==0 and g.Track.Layout.covered(g.s):
@@ -578,7 +595,7 @@ func finish_panel():
 	label(x-455,y+270,"%07d"%g.score,105 if g.score<10000000 else 86,navy)
 	var record="最佳连招   ×%d"%g.trick_best if g.practice else "NEW RECORD !" if g.new_record else "BEST   %07d"%g.best
 	label(x-442,y+308,record,22,navy)
-	if g.flight.complete>0: label(x+54,y+308,"追燕 ×%d"%g.flight.complete,21,navy,true)
+	label(x+54,y+308,"旅印  %d / 8"%g.flight.stamp_count(),21,navy,true)
 	label(x+352,y+166,"BEST STYLE",21,mint,true)
 	label(x+352,y+264,grade.RANKS[grade.peak],80 if grade.peak>=5 else 96,lemon,true,8)
 	label(x+352,y+305,"连段   %d"%grade.best_line,20,Color.WHITE,true)
@@ -609,6 +626,12 @@ func pause_panel():
 	var x=w*.5
 	back_tab()
 	route_map()
+	for i in g.Places.STOPS.size():
+		var stop=g.Places.STOPS[i]
+		var obtained=(g.flight.stamps&(1<<i))!=0
+		var sx=x-364+104*i
+		slab(sx-52,357,94,30,Color(stop[5]) if obtained else navy)
+		label(sx,379,stop[3],17,navy if obtained else Color("aabacd"),true,0)
 	label(x,131,"暂停   /   "+NAMES[g.practice],26,mint,true,6)
 	label(x-4,265,"PAUSED",121,pink,true,15)
 	label(x,257,"PAUSED",121,Color.WHITE,true,12)

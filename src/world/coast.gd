@@ -186,9 +186,17 @@ func express_detail(k,d):
 		box(0,13.2,z,18.6,.63,1.44,RED)
 		box(0,13.8,z,19.5,.66,1.86,INK)
 	elif k==Track.Layout.FALLS:
-		box(-9,4,z,1.6,25,4,"208abc")
-		box(-8.1,5,z,.3,21,1.25,ICE if idx%4==0 else "47ebf7")
-		box(-8.2,.9,z,1.3,1.7,4,"afffed")
+		# Two separate cascades, stepped basalt and a gap out to the market.
+		var rim=15+7*sin(idx*.37)
+		box(-16,rim*.5-6,z,7,rim+13,4,"224655")
+		box(-16,rim+.5,z,8,2,4,"48b65a")
+		if (d>=6812 and d<6844) or (d>=6864 and d<6904):
+			var h=17+sin(idx*.45)*6
+			box(-11.7,h*.5-4,z,2,h+10,4,"24b8ed",.075,.70)
+			box(-10.4,h*.5-4,z,.24,h+9,.55,"96f7ff",.07,.70)
+			box(-10.2,1.1+sin(idx),z,2.8,2.3,4.45,"d9ffff",idx*.37,.80)
+		else:
+			box(-12,-4,z,4,11,4,"246159")
 		if idx%3==0:
 			box(6.7,1,z,.5,3.7,.55,"5f3829")
 			box(6.7,2.95,z,.72,.45,.75,"8bff53")
@@ -341,6 +349,7 @@ func fork_mark(batch,d,k,parent_line):
 			batch.face(Track.point(v+.55,parent_line,x,.19),Track.point(v-.28,parent_line,x,.19),Track.point(v-1.18,parent_line,x+wing*1.19,.19),Track.point(v-.35,parent_line,x+wing*1.19,.19),tint)
 	batch.box(dir*5.55,.18,-d,.22,.09,3.3,tint)
 
+const Places=preload("res://src/world/places.gd")
 const Highlands=preload("res://src/world/highlands.gd")
 
 func segment(s):
@@ -353,6 +362,7 @@ func segment(s):
 		var covered=Track.Layout.covered(-z)
 		if -z>=2880: district(-z,n)
 		if s>=5040: Highlands.build(world_batch,self,-z,n)
+		Places.build(world_batch,-z)
 		if 1336<=-z and -z<1352: continue
 		trail(world_batch,0,-z)
 		if n%2==0:

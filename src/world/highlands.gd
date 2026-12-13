@@ -46,7 +46,8 @@ static func city(m,detail,d,n,night):
 		var x=side*(23+abs(index*7+side)%10)
 		var h=14+abs(index*17+side*9)%(50 if night else 18)
 		if d>=9480 and d<=10060: x+=side*9
-		if d<=8500 and side==1: x+=14
+		if d>=8930 and d<=9240 and side<0: x-=8
+		if d<=8580: x+=side*14
 		h=maxi(8,roundi(h*smoothstep(8240,8580,d)*(1-.74*smoothstep(10060,10368,d))))
 		var neon=["24efeb","ff4487","ffd440"][index%3]
 		if side<0 and d>=8710 and d<8900: continue
@@ -138,7 +139,7 @@ static func landmarks(m,d,n):
 static func build(m,detail,d,n):
 	var snow=d>=7296 and d<8448
 	var forest=d>=6336 and d<7296
-	var urban=d>=8280
+	var urban=d>=8536
 	var tunnel=d>=5952 and d<6336
 	var z=-d
 	var width=smoothstep(5040,5340,d)*(1-smoothstep(10048,10368,d))
@@ -161,7 +162,7 @@ static func build(m,detail,d,n):
 	if urban:
 		var block=int(d/16)
 		var roll=abs(block*37)%101
-		if (d>=8480 or roll<100*smoothstep(8280,8480,d)) and roll>=82*smoothstep(10100,10368,d):
+		if (d>=8690 or roll<100*smoothstep(8536,8690,d)) and roll>=82*smoothstep(10100,10368,d):
 			city(m,detail,d,n,roll<100*smoothstep(9200,9570,d))
 		if d==8850: clock_tower(m,d)
 		if d==9698: twin_towers(m,d)
@@ -171,13 +172,13 @@ static func build(m,detail,d,n):
 			var high=(27+abs(int(d)*7)%32)*(1-.75*smoothstep(8130,8520,d))
 			if T.Layout.rest(d): high*=.32
 			if d>=7370 and d<7920 and side==1: high*=.42
-			if d==7586 and side==-1: peak(m,-119,-14,d,70,174,"48679b",ICE)
+			if d==7682 and side==-1: peak(m,-106,-14,d,65,164,"48679b",ICE)
 			peak(m,side*62,-5,d,36,high,"6483a9" if snow else "327552" if forest else "884350",ICE if snow else "6bc555" if forest else "e88b47")
 		if not tunnel and n%3==0 and (not T.Layout.rest(d) or (side<0 and n==0)):
 			var x=side*(23+abs(int(d)*13+side*7)%11)
 			var seed=abs(int(d/4)*31+side*19)%101
 			var kind=2 if seed<100*smoothstep(7040,7490,d) else 1 if d>=6260 else 0
-			if d>=8370 or (side<0 and (5184<d and d<5500 or 6720<d and d<6992)) or (side>0 and d>=8180): x=side*46
+			if d>=7970 or (side>0 and (5240<d and d<5460 or 6650<d and d<7050)) or (side<0 and (5184<d and d<5500 or 6720<d and d<6992)) or (side>0 and d>=8180): x=side*46
 			tree(m,x,d,kind,10+abs(int(d)*5+side)%9)
 			if forest and kind==1: tree(m,x+side*13,d+6,1,23)
 	if snow:

@@ -9,6 +9,32 @@ var marks=0
 var balance_m=0.0
 var finished=false
 var visits=0
+var stamps=0
+var place=-1
+var stamped_at=-999.0
+
+# A stamp records a local action, independent of the original three stars.
+func visit(g):
+	place=g.Places.index_at(g.s)
+	if place<0 or stamps&(1<<place): return
+	var earned=false
+	match place:
+		0: earned=g.sea_done
+		1: earned=g.onsen_done
+		2: earned=g.city_taken
+		3: earned=g.district.stamp or (g.route==L.MAPLE and finished)
+		4: earned=g.district.vines==3 or (g.route==L.FALLS and finished)
+		5: earned=g.snow_hits==3 or (g.route==L.GLACIER and finished)
+		6: earned=g.district.bells==3
+		7: earned=g.district.neon==3
+	if earned:
+		stamps|=1<<place
+		stamped_at=g.s
+
+func stamp_count():
+	var n=0
+	for i in 8: n+=(stamps>>i)&1
+	return n
 
 func enter(g):
 	visits+=1
@@ -18,6 +44,7 @@ func enter(g):
 func lantern(g,gold):
 	if finished: return
 	finished=true
+	visit(g)
 	g.reward("LANTERN BLOOM" if gold else "LANTERN EXIT",1050 if gold else 480)
 	g.ride.buzz(g,24)
 
