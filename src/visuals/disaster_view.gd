@@ -109,7 +109,7 @@ func sample(g,c):
 	if c.stage==16:
 		var d=minf(c.frontier,g.END)
 		var axes=frame(g,d,0)
-		var p=g.Track.point(d,0,-4.0)
+		var p=g.Track.point(d,0,c.rival_x)
 		rival.transform=Transform3D(axes,p)
 		for side in [-1,1]:
 			block(p+axes*Vector3(side*.98,.6,6),axes,Vector3(.22,.28,4.2),Color("ff46e9"))

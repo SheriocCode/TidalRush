@@ -13,6 +13,7 @@ var index=0
 var total=0
 var best=0
 var stage=0
+var rival_x=-4.0
 var frontier=0.0
 var started=false
 var gap=0.0
@@ -26,6 +27,7 @@ var notice_time=0.0
 var edge=0.0
 
 func reset(k):
+	rival_x=-4.0
 	stage=k if active else 0
 	frontier=9422 if stage==16 else RELEASE-84
 	started=stage==16
@@ -87,6 +89,11 @@ func tick(g,dt,prev):
 					lost=true
 					result="雪崩追上列车"
 		16:
+			# Change sides with enough room to complete a crossing before passing.
+			if absf(gap)>12 and absf(g.side)>1.5:
+				rival_x=move_toward(rival_x,4.0 if g.side<0 else -4.0,dt*18)
+			else:
+				rival_x=move_toward(rival_x,4.0 if rival_x>0 else -4.0,dt*18)
 			frontier+=dt*(45.0+2.6*sin(clock*1.3)+smoothstep(9900,10250,frontier)*3.0)
 			gap=g.s-frontier
 			edge=clampf((40-gap)/80.0,0,1)
@@ -105,7 +112,7 @@ func tick(g,dt,prev):
 func prompt(g):
 	if stage==11:
 		if not started: return "雪崩预警   /   %d m"%ceili(RELEASE-g.s)
-		return "雪崩距车尾  %d m"%maxi(0,ceili(gap))
+		return "雪崩距离  %d m"%maxi(0,ceili(gap))
 	if stage==16: return ("领先紫电号  " if gap>=0 else "落后紫电号  ")+"%d m"%ceili(absf(gap))
 	if notice_time>0: return notice+"   %d / 3"%passed
 	if cursor>=3: return "冲向出口    %d / 3"%passed

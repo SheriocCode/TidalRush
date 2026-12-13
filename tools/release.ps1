@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.36') { $notes = "灾变列车，新增雪崩逃亡、海上风暴、熔岩列车、午夜追逐与四站最终特急。 $notes" }
     if ($version -eq '1.35') { $notes = "世界铁路开放九站直达、动态换乘、地区票和永久到站印章。 $notes" }
     if ($version -eq '1.34') { $notes = "车辆基地开放，四种车体、专属驾驶技能及提示音。 $notes" }
     if ($version -eq '1.33') { $notes = "特急远征新增稳行救援、区间挑战、三张稀有票与四种卡牌联动。 $notes" }

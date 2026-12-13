@@ -1089,7 +1089,7 @@ func railway_map():
 	slab(45,42,156,60,Color("1d2c4b"))
 	label(129,81,"<   主界面",22,mint,true)
 	label(x-368,y+90,"世界铁路",46,Color.WHITE)
-	label(x-155,y+85,"WORLD RAIL    /    #%d"%r.ticket,21,lemon)
+	label(x-155,y+85,"RAIL  /  #%d"%r.ticket,21,lemon)
 	if r.leg==0:
 		if k in g.crisis.ORDER:
 			slab(x+67,y+42,239,59,pink)

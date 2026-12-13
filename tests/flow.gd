@@ -306,6 +306,14 @@ func check_events():
 	for i in 4:
 		if i<3: game.action(33,1)
 		assert(game.practice==c.ORDER[i] and game.tour.cards.size()==mini(i+1,3))
+		if i==1:
+			var tickets=game.tour.cards.duplicate(true)
+			game.advance_to(6200)
+			assert(c.lost and c.cursor==2 and c.passed==0 and c.total==sum)
+			game.action(2,1)
+			assert(not c.lost and c.cursor==0 and c.total==sum and c.index==1)
+			assert(game.tour.cards==tickets and game.state==game.State.RUNNING)
+			print("EVENT RETRY PASS")
 		for step in 5000:
 			if game.state!=game.State.RUNNING: break
 			if i==0:
