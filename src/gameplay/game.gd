@@ -897,10 +897,10 @@ func update_view(dt):
 		tangent=initial.lerp(tangent,blend).normalized()
 		yaw=atan2(-tangent.x,-tangent.z)
 	
-	shadow.visible=not on_gap and route==0
+	shadow.visible=not on_gap
 	var cast_distance=minf(3.5,1.25+maxf(0,height)*.54)
-	shadow.position=x+Vector3(.46,0,1).normalized()*cast_distance
-	shadow.scale=Vector3(1.14,1,1.09)
+	shadow.position=x+Vector3(.46,0,1).normalized()*cast_distance*(1.0 if route==0 else .18)
+	shadow.scale=Vector3(1.03,1,1.03)
 	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
 	var yaw_offset=-drift*.94-ride.slide_v*.008
 	var jump_squat=charge*.27

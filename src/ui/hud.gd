@@ -101,7 +101,7 @@ func controls():
 		draw_arc(j,radius+5,-PI*.5,TAU*g.charge/.6-PI*.5,56,mint if level<3 else lemon,6,true)
 		# Place a second readout outside the thumb's footprint.
 		var x=w*.5
-		var y=h*.79
+		var y=h-43
 		for i in 3:
 			slab(x-76+i*49,y,46,18,navy)
 			slab(x-73+i*49,y+3,40,12,([mint,lemon,pink][i] if level>i else Color("364370")))
@@ -186,7 +186,7 @@ func meter():
 			if r.distance>r.perfect_radius(g):
 				label(x,y+54,"%.2f s   /   青区松手"%(r.distance/maxf(1,g.speed)),19,Color.WHITE,true,5)
 		label(x,y-35,caption,32 if success else 25,mint if success else Color.WHITE,true,7)
-	elif r.feedback_t>.08 and not (g.s>106 and g.s<162):
+	elif r.feedback_t>.08 and (g.burst_time<=0 or g.calm) and not (g.s>106 and g.s<162):
 		label(x,y-26,r.feedback,35,lemon,true,8)
 	else:
 		var hint=g.route_hint()
@@ -198,7 +198,7 @@ func meter():
 			else: hint=("<<  左弯" if r.direction<0 else "右弯  >>")+"    按住漂移"
 		if hint=="" and g.wall: hint="WALL RIDE"
 		if hint=="" and g.air>0 and r.moves.size()>0: hint=" + ".join(r.moves)
-		if hint=="" and g.flash>0: hint=g.cue
+		if hint=="" and g.flash>0 and (g.calm or g.burst_time<=0 or g.cue!=g.burst_title): hint=g.cue
 		if hint!="":
 			label(x,y-36,hint,26,lemon if upcoming else Color.WHITE,true,7)
 
