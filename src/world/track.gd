@@ -2,15 +2,15 @@ extends RefCounted
 
 const Layout=preload("res://src/world/shio_bay.gd")
 
-# Arc distances are metres. Cache slots 1..108 hold detail, 141..148 branches, 161..187 permanent scenery.
+# Arc distances are metres. Cache slots 1..216 hold detail, 301..308 branches, 321..374 permanent scenery.
 const LENGTH=Layout.LENGTH
 const CHUNK_LENGTH=Layout.CHUNK_LENGTH
 const CHUNKS=int(LENGTH/float(CHUNK_LENGTH))
-const BRANCH_BASE=140
-const WORLD_BASE=160
+const BRANCH_BASE=300
+const WORLD_BASE=320
 const GROUP_SIZE=4
 const FAR_PLANE=2050.0
-const CACHE_VERSION="coast-1.26"
+const CACHE_VERSION="alpine-1.29"
 
 static func detail_ahead(eco):
 	return 288 if eco else 384
@@ -75,6 +75,12 @@ static func crest(d):
 	return false
 
 static func elevation(d):
+	if d>=5184:
+		var ridge=58*(smoothstep(5184,5488,d)-smoothstep(5740,5952,d))
+		var forest=24*(smoothstep(6340,6484,d)-smoothstep(6540,6800,d))+30*(smoothstep(6820,6992,d)-smoothstep(7060,7280,d))
+		var snow=92*(smoothstep(7296,7684,d)-smoothstep(7890,8448,d))
+		var city=18*(smoothstep(8580,8736,d)-smoothstep(8860,9050,d))+27*(smoothstep(9410,9584,d)-smoothstep(9710,9900,d))+16*(smoothstep(9900,10032,d)-smoothstep(10120,10340,d))
+		return ridge+forest+snow+city
 	if d>=2880:
 		var canopy=14*(smoothstep(3552,3648,d)-smoothstep(3720,3896,d))
 		var bluff=22*(smoothstep(4072,4192,d)-smoothstep(4260,4456,d))
@@ -85,6 +91,13 @@ static func elevation(d):
 
 static func road(s):
 	var d=fposmod(s,LENGTH)
+	if d>=5184:
+		var u=PI*(d-5184)
+		var curve=19*sin(u/216)+9*sin(u/144)+4*sin(u/96)
+		# Match the entry and loop seam tangents of the original coast.
+		if d<5248: return curve+.21*(d-5184)*(1-smoothstep(5184,5248,d))
+		if d>LENGTH-64: return curve-.02*(d-LENGTH)*smoothstep(LENGTH-64,LENGTH,d)
+		return curve
 	if d>=2880:
 		var t=TAU*(d-2880)/2304.0
 		return 22*sin(6*t)+11*sin(9*t)+3*sin(19*t)
@@ -117,13 +130,16 @@ static func offset(d,k):
 		var rise=26 if k==Layout.AURORA else 21 if k==Layout.CITY else 24
 		return base+Vector2(side,lift*(rise+3*sin(PI*f*3)))
 	if k==4:
-		var u=smoothstep(0,.65,f)
-		return Vector2(38*u+6*sin(PI*f),3*u)
+		var shore=sin(PI*f)
+		return Vector2(42*shore,6*shore*shore)
 	var a=sin(PI*f)
 	var cross=-sin(TAU*f)*(.48+.52*a)
 	var lift=smoothstep(.065,.39,minf(f,1-f))
 	if k==1: return Vector2(33*cross,12*lift)
 	return Vector2(47*cross,23*lift+4*sin(3*PI*f)*lift)
+
+static func merge_lane(k):
+	return 1 if k==4 else -Layout.ENTRY[k]
 
 static func multiplier(k):
 	return 3 if k==Layout.AURORA else 2 if k in [2,3,Layout.WINDWAY] else 1

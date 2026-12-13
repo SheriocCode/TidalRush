@@ -43,10 +43,16 @@ func run():
 	game.weather.mode=0
 	game.set_physics_process(false)
 	game.set_process(false)
-	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776,3324,461,2266,1130,492,84,486,2210,882,1610,2950,3204,4020,2404,2516,2616,174,175,860,-2,-3,-4,-5]:
+	for d in [-1,25,83,1150,158,1126,1181,1194,1230,1260,1201,2176,2250,2304,2550,77,498,3312,3400,3432,4312,4776,3324,461,2266,1130,492,84,486,2210,882,1610,2950,3204,4020,2404,2516,2616,174,175,860,-2,-3,-4,-5,2030,2170,5420,5924,6030,6520,6900,7810,7970,8760,9570,10280]:
 		if d>=0:
 			game.weather.mode=4 if d==461 else 0
 			game.scenario(d)
+			if d in [2030,2170]:
+				game.route=4
+				game.spring_key=true
+				game.onsen_done=true
+				game.lane=1
+				game.side=4
 			if d==2404:
 				game.ride.wind_pass=true
 				game.height=5
@@ -223,8 +229,12 @@ func run():
 		if d==-1: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
-		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross",174:"sweet-sparks",175:"edge-sparks",860:"gulls",-2:"training",-3:"pause",-4:"finish",-5:"practice-finish"}[d]
+		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest",882:"liner",1610:"pagoda",2950:"fork",3204:"aurora-entry",4020:"coast-choice",2404:"wind-fork",2516:"wind-flag",2616:"wind-cross",174:"sweet-sparks",175:"edge-sparks",860:"gulls",-2:"training",-3:"pause",-4:"finish",-5:"practice-finish",2030:"onsen",2170:"onsen-return",5420:"maple",5924:"portal",6030:"bore",6520:"jungle",6900:"forest-ramp",7810:"summit-snow",7970:"slalom",8760:"clock",9570:"towers",10280:"home"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
+		if d in [-2,2030,2170,5420,5924,6030,6520,7810,7970,8760,9570]:
+			var thumb=shot.duplicate()
+			thumb.resize(480,270,Image.INTERPOLATE_BILINEAR)
+			print("VIEW_",d,"=",Marshalls.raw_to_base64(thumb.save_jpg_to_buffer(.85)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)

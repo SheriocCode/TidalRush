@@ -99,7 +99,7 @@ func run():
 	assert(game.cam.far>=1200 and game.world_groups.size()*game.Track.GROUP_SIZE==game.Track.CHUNKS)
 	for mode in [false,true]:
 		game.eco=mode
-		for d in [0,227,648,1270,2176,2304,2550,2879,3312,3659,4216,4776,5183]:
+		for d in [0,227,648,1270,2176,2304,2550,2879,3312,3659,4216,4776,5183,5960,6850,7992,9280,10360]:
 			game.scenario(d)
 			game.update_view(1)
 			for group in game.world_groups:
@@ -270,6 +270,7 @@ func run():
 	check_links()
 	check_windway()
 	check_hud()
+	check_highlands()
 	print("FLOW PASS")
 	quit()
 
@@ -670,7 +671,7 @@ func check_hud():
 		game.practice=6
 		game.s=2880.4
 		assert(ui.result_distance()==800)
-		game.practice=8
+		game.practice=12
 		game.state=game.State.FINISHED
 		game.action(ui.hit(ui.result_button(false).get_center()),1)
 		assert(game.state==game.State.HOME and game.mode_select)
@@ -685,3 +686,22 @@ func check_hud():
 	game.action(ui.hit(ui.result_button(true).get_center()),1)
 	assert(game.state==game.State.RUNNING and not game.new_record)
 	print("HUD PASS")
+
+func check_highlands():
+	for stage in range(9,13):
+		game.begin_stage(stage)
+		game.advance_to(game.LIMITS[stage])
+		assert(game.state==game.State.FINISHED)
+	game.scenario(5950)
+	for gate in game.Track.Layout.THREADS.slice(6):
+		game.lane=gate[1]
+		game.advance_to(gate[0]+2)
+	assert(game.tunnels_cleared==1)
+	game.scenario(7940)
+	for gate in game.Track.Layout.SNOW_GATES:
+		game.lane=gate[1]
+		game.advance_to(gate[0]+2)
+	assert(game.snow_hits==3 and game.boost>0)
+	for d in range(5184,game.END):
+		assert(game.Track.point(d,0).distance_to(game.Track.point(d+1,0))<1.45)
+	print("HIGHLANDS PASS")

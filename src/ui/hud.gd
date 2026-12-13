@@ -408,14 +408,14 @@ func race_hud():
 		elif g.s<3260 and g.next_exit()==0:
 			label(52,201,"极光线已解锁" if g.spins>g.city_spins else "极光线   /   特技落地解锁",18,lemon,false,5)
 	if g.sky_ready and g.s<1400 and g.next_exit()==0: label(52,201,"虹光线已开启",18,lemon,false,5)
-	var end=2140 if g.route==4 else g.LIMITS[g.practice]
+	var end=g.LIMITS[g.practice]
 	var start=g.STAGES[g.practice]
 	var prog=clampf((g.s-start)/(end-start),0,1)
 	var a=x-181
 	slab(a-4,43,340,12,navy)
 	slab(a,46,332,6,Color.WHITE)
 	slab(a,46,maxf(1,332*prog),6,mint)
-	for d in [320,680,1120,1400,1920,2420,3000,3260,4056]:
+	for d in [320,680,1120,1400,1920,2420,3000,3260,4056,5184,5952,6336,7296,8448,9408]:
 		if d<start or d>end: continue
 		var center=Vector2(a+6+(d-start)*332.0/(end-start),49)
 		for radius in [12,7]:
@@ -459,14 +459,14 @@ func race_hud():
 func buttons():
 	return [Vector2(117,h-116),Vector2(267,h-116),Vector2(w-133,h-137),Vector2(w-336,h-120),Vector2(w-253,h-288),Vector2(w-79,62)]
 
-const PRACTICE_ORDER=[5,1,2,3,4,6,7,8]
+const PRACTICE_ORDER=[5,1,2,3,4,6,7,8,9,10,11,12]
 
 func next_practice():
 	var i=PRACTICE_ORDER.find(g.practice)
 	return PRACTICE_ORDER[i+1] if i>=0 and i+1<PRACTICE_ORDER.size() else 0
 
 func practice_card(i):
-	return Rect2(w*.5-557+568*floori(i/4.0),(h-720)*.5+130+127*(i%4),542,113)
+	return Rect2(w*.5-588+396*floori(i/4.0),(h-720)*.5+130+127*(i%4),377,113)
 
 func result_button(retry):
 	return Rect2(w*.5+(12 if retry else -412),(h-720)*.5+559,400,88)
@@ -507,6 +507,9 @@ func practice_summary():
 	elif g.practice==8: tip="跨海大桥 %s    /    飞跃回主线 %d"%["已达" if g.bridge_taken else "—",g.transfers]
 	if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
 	if g.practice==6 and g.wind_taken: tip="风切空廊   /   风旗 %d OF 3   /   弹射 %d   /   蹬墙接轨 %d"%[g.wind_flags,g.ride.vaults,g.ride.wall_catches]
+	if g.practice==4: tip="温泉星标已收集   /   已回到风车岭" if g.onsen_done else TIPS[4]
+	if g.practice==9: tip="山隧穿线   /   %d OF 3"%g.tunnel_hits
+	if g.practice==11: tip="雪岭下坡   /   雪旗 %d OF 3"%g.snow_hits
 	if g.practice==5:
 		var e=g.ride.exit_error
 		var timing="未完成出弯" if absf(e)>80 or g.ride.last_exit_ms==9999 else "出弯 %+d ms"%g.ride.last_exit_ms
@@ -519,7 +522,7 @@ func back_tab():
 	label(132,81,"<   主界面",22,mint,true)
 
 func result_distance():
-	var end=2140 if g.route==4 else g.LIMITS[g.practice]
+	var end=g.LIMITS[g.practice]
 	return maxi(0,mini(int(g.s),end)-g.STAGES[g.practice])
 
 func finish_panel():
@@ -529,7 +532,7 @@ func finish_panel():
 	var accent=mint if g.practice else lemon
 	draw_rect(Rect2(0,0,w,h),Color("09122abf"))
 	back_tab()
-	var title="练习完成   /   "+NAMES[g.practice] if g.practice else "温泉秘境" if g.route==4 else "海风环线"
+	var title="练习完成   /   "+NAMES[g.practice] if g.practice else "海风环线"
 	label(x,y+78,title,32,Color.WHITE,true,7)
 	slab(x-503,y+123,1006,385,pink)
 	slab(x-511,y+114,1006,385,navy)
@@ -554,8 +557,8 @@ func finish_panel():
 		label(x,y+473,practice_summary(),21,Color.WHITE,true)
 	else:
 		for i in 3:
-			var done=[g.sea_done,g.sky_done,g.route==4 or (g.rings_hit==3 and g.bridge_taken)][i]
-			var name_text=["跨海支线","虹光线","温泉秘境" if g.route==4 else "三环过桥"][i]
+			var done=[g.sea_done,g.sky_done,g.onsen_done or (g.rings_hit==3 and g.bridge_taken)][i]
+			var name_text=["跨海支线","虹光线","温泉秘境" if g.onsen_done else "三环过桥"][i]
 			label(x-301+i*301,y+473,name_text+("   GET" if done else "   --"),22,mint if done else Color("bbc4d9"),true)
 	for retry in [false,true]:
 		var button=result_button(retry)
@@ -595,8 +598,8 @@ func _draw():
 		g.State.FINISHED: finish_panel()
 		g.State.RUNNING: race_hud()
 
-const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙","港城三层立交","跨海大桥"]
-const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨","左轨上高架，特技落地后右跳","右轨上桥，交叉处向右跳回主线"]
+const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙","港城三层立交","跨海大桥","赤枫山隧道","翡翠雨林","白羽雪岭","双城夜行"]
+const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨","左轨上高架，特技落地后右跳","右轨上桥，交叉处向右跳回主线","登顶接线，入隧左、右、中","连过两道树墙与跳台","下坡贴地穿过三面雪旗","钟楼过弯，穿双塔回海湾"]
 
 func weather_switch():
 	var mode=g.weather.mode
@@ -642,14 +645,14 @@ func practice_menu():
 	for j in PRACTICE_ORDER.size():
 		var i=PRACTICE_ORDER[j]
 		var p=practice_card(j).position
-		var tone=mint if j<4 else lemon
-		slab(p.x+4,p.y+7,528,101,tone)
-		slab(p.x,p.y,528,101,navy)
-		slab(p.x+5,p.y+5,88,91,tone)
-		label(p.x+55,p.y+66,"%02d"%(j+1),40,navy,true)
-		label(p.x+119,p.y+43,NAMES[i],28,Color.WHITE)
-		label(p.x+119,p.y+77,TIPS[i],18,tone)
-		label(p.x+471,p.y+40,"%d M"%(g.LIMITS[i]-g.STAGES[i]),17,Color("b4c6e6"),true)
+		var tone=mint if j<4 else lemon if j<8 else Color("ff91bc")
+		slab(p.x+4,p.y+7,362,101,tone)
+		slab(p.x,p.y,362,101,navy)
+		slab(p.x+5,p.y+5,65,91,tone)
+		label(p.x+43,p.y+63,"%02d"%(j+1),31,navy,true)
+		label(p.x+89,p.y+43,NAMES[i],23,Color.WHITE)
+		label(p.x+89,p.y+77,TIPS[i],16,tone)
+		label(p.x+322,p.y+40,"%d M"%(g.LIMITS[i]-g.STAGES[i]),14,Color("b4c6e6"),true)
 	label(w*.5,y+684,"练习成绩不计入环线纪录",21,Color.WHITE,true,5)
 
 func front():
@@ -670,7 +673,7 @@ func front():
 		label(w-195,134,"Android  /  %.1f MB"%(u.apk_bytes/1048576.0),18,Color.WHITE,true)
 	var dy=(h-720)*.5
 	checker(dx+3,dy+47,8,12,mint)
-	label(dx+122,dy+68,"SHIO BAY    /    5.184 KM",19,Color.WHITE)
+	label(dx+122,dy+68,"SHIO BAY    /    10.368 KM",19,Color.WHITE)
 	for i in 2:
 		var x=dx+25*i
 		var y=dy+206+110*i

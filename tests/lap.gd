@@ -95,14 +95,17 @@ func test_routes():
 	advance_to(1925)
 	assert(spring_key and route==4)
 	advance_to(2150)
-	assert(state==State.FINISHED)
+	assert(state==State.RUNNING and route==4 and onsen_done)
+	advance_to(2200)
+	assert(route==0 and lane==1 and stars==1 and state==State.RUNNING)
+	assert(Track.point(2192,4,4).distance_to(Track.point(2192,0,4))<.001)
 	scenario(1904,1)
 	advance_to(1922)
 	assert(route==0)
 	print("ROUTE TESTS OK")
 	scenario(0)
 	var smashed=false
-	for i in 6000:
+	for i in 21000:
 		if state==State.FINISHED: break
 		if s<6: action(0,0)
 		if s<2: action(3,8)
@@ -188,7 +191,7 @@ func smoke_test():
 	for i in 30: _physics_process(1.0/60)
 	assert(perfect==1 and hits==0)
 	start()
-	for i in 11000:
+	for i in 21000:
 		if upcoming>14 and upcoming<17 and air==0: action(2,1)
 		_physics_process(1.0/60)
 		if state==State.FINISHED: break

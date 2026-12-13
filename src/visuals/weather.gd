@@ -10,6 +10,11 @@ var materials=[]
 # X sunset, Y night, Z rain-cleared sky. Daylight is the remaining weight.
 func palette(d):
 	if mode!=0: return FIXED[mode]
+	if d>=5184:
+		if d<7296: return Vector3.BACK*(smoothstep(6150,6460,d)-smoothstep(6870,7296,d))
+		if d<9200: return Vector3.RIGHT*smoothstep(8110,8580,d)
+		if d<9580: return Vector3.RIGHT.lerp(Vector3.UP,smoothstep(9200,9580,d))
+		return Vector3.UP*(1.0-smoothstep(9970,10354,d))
 	if d<1720: return Vector3.BACK*(smoothstep(580,1020,d)-smoothstep(1440,1720,d))
 	if d<2620: return Vector3.RIGHT*smoothstep(1720,2140,d)
 	if d<3080: return Vector3.RIGHT.lerp(Vector3.UP,smoothstep(2620,3080,d))

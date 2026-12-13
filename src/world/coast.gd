@@ -53,8 +53,8 @@ func branch(k):
 		var idx=int(d/4.0)
 		var col=PALETTE[idx%7] if sky else tint
 		var departing=d-Track.START[k]<40
-		var merging=Track.STOP[k]-d<=40 and k!=4
-		var lead=4*Track.Layout.ENTRY[k]*(-1 if merging else 1)
+		var merging=Track.STOP[k]-d<=40
+		var lead=4*(Track.merge_lane(k) if merging else Track.Layout.ENTRY[k])
 		var narrow=departing or merging
 		var middle=lead if narrow else 0
 		var width=1.8 if narrow else 5.85
@@ -63,7 +63,7 @@ func branch(k):
 			box(j,-.13,z,3.55,.075,4,PALETTE[(idx+j+7)%7] if sky else "4e7096",0,0.25)
 			for i in [-1,1]: box(j+i*.87,.045,z,.19,.16,4,ICE,0,0.5)
 		for i in [-1,1]:
-			if k==Track.Layout.WINDWAY and (d<Track.START[k]+12 or d>=Track.STOP[k]-12): continue
+			if k in [4,Track.Layout.WINDWAY] and (d<Track.START[k]+12 or d>=Track.STOP[k]-12): continue
 			box(middle+i*width,.15,z,.27,.58,4,col)
 			if not narrow and idx%4==0:
 				box(i*5.85,1,z,.2,2,.3,INK)
@@ -95,12 +95,12 @@ func branch(k):
 				var a=PI*j/10
 				box(7*cos(a),.5+7*sin(a),z,.42,2.25,.47,PALETTE[(idx+j)%7],a)
 		if k==1 and not narrow and idx%6==0 and absf(Track.offset(d,k).x)>10: box(0,-10,z,2,19,2,"406691")
-		if k==4 and d>=2060 and idx%3==0:
+		if k==4 and d>=1992 and d<=2112 and idx%3==0:
 			for i in [-1,1]:
-				box(i*9,1,z,6,4,10,"b76049")
-				for j in 5: box(i*9,3+j*.53,z,8-j*1.3,.61,12-j,INK)
-				for j in 4: box(i*5.95,1.6,z-3+j*2,.16,1.6,1.45,GOLD)
-				box(i*5,3,z,.85,1.35,.85,RED)
+				box(i*11.5,1,z,6,4,10,"b76049")
+				for j in 5: box(i*11.5,3+j*.53,z,8-j*1.3,.61,12-j,INK)
+				for j in 4: box(i*8.4,1.6,z-3+j*2,.16,1.6,1.45,GOLD)
+				box(i*7,3,z,.85,1.35,.85,RED)
 	if k==Track.Layout.WINDWAY: wind_flags()
 	if k==6:
 		for gate in Track.Layout.RINGS:
@@ -110,12 +110,12 @@ func branch(k):
 			for step in 4:
 				box(gate[1]*4,.2,18+step*4-gate[0],2.66,.06,.85,GOLD if step<2 else "ff408f")
 	if k==4:
-		box(0,-.5,-2152,25,.8,24,"49ebda")
+		box(0,-1.45,-2084,30,.8,84,"49ebda")
 		for i in [-1,1]:
-			box(i*5,3,-2143,.6,7,.6,RED)
-			for j in 6: box(i*(2+j*.43),1+j*.77,-2150-j,1.6,1.3,2,"d7ffff",.4)
-		box(0,6.6,-2143,13,.7,.6,RED)
-		box(0,7,-2143,14,.3,.9,INK)
+			box(i*7.4,6,-2052,.6,14,.6,RED)
+			for j in 6: box(i*(8+j*.43),1+j*.77,-2052-j,1.6,1.3,2,"d7ffff",.4)
+		box(0,14,-2052,16,.7,.6,RED)
+		box(0,14.4,-2052,17,.3,.9,INK)
 	line=0
 	wrapping=false
 	bent=false
@@ -258,6 +258,8 @@ func fork_mark(batch,d,k,parent_line):
 			batch.face(Track.point(v+.55,parent_line,x,.19),Track.point(v-.28,parent_line,x,.19),Track.point(v-1.18,parent_line,x+wing*1.19,.19),Track.point(v-.35,parent_line,x+wing*1.19,.19),tint)
 	batch.box(dir*5.55,.18,-d,.22,.09,3.3,tint)
 
+const Highlands=preload("res://src/world/highlands.gd")
+
 func segment(s):
 	world_batch.wrapping=true
 	world_batch.bent=true
@@ -267,6 +269,7 @@ func segment(s):
 		var z=-s-n*4-2
 		var covered=Track.Layout.covered(-z)
 		if -z>=2880: district(-z,n)
+		if s>=5184: Highlands.build(world_batch,self,-z,n)
 		if 1336<=-z and -z<1352: continue
 		if n%2==0:
 			for k in [1,2,3,4,5,7,Track.Layout.WINDWAY]:
@@ -344,6 +347,7 @@ func segment(s):
 			for i in [-1,1]:
 				world_batch.box(lane+i*.87,.02,z,.17,.19,4,"8da3e1" if covered else "d1e6f5",0,0.5)
 		for i in [-1,1]:
+			if i==1 and (absf(-z-Track.START[4])<16 or absf(-z-Track.STOP[4])<16): continue
 			if (i==1 and absf(-z-Track.START[Track.Layout.WINDWAY])<16) or (i==-1 and absf(-z-Track.STOP[Track.Layout.WINDWAY])<16): continue
 			world_batch.box(i*6.2,.12,z,.42,.56,4,("98a7db" if covered else "e8eee9") if n%4 else "394170")
 			box(i*6.2,1,z,.12,.16,4,INK)
@@ -356,7 +360,7 @@ func segment(s):
 				world_batch.box(i*6,3,z,.24,1,.28,GOLD)
 			world_batch.box(0,10.86,z,12.25,.25,.35,INK)
 			for i in [-4,0,4]: world_batch.box(i,10.55,z,1.7,.32,.22,"42446b")
-		if n%3==0 and (-z<3000 or -z>=4960 or (-z>=3900 and -z<4070)):
+		if -z<5184 and n%3==0 and (-z<3000 or -z>=4960 or (-z>=3900 and -z<4070)):
 			var clear=(300<=-z and -z<620) or (666<=-z and -z<1100) or -z>1380
 			var x=rng.randf_range(14,27)+(50 if clear else 0)
 			if -z>=1080 and -z<1350: x+=9
@@ -428,7 +432,7 @@ func segment(s):
 		world_batch.box(x,16.5,-s,3,2.5,3,GOLD)
 		world_batch.box(x,18,-s,4,.7,4,RED)
 		world_batch.box(x,19,-s,.24,2,.24,INK)
-	if s%96==0 and s not in [2208,2400,2592,3168,3744,4224,4416,4608,4992]:
+	if s<5184 and s%96==0 and s not in [2208,2400,2592,3168,3744,4224,4416,4608,4992]:
 		for j in 2:
 			var x=Track.road(s)-rng.randf_range(30,79)
 			var z=-s-14-j*21
@@ -436,7 +440,7 @@ func segment(s):
 			world_batch.box(x,-7,z,5.4,.64,1.9,RED)
 			world_batch.box(x,-3,z,.14,8,.14,INK)
 			for k in 9: world_batch.box(x-1.65+k*.18,-6.2+k*.73,z,3.3-k*.36,.74,.14,ICE)
-	if s%144==0 and s not in [1008,1728,2448,4320]:
+	if s<5184 and s%144==0 and s not in [1008,1728,2448,4320]:
 		var x=Track.road(s)-102
 		for j in 8:
 			var radius=18-j*1.9
@@ -444,7 +448,7 @@ func segment(s):
 		for j in 4:
 			world_batch.box(x+j*3,5,-s+j,2,.9,3,"fff5cd")
 			world_batch.box(x+j*3,5.8,-s+j,2.4,.75,3.4,RED)
-	for j in 30: box(rng.randf_range(-145,15),-8,-s-rng.randf_range(0,48),rng.randf_range(1,12),.05,.42,"97f6f7")
+	for j in (30 if s<5184 else 3): box(rng.randf_range(-145,15),-8,-s-rng.randf_range(0,48),rng.randf_range(1,12),.05,.42,"97f6f7")
 	return finish()
 
 

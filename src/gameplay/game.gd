@@ -4,8 +4,8 @@ enum State { HOME, RUNNING, PAUSED, FINISHED }
 const Track=preload("res://src/world/track.gd")
 const Ride=preload("res://src/gameplay/riding.gd")
 const END=Track.LENGTH
-const STAGES=[0,250,600,1050,1730,0,2080,2880,3952]
-const LIMITS=[END,610,1085,1380,2140,390,2880,3952,END]
+const STAGES=[0,250,600,1050,1730,0,2080,2880,3952,5184,6336,7296,8448]
+const LIMITS=[END,610,1085,1380,2224,390,2880,3952,5184,6336,7296,8448,END]
 
 # Scene and presentation
 var cam=Camera3D.new()
@@ -71,6 +71,8 @@ var city_taken=false
 var upcoming=0.0
 var sky_ready=false
 var sky_done=false
+var onsen_done=false
+var snow_hits=0
 var spring_key=false
 var sea_done=false
 var on_gap=false
@@ -423,7 +425,7 @@ func action(key,id):
 				leave_bridge()
 				return
 			if target==lane: return
-			if route!=0 and (air<=0 or route>=5) and (s-Track.START[route]<40 or (route!=4 and Track.STOP[route]-s<52)): return
+			if route!=0 and (air<=0 or route>=5) and (s-Track.START[route]<40 or Track.STOP[route]-s<52): return
 			ride.approach_turn=0
 			ride.wall_return=false
 			lane=target
@@ -583,6 +585,8 @@ func reset_motion():
 	sky_done=false
 	sea_done=false
 	spring_key=false
+	onsen_done=false
+	snow_hits=0
 	charge_id=-9
 	charge=0
 	joystick=-9
@@ -931,9 +935,9 @@ func junctions(prev):
 	if power>=99.99 and not dropping: sky_ready=true
 	if route!=0 and s-Track.START[route]<40 and (air<=0 or route>=5):
 		lane=Track.Layout.ENTRY[route]
-	if route!=0 and route!=4 and Track.STOP[route]-s<52:
-		lane=-Track.Layout.ENTRY[route]
-	if route!=0 and route!=4 and s>=Track.STOP[route]:
+	if route!=0 and Track.STOP[route]-s<52:
+		lane=Track.merge_lane(route)
+	if route!=0 and s>=Track.STOP[route]:
 		route=5 if route==6 else 0
 		popup("REJOIN")
 	for k in range(1,Track.START.size()):
@@ -954,6 +958,7 @@ func junctions(prev):
 		elif k==4 and spring_key and side>2:
 			lane=1
 			route=4
+			onsen_done=true
 			reward("ONSEN",1200)
 		elif k==5 and route==0 and side< -2:
 			route=5
@@ -992,7 +997,7 @@ func junctions(prev):
 				ride.buzz(self,19)
 				boost=maxf(boost,.55)
 				reward("TRIPLE SKY" if rings_hit==3 else "SKY RING",800 if rings_hit==3 else 260)
-	if route==0 and s>=3296 and s<4848:
+	if route==0 and s>=3296 and s<6336:
 		for span in Track.Layout.GALLERIES:
 			if prev<span[0] and s>=span[0]: tunnel_hits=0
 		for gate in Track.Layout.THREADS:
@@ -1017,7 +1022,14 @@ func junctions(prev):
 	elif on_gap:
 		on_gap=false
 		if not gap_failed: reward("GAP CLEAR",350)
-	stars=int(sea_done)+int(sky_done)+int(route==4 or (rings_hit==3 and bridge_taken))
+	if route==0 and s>=7992 and prev<=8152:
+		for gate in Track.Layout.SNOW_GATES:
+			if prev<gate[0] and s>=gate[0] and air<=0 and absf(side-4*gate[1])<1.45:
+				snow_hits+=1
+				boost=maxf(boost,1.25 if snow_hits==3 else .38)
+				reward("SNOW SWEEP" if snow_hits==3 else "SLALOM",900 if snow_hits==3 else 200)
+				ride.buzz(self,24 if snow_hits==3 else 11)
+	stars=int(sea_done)+int(sky_done)+int(onsen_done or (rings_hit==3 and bridge_taken))
 
 # Distance scales with pace. The HUD never advertises a locked or unreachable exit.
 func next_exit():
@@ -1075,6 +1087,13 @@ func interchange_hint():
 	return ""
 
 func route_hint():
+	if route==4: return "温泉星标已收集   /   右轨汇入风车岭"
+	if s>=7908 and s<8152 and not wall and not grind:
+		for gate in Track.Layout.SNOW_GATES:
+			if gate[0]>s: return "雪旗   /   %s轨贴地  %d m   /   %d OF 3"%[["左","中","右"][gate[1]+1],ceili(gate[0]-s),snow_hits]
+	if s>=5184 and Track.deck(s)>=0 and s<Track.deck(s)+47 and air<=0:
+		return "跳台   /   靠右起跳"
+	if s>=5890 and s<5952: return "入山隧道   /   左、右、中连续切轨"
 	if route==Track.Layout.WINDWAY:
 		for gate in Track.Layout.WIND_FLAGS:
 			var gap=gate[0]-s
@@ -1087,7 +1106,7 @@ func route_hint():
 		if grind: return "轨尾弹射   /   空中靠右进风切空廊"
 		if wind_entry(): return "右轨腾空进空廊   /   中左轨留主线"
 		if s<2370: return "磨轨至轨尾弹射   /   解锁风切空廊"
-	if s>=2880 and not wall and not dropping:
+	if s>=2880 and not wall and not dropping and not grind:
 		var guidance=interchange_hint()
 		if guidance!="": return guidance
 	if wall:
@@ -1241,7 +1260,7 @@ func _physics_process(dt):
 					play(2)
 					if not calm and OS.has_feature("mobile"): Input.vibrate_handheld(45)
 				if a[2]==1: obstacle_resolved=true
-	if s>=(2140 if route==4 else LIMITS[practice]):
+	if s>=LIMITS[practice]:
 		state=State.FINISHED
 		audio.pause_motion(true)
 		held.clear()
@@ -1289,10 +1308,10 @@ func update_shadow(center,tangent,right,yaw,cover):
 	var track_x=0.0
 	if route!=0:
 		var departing=s-Track.START[route]<40
-		var merging=route!=4 and Track.STOP[route]-s<=40
+		var merging=Track.STOP[route]-s<=40
 		if departing or merging:
 			width=1.78
-			track_x=Track.Layout.ENTRY[route]*(4 if departing else -4)
+			track_x=4*(Track.Layout.ENTRY[route] if departing else Track.merge_lane(route))
 		else: width=5.78
 	var offset=(Track.point(s,route,track_x)-center).dot(right)
 	shadow.visible=not on_gap and not dropping and absf(offset)<width+1.0
