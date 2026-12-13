@@ -985,13 +985,15 @@ func interchange_hint():
 		if target_gate>=0:
 			var gate=Track.Layout.THREADS[target_gate]
 			return "穿隧    /    %s轨    %d m"%[["左","中","右"][gate[1]+1],ceili(gate[0]-s)]
-		if s>=2880 and s<3000: return "左轨上港城高架   /   直行进隧道    %d m"%ceili(3000-s)
-		if s>=3980 and s<4056: return "右轨上跨海桥   /   直行走崖岸    %d m"%ceili(4056-s)
+		if s>=2880 and s<3000: return "直行进隧道" if next_exit()==5 else "前方立交   /   高架或穿廊"
+		if s>=3980 and s<4056: return "直行走崖岸" if next_exit()==7 else "前方立交   /   大桥或崖岸"
 		if Track.crest(s) and air<=0: return "中线起跳接粉轨"
 		if Track.pipe(s,true) and not grind: return ("左墙" if Track.flank(s)<0 else "右墙")+"   /   跳起按住漂移"
 	elif route==5 and s<3260:
 		if spins<=city_spins: return "跳起做特技并落地   /   解锁极光线"
-		if 3260-s<speed*.55 and air<=0: return "右轨现在起跳！"
+		if next_exit()==6:
+			if 3260-s<speed*.55 and air<=0: return "右轨现在起跳！"
+			return "直行留在高架"
 		return "极光线已解锁   /   右轨起跳    %d m"%ceili(3260-s)
 	elif route==6:
 		for gate in Track.Layout.RINGS:
@@ -1038,10 +1040,10 @@ func route_hint():
 		if side> -2: return "拨向左轨    /    准备磨轨"
 		return "轻点跳跃    /    上蓝轨" if s>=156-speed*.51 else "对准蓝轨"
 	if ride.edge_time>0: return "点跳跃  /  弹射离轨"
-	if s>263 and s<320: return "左轨   /   跨海支线"
+	if s>263 and s<320: return "直行留在主线"
 	for d in [680,1400]:
 		if sky_ready and d-s>0 and d-s<85 and not (s>=1270 and s<1352):
-			return "左轨起跳   /   虹光线  x2    %d m"%int(d-s)
+			return "左轨现在起跳！" if d-s<speed*.55 and air<=0 else "直行留在主线"
 	if grind and s<1270: return ""
 	if s>1050 and s<1160: return "左跳青轨   /   中蓄粉轨   /   右跳按漂移贴墙"
 	if s>=165 and s<252 and not grind: return "右轨跳起按漂移贴墙   /   上下控高"

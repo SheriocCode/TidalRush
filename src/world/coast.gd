@@ -216,9 +216,10 @@ func district(d,n):
 		for tier in 3:
 			world_batch.box(81+tier*4,h*.5-7+tier*4,z,32-tier*6,h+7,18,["33476c","497287","25bd97"][tier])
 	if n%3==0 and ((d>=2936 and d<3000) or (d>=3992 and d<4056)):
-		var dir=-1 if d<3000 else 1
+		var exit_id=Track.Layout.CITY if d<3000 else Track.Layout.VIADUCT
+		var dir=Track.Layout.ENTRY[exit_id]
 		world_batch.box(dir*7.5,3.2,z,2.5,2.9,.31,INK)
-		for j in [-1,1]: world_batch.box(dir*7.5,3.2+j*.45,z+.21,.36,1.67,.18,"46ffe8" if dir<0 else GOLD,-dir*j*.8)
+		for j in [-1,1]: world_batch.box(dir*7.5,3.2+j*.45,z+.21,.36,1.67,.18,Track.Layout.COLOURS[exit_id],dir*j*.8)
 		world_batch.box(dir*7.5,1,z,.34,2,.32,INK)
 
 # Two painted chevrons on the actual entry lane. Follow the parent deck on tier 2.
@@ -400,7 +401,7 @@ func segment(s):
 		world_batch.box(x,16.5,-s,3,2.5,3,GOLD)
 		world_batch.box(x,18,-s,4,.7,4,RED)
 		world_batch.box(x,19,-s,.24,2,.24,INK)
-	if s%96==0 and s not in [2208,2400,2592,3168,3744,4272,4464,4656,5040]:
+	if s%96==0 and s not in [2208,2400,2592,3168,3744,4224,4416,4608,4992]:
 		for j in 2:
 			var x=Track.road(s)-rng.randf_range(30,79)
 			var z=-s-14-j*21
