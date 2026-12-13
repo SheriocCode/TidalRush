@@ -16,7 +16,7 @@ var camera_lift=0.0
 var camera_side=0.0
 var camera_bank=0.0
 var camera_lead=Vector3.ZERO
-var rail_mask=ShaderMaterial.new()
+var elevated=[]
 var coast_paint=ShaderMaterial.new()
 var shadow
 var train
@@ -171,7 +171,13 @@ func setup_course():
 	add_child(sea)
 	var cache=load(Track.CACHE) if not OS.get_cmdline_user_args().has("uncached") and ResourceLoader.exists(Track.CACHE) else null
 	if cache and cache.get_item_name(1)!=Track.CACHE_VERSION: cache=null
-	rail_mask.shader=preload("res://assets/shaders/rail_mask.gdshader")
+	for upper in [false,true]:
+		var rail=c.elevated_rail(upper)
+		var paint=ShaderMaterial.new()
+		paint.shader=preload("res://assets/shaders/rail_mask.gdshader")
+		rail.material_override=paint
+		elevated.append(rail)
+		add_child(rail)
 	for i in range(Track.CHUNKS):
 		var m
 		if cache:
@@ -180,9 +186,6 @@ func setup_course():
 		else:
 			m=c.segment(i*Track.CHUNK_LENGTH)
 		m.material_override=coast_paint
-		var start_m=i*Track.CHUNK_LENGTH
-		if start_m<1304 and start_m+Track.CHUNK_LENGTH>1120:
-			m.material_override=rail_mask
 		m.visible=false
 		chunks.append(m)
 		add_child(m)
@@ -885,6 +888,26 @@ func _physics_process(dt):
 			persist()
 		play(6)
 
+# Project the rotating cab's half-extents onto the track normal.
+func cab_extent(axis):
+	var b=train.basis
+	return absf(axis.dot(b.x))*1.65+absf(axis.dot(b.y))*1.61+absf(axis.dot(b.z))*3.92
+
+func update_elevated(tangent,center,lateral,extent,y):
+	var active=s>875 and s<1338
+	for i in 2:
+		var rail=elevated[i]
+		rail.visible=active
+		if not active: continue
+		var dx=absf(lateral-(-4.0 if i==0 else 0.0))
+		var level=2.8 if i==0 else 5.78
+		var beside=smoothstep(extent+.20,extent+1.25,dx)
+		var above=smoothstep(level-.72,level,y)
+		var opacity=maxf(beside,above)
+		var paint=rail.material_override
+		paint.set_shader_parameter("along",Vector4(tangent.x,tangent.y,tangent.z,tangent.dot(center)))
+		paint.set_shader_parameter("clearance",opacity)
+
 func update_view(dt):
 	var y=height
 	if on_gap and gap_failed: y=-2.6*sin(PI*(s-1336)/16)
@@ -920,6 +943,19 @@ func update_view(dt):
 	var suspension=absf(ride.roll)*.22+hop-jump_squat-settle
 	var pivot=Vector3.UP*1.52
 	train.rotation=Vector3(tilt,yaw+yaw_offset+turn,bank)
+	var right=tangent.cross(Vector3.UP).normalized()
+	var lateral=side
+	var extent=cab_extent(right)
+	if s>1108 and s<1316:
+		# Shift the model inwards as it turns broadside, without changing lane input.
+		var proximity=smoothstep(1108,1115,s)*(1.0-smoothstep(1309,1316,s))
+		var spacing=right.dot(Track.point(s,0,1)-Track.point(s,0))
+		var limit=5.9-(extent+.12)/maxf(.7,spacing)
+		var inset=maxf(0,side-limit)*proximity
+		lateral-=inset
+		x-=right*inset*spacing
+		shadow.position-=right*inset*spacing
+	update_elevated(tangent,x,lateral,extent,y)
 	train.position=x+Vector3.UP*(y+.042+suspension)+pivot-train.basis*pivot
 	shadow.rotation.y=yaw+yaw_offset
 	trails.follow(self,dt)
@@ -940,7 +976,6 @@ func update_view(dt):
 	camera_side=lerpf(camera_side,target_side,1-exp(-dt*(24 if calm else 13)))
 	camera_side=clampf(camera_side,target_side-.85,target_side+.85)
 	var eye=Track.point(s,route,camera_side+shake,7.05+camera_lift-settle*(0 if calm else 2.1))
-	var right=tangent.cross(Vector3.UP).normalized()
 	var angle=absf(drift)
 	var lookahead=18.0+pace*11.0
 	var lead=(Track.point(s+lookahead,route)-Track.point(s,route)).normalized()
@@ -962,11 +997,6 @@ func update_view(dt):
 	var bank_goal=clampf(drift*.059+ride.slide_v*.00065,-.075,.075)
 	camera_bank=lerpf(camera_bank,bank_goal,1-exp(-dt*11))
 	if not calm: cam.rotation.z+=camera_bank+shake*.16
-	if s>890 and s<1380:
-		rail_mask.set_shader_parameter("floor_y",maxf(2.0,y+.16))
-		var forward=-cam.global_basis.z
-		var center=x+Vector3.UP*(y+1.52)
-		rail_mask.set_shader_parameter("cut_plane",Vector4(forward.x,forward.y,forward.z,forward.dot(center)-1.6))
 	var lens=51.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
 	if dropping: lens=maxf(lens,59)
 	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))

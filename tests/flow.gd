@@ -88,8 +88,32 @@ func run():
 	game.calm=true
 	game.update_view(1.0/60)
 	assert(not game.trails.visible)
-	assert(game.chunks[24].material_override==game.rail_mask)
-	assert(game.chunks[21].material_override!=game.rail_mask)
+	assert(game.chunks[24].material_override==game.coast_paint)
+	assert(game.elevated.size()==2)
+	for d in [1126,1153,1181,1194,1230,1260,1303]:
+		game.scenario(d)
+		game.update_view(1)
+		var upper=game.elevated[1].material_override
+		assert(upper.get_shader_parameter("clearance")==0.0)
+		game.height=5.78
+		game.update_view(1)
+		assert(upper.get_shader_parameter("clearance")==1.0)
+		game.height=2.6
+		game.side=4
+		game.lane=1
+		game.spin_duration=.42
+		var normal=(game.Track.point(d+3,0)-game.Track.point(d-3,0)).cross(Vector3.UP).normalized()
+		for j in 25:
+			game.spin_left=.42*j/24.0
+			game.update_view(1.0/60)
+			var pivot=game.train.position+game.train.basis.y*1.52
+			var wall=game.Track.point(d,0,5.9)
+			assert((wall-pivot).dot(normal)>=game.cab_extent(normal)-.001)
+			assert(game.side==4 and game.lane==1)
+		game.spin_left=0
+	game.scenario(1181,1)
+	game.update_view(1)
+	assert(game.elevated[1].material_override.get_shader_parameter("clearance")==1.0)
 	for hz in [30,60]:
 		game.scenario(1121)
 		game.calm=false

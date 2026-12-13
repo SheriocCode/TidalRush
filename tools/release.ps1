@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.11') { $notes = "修复高架段空轨断裂、右墙缺失和转体穿墙。 $notes" }
     if ($version -eq '1.10') { $notes = "沿海商店街、折面樱花、车窗雨刷与 01 方向牌，保留 1.9 操控参数。 $notes" }
     if ($version -eq '1.9') { $notes = "三段蓄力振动、程序化夏日天空、赛璐璐描线与实景主菜单。 $notes" }
     if ($version -eq '1.8') { $notes = "漂移上划起跳后可继续滑动做特技，新增接轨倒计时、转体预输入与落轨镜头过渡。 $notes" }

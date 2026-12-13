@@ -140,15 +140,10 @@ func segment(s):
 				box(-4,1.12,z,.22,2.22,.3,"2675a4")
 				box(-4,2.44,z,.59,.58,.23,GOLD)
 		if 1120<=-z and -z<1304:
-			box(0,5.62,z,.22,.23,4,"ff3e94")
-			box(0,5.76,z,.11,.05,4,"fff1a5")
+			# Side beacons replace crossbars and droppers in the jumping envelope.
 			if n%6==0:
-				box(6.25,4,z,.19,9,.32,INK)
-				box(3.3,8.39,z,6,.15,.25,INK)
-				box(.45,7.1,z,.08,2.6,.16,GOLD)
-			box(-4,2.48,z,.49,.47,4,"13dfff")
-			box(-4,2.75,z,.23,.09,4,ICE)
-			box(-4,2.25,z,.61,.12,4,INK)
+				box(6.23,6.8,z,.22,1.7,.26,INK)
+				box(6.23,7.52,z,.28,.42,.33,"ff3e94")
 			box(6.2,3,z,.32,6,4,"26285a")
 			box(6,3,z,.16,1,4,"ff4a88")
 			for i in [-1,1]: box(6,3+i*2.4,z,.19,.19,4,GOLD)
@@ -161,6 +156,7 @@ func segment(s):
 		for corner in [-83,207,-288,-494,624,-740,-918,1032,-1164,-1576,1704,-1818,-1999,2112]:
 			var ahead=abs(corner)+z
 			if ahead< -9 or ahead>43: continue
+			if corner<0 and Track.pipe(-z,true): continue
 			var outside=-signi(corner)
 			var color="43ffd5" if abs(ahead)<6 else GOLD
 			box(5.96*outside,.65,z,.085,.42,3.65,color)
@@ -303,7 +299,26 @@ func launch_signs(end_m):
 					box(x+wing*.32,h-.4+j*.68,z+.17,.84,.22,.08,tint,-wing*.58)
 			for stripe in 3:
 				box(x,h-1.45-stripe*.27,z,.26,.13,.32,ICE)
-		box(-4,2.81,z,.32,.035,.74,tint)
-		if end_m==Track.PIPE_ENDS[1]: box(0,5.81,z,.17,.035,.74,tint)
+		if end_m==Track.PIPE_ENDS[0]: box(-4,2.81,z,.32,.035,.74,tint)
+	bent=false
+	return finish()
+
+
+
+# Only these two surfaces may fade. The wall and its trim are always opaque.
+func elevated_rail(upper):
+	bent=true
+	line=0
+	for d in range(1120,1304,4):
+		var z=-d-2
+		if upper:
+			box(0,5.62,z,.22,.23,4,"ff3e94")
+			box(0,5.76,z,.11,.05,4,"fff1a5")
+		else:
+			box(-4,2.48,z,.49,.47,4,"13dfff")
+			box(-4,2.75,z,.23,.09,4,ICE)
+			box(-4,2.25,z,.61,.12,4,INK)
+	for i in 3:
+		box(0 if upper else -4,5.81 if upper else 2.81,-1280-i*12,.17 if upper else .32,.035,.74,GOLD if i==0 else "44ffe0")
 	bent=false
 	return finish()

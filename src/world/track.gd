@@ -5,7 +5,7 @@ const LENGTH=2160
 const CHUNK_LENGTH=48
 const CHUNKS=45
 const BRANCH_BASE=60
-const CACHE_VERSION="coast-1.10"
+const CACHE_VERSION="coast-1.11"
 const CACHE="res://assets/world/bay.res"
 const HURDLES=[534,972,1708]
 # Each pickup stores distance, lane and route.
