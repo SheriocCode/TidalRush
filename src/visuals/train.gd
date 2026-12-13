@@ -92,4 +92,34 @@ func train():
 		box(i*.52,3.12,2.68,.75,.08,.13,ICE)
 	box(0,3.13,2.68,.52,.09,.52,INK)
 	box(0,3.19,2.68,.32,.045,.32,GOLD)
-	return finish()
+	var model=finish()
+	model.add_child(ink_shell())
+	return model
+
+# One closed silhouette around the cab. Draw only the interior-facing sides
+# of the expanded shell, leaving glazing, doors and lamps untouched.
+func ink_shell():
+	var rings=[]
+	for spec in [[.36,1.31,3.36],[.64,1.54,3.65],[1.54,1.58,3.78],[2.8,1.51,3.53],[3.115,1.27,3.30]]:
+		var y=spec[0]
+		var x=spec[1]
+		var z=spec[2]
+		var row=[]
+		for point in [Vector2(x-.21,z),Vector2(x,z-.21),Vector2(x,-z+.21),Vector2(x-.21,-z),Vector2(-x+.21,-z),Vector2(-x,-z+.21),Vector2(-x,z-.21),Vector2(-x+.21,z)]:
+			row.append(Vector3(point.x,y,point.y))
+		rings.append(row)
+	for i in 8:
+		var j=(i+1)%8
+		for k in 4:
+			face(rings[k][i],rings[k][j],rings[k+1][j],rings[k+1][i],"090e2c")
+		for k in [0,4]:
+			var a=rings[k][i]
+			var b=rings[k][j]
+			st.set_color(Color("090e2c"))
+			st.add_vertex(Vector3(0,a.y,0))
+			st.add_vertex(a if k==4 else b)
+			st.add_vertex(b if k==4 else a)
+	var ink=finish()
+	ink.material_override=mat.duplicate()
+	ink.material_override.cull_mode=BaseMaterial3D.CULL_BACK
+	return ink

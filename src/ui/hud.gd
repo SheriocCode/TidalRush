@@ -1,9 +1,9 @@
 extends Node2D
 var g
 var font=SystemFont.new()
-var navy=Color("101633")
-var lemon=Color("ffed42")
-var mint=Color("49ffda")
+var navy=Color("0b1133")
+var lemon=Color("ffdf21")
+var mint=Color("29ffda")
 var pink=Color("ff345d")
 var w=1280.0
 var h=720.0
@@ -54,7 +54,8 @@ func controls():
 	var active=g.joystick!=-9
 	var balancing=g.grind or g.manual
 	var line=mint if balancing or r.braking else Color("ffffffbb")
-	draw_circle(p,94,Color("081d3c55"))
+	draw_circle(p,96,Color("081d3c74"))
+	draw_arc(p,96,0,TAU,56,navy,6,true)
 	draw_arc(p,94,0,TAU,50,line,2,true)
 	for d in [-1,1]:
 		var center=p+Vector2(74*d,0)
@@ -81,9 +82,11 @@ func controls():
 	var charged=r.vault_ready(g) or r.edge_time>0
 	var color=mint if air or charged else lemon
 	if charged: draw_circle(j,radius+12,lemon,false,5,true)
-	draw_circle(j+Vector2(0,5),radius+4,navy)
+	draw_circle(j+Vector2(1,6),radius+5,navy)
+	draw_circle(j,radius+4,navy)
 	draw_circle(j,radius,color)
-	draw_circle(j,radius-6,navy,false,2,true)
+	draw_arc(j,radius-5,.23,PI-.23,28,Color("00bfba") if color==mint else Color("ff9229"),9,true)
+	draw_arc(j,radius-7,3.8,4.72,14,Color.WHITE,4,true)
 	for i in [-1,0,1]:
 		var a=i*.89-PI*.5
 		var n=Vector2.from_angle(a)
@@ -92,7 +95,17 @@ func controls():
 		draw_polyline(PackedVector2Array([c-f*9,c+n*7,c+f*9]),color,4,true)
 	label(j.x,j.y+4,"LAUNCH" if charged else "180°" if near_rail else "TRICK" if air else "JUMP",24 if charged else 28,navy,true)
 	label(j.x,j.y+30,"弹射离轨" if charged else "已预输入" if r.approach_turn!=0 else "横划接轨" if near_rail else "滑动特技" if air else "横滑转体" if g.grind else "蓄力跳",17,navy,true)
-	if g.charge>0: draw_arc(j,radius+4,-PI*.5,TAU*g.charge/.6-PI*.5,50,mint,7,true)
+	if g.charge>0:
+		var level=g.charge_level()
+		draw_arc(j,radius+5,0,TAU,56,navy,11,true)
+		draw_arc(j,radius+5,-PI*.5,TAU*g.charge/.6-PI*.5,56,mint if level<3 else lemon,6,true)
+		# Place a second readout outside the thumb's footprint.
+		var x=w*.5
+		var y=h*.79
+		for i in 3:
+			slab(x-76+i*49,y,46,18,navy)
+			slab(x-73+i*49,y+3,40,12,([mint,lemon,pink][i] if level>i else Color("364370")))
+		if level==3: label(x,y-9,"满蓄力",22,lemon,true,6)
 	var brake=b[3]
 	var down=not g.held.is_empty()
 	if linked:
@@ -108,7 +121,8 @@ func controls():
 	label(brake.x,by+62,"完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy if down else mint,true)
 	var z=b[4]
 	var ready=g.power>=35 or air
-	draw_circle(z,52,navy)
+	draw_circle(z+Vector2(1,4),59,navy)
+	draw_circle(z,59,navy)
 	draw_arc(z,54,-PI*.5,TAU*g.power/100-PI*.5,52,mint if ready else Color("9dacbc"),6,true)
 	label(z.x,z.y+5,"SLAM" if air else "BOOST",20,Color.WHITE if ready else Color("a4b2c6"),true)
 	label(z.x,z.y+25,"砸地" if air else str(int(g.power))+"%",15,mint,true)
@@ -211,6 +225,8 @@ func race_hud():
 	landing_guide()
 	controls()
 	var speed=int(g.speed*3.6)
+	slab(32,27,219,85,navy)
+	slab(32,27,9,76,pink)
 	label(55,89,"%03d"%speed,62,Color.WHITE,false,9)
 	label(191,85,"KM/H",18,lemon,false,5)
 	slab(52,103,191,5,navy)
@@ -231,6 +247,8 @@ func race_hud():
 		draw_circle(center,4,lemon if g.s>=d else Color.WHITE)
 	label(x,81,"%04d   /   %d M"%[int(g.s),end],17,Color.WHITE,true,5)
 	var right=w-255
+	slab(right-119,29,226,68,navy)
+	slab(right+103,29,8,68,mint)
 	label(right,82,"%07d"%g.score,46,Color.WHITE,true,8)
 	if g.chain>0:
 		label(right,123,"%02d   COMBO"%g.chain,26,lemon,true,6)
@@ -321,15 +339,19 @@ func _draw():
 		return
 	race_hud()
 
-const ART=preload("res://assets/ui/departure.png")
 const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨"]
 const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","青区松手，左跳上轨，居中弹射"]
 
 func front():
 	var dx=maxf(0,w-1280)*.22+72
-	draw_rect(Rect2(0,0,w,h),Color("031135"))
-	var width=h*ART.get_width()/float(ART.get_height())
-	draw_texture_rect(ART,Rect2(w-width,0,width,h),false)
+	var edge=dx+(550 if g.mode_select else 397)
+	for trim in [[24,navy],[18,lemon],[9,pink],[0,navy]]:
+		var x=edge+trim[0]
+		draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(x+98,0),Vector2(x-65,h),Vector2(0,h)]),trim[1])
+	for i in 8:
+		slab(dx+315+i*14,18,7,33,pink if i%3==0 else mint)
+	for i in 3:
+		slab(w-235+i*54,h-43,42,14,[mint,lemon,pink][i])
 	if g.mode_select:
 		draw_rect(Rect2(0,0,w,h),Color("06153362"))
 		slab(dx-16,63,92,47,mint)

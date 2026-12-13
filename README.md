@@ -1,8 +1,12 @@
 # 潮汐快线 · Tidal Rush
 
-Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.8
+Godot 4.6.1 · Android ARM64 · 横屏 · 玩法基线 1.9
 
 用 Godot 导入根目录的 `project.godot`，等待资源导入完成后按 F5。入口为 `scenes/Main.tscn`。开始练习可选「漂移接磨轨」。操作和调校依据见[驾驶指南](docs/handling.md)。
+
+## 1.9 夏日海岸
+
+按住跳跃键，0.10、0.35、0.60 秒各触发一次逐渐加长的振动。底部三格与振动同步，满蓄后不重复。暂停菜单的减弱晃动同时关闭振动。天空使用方向向量生成太阳、云团和山脊，标题展示实际列车与海湾。材质分色见 assets/shaders/paint.gdshaderinc。
 
 ## 1.8 连贯手势
 

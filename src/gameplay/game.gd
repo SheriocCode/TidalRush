@@ -17,7 +17,7 @@ var camera_side=0.0
 var camera_bank=0.0
 var camera_lead=Vector3.ZERO
 var rail_mask=ShaderMaterial.new()
-var sky_strip
+var coast_paint=ShaderMaterial.new()
 var shadow
 var train
 var chunks=[]
@@ -120,21 +120,15 @@ func _ready():
 	add_child(updates)
 	setup_interface()
 	add_child(audio)
-	update_view(1)
-	get_viewport().disable_3d=true
+	show_depot()
 
 func setup_environment():
-	var sky=CanvasLayer.new()
-	sky.layer=-1
-	add_child(sky)
-	sky_strip=preload("res://src/visuals/sky.gd").new()
-	sky.add_child(sky_strip)
 	var env=Environment.new()
-	env.background_mode=Environment.BG_CANVAS
-	env.background_canvas_max_layer=-1
+	env.background_mode=Environment.BG_SKY
+	env.sky=preload("res://src/visuals/sky.gd").new()
 	env.fog_enabled=true
 	env.fog_light_color=Color("abeaff")
-	env.fog_density=.003
+	env.fog_density=.0023
 	env.fog_sky_affect=0
 	var world=WorldEnvironment.new()
 	world.environment=env
@@ -142,12 +136,28 @@ func setup_environment():
 	cam.far=242
 	add_child(cam)
 
+func show_depot():
+	# Use the actual train, bay and sky on the title screen.
+	var saved=s
+	s=650.0
+	update_view(1)
+	var forward=(Track.point(s+3,0)-Track.point(s-3,0)).normalized()
+	var right=forward.cross(Vector3.UP).normalized()
+	var center=Track.point(s,0,0,1.68)
+	cam.fov=38.0
+	cam.position=center-forward*8.8+right*6.8+Vector3.UP*2.3
+	cam.look_at(center-right*3.6-forward*1.9+Vector3.UP*.25)
+	cam.rotation.z=-.045
+	s=saved
+
 func setup_course():
+	coast_paint.shader=preload("res://assets/shaders/cel.gdshader")
 	var c=preload("res://src/world/coast.gd").new()
 	c.box(0,.146,0,2.93,.012,7.25,"292947")
 	shadow=c.finish()
 	add_child(shadow)
 	train=preload("res://src/visuals/train.gd").new().train()
+	train.material_override=coast_paint
 	add_child(train)
 	add_child(trails)
 	c.box(-Track.R,-8.1,0,1200,.1,1200,"1fc4d9")
@@ -163,9 +173,9 @@ func setup_course():
 		if cache:
 			m=MeshInstance3D.new()
 			m.mesh=cache.get_item_mesh(i+1)
-			m.material_override=c.mat
 		else:
 			m=c.segment(i*Track.CHUNK_LENGTH)
+		m.material_override=coast_paint
 		var start_m=i*Track.CHUNK_LENGTH
 		if start_m<1304 and start_m+Track.CHUNK_LENGTH>1120:
 			m.material_override=rail_mask
@@ -181,8 +191,8 @@ func setup_course():
 		if cache:
 			bridge=MeshInstance3D.new()
 			bridge.mesh=cache.get_item_mesh(Track.BRANCH_BASE+k)
-			bridge.material_override=c.mat
 		else: bridge=c.branch(k)
+		bridge.material_override=coast_paint
 		bridge.visible=false
 		add_child(bridge)
 		branches.append(bridge)
@@ -383,7 +393,7 @@ func go_home():
 	start()
 	state=State.HOME
 	audio.pause_motion(true)
-	get_viewport().disable_3d=true
+	show_depot()
 	mode_select=false
 	hud.queue_redraw()
 
@@ -610,8 +620,24 @@ func _input(e):
 				else: action((1 if v.x>0 else 0) if abs(v.x)>abs(v.y) else (2 if v.y<0 else 4),id)
 				touches.erase(id)
 
+# One vibration per threshold crossing, independent of frame rate.
+const CHARGE_STEPS=[.10,.35,.60]
+const CHARGE_PULSES=[12,21,36]
+
+func charge_level():
+	for i in range(CHARGE_STEPS.size()-1,-1,-1):
+		if charge+.00001>=CHARGE_STEPS[i]: return i+1
+	return 0
+
+func advance_charge(dt):
+	if charge_id==-9 or air>0: return
+	var previous=charge_level()
+	charge=minf(.6,charge+dt)
+	var level=charge_level()
+	if level>previous: ride.buzz(self,CHARGE_PULSES[level-1])
+
 func update_air(dt):
-	if charge_id!=-9: charge=minf(.6,charge+dt)
+	advance_charge(dt)
 	smash=maxf(0,smash-dt)
 	if grind and (not Track.pipe(s,wire) or (absf(side)>1.4 if wire else side>-2.6)):
 		if not Track.pipe(s,wire): ride.leave_edge(self)
@@ -856,11 +882,13 @@ func update_view(dt):
 		tangent=initial.lerp(tangent,blend).normalized()
 		yaw=atan2(-tangent.x,-tangent.z)
 	
-	shadow.visible=not on_gap
-	shadow.position=x+Vector3.UP*(height if grind else 0.0)
+	shadow.visible=not on_gap and route==0
+	var cast_distance=minf(3.5,1.25+maxf(0,height)*.54)
+	shadow.position=x+Vector3(.46,0,1).normalized()*cast_distance
+	shadow.scale=Vector3(1.14,1,1.09)
 	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
 	var yaw_offset=-drift*.94-ride.slide_v*.008
-	var jump_squat=charge*.16
+	var jump_squat=charge*.27
 	var settle=.11*sin(landing/.22*PI) if landing>0 else 0.0
 	var hop=.16*sin(ride.hop*PI/.12)
 	var bank=ride.roll
@@ -923,7 +951,6 @@ func update_view(dt):
 	var lens=51.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
 	if dropping: lens=maxf(lens,59)
 	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))
-	sky_strip.track(s/Track.R,cam.rotation.x)
 	for i in chunks.size():
 		var show=absf(wrapf(i*Track.CHUNK_LENGTH-s-86,-END*.5,END*.5))<144
 		if chunks[i].visible!=show: chunks[i].visible=show

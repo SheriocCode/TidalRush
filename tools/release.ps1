@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.9') { $notes = "三段蓄力振动、程序化夏日天空、赛璐璐描线与实景主菜单。 $notes" }
     if ($version -eq '1.8') { $notes = "漂移上划起跳后可继续滑动做特技，新增接轨倒计时、转体预输入与落轨镜头过渡。 $notes" }
     if ($version -eq '1.7') { $notes = "弯道预览、贴指手势、高架轨遮挡优化和电车外观更新。 $notes" }
     if ($version -eq '1.6') { $notes = "轨尾弹射、磨轨连续转体、出弯时机提示和延长练习。 $notes" }

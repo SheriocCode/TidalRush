@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://assets/shaders/paint.gdshaderinc"
 uniform vec4 cut_plane;
 uniform float floor_y = 2.0;
 varying float behind;
@@ -15,9 +16,10 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 pigment=paint(COLOR.rgb,VERTEX,mat3(INV_VIEW_MATRIX));
 	// Only cut the foreground around the cab. Keep the running surface visible.
 	if (altitude > floor_y && behind > 0.0 && abs(VERTEX.x) < 3.2) {
 		discard;
 	}
-	ALBEDO = COLOR.rgb;
+	ALBEDO = pigment;
 }

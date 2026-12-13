@@ -25,7 +25,7 @@ try {
     }
     foreach ($f in $files) {
         $name = [IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
-        if ($name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|editorconfig))$') {
+        if ($name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|gdshaderinc|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|editorconfig))$') {
             throw "Review new file type before packaging $name"
         }
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$f.FullName,$name)

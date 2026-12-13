@@ -1,6 +1,11 @@
 extends SceneTree
 var game
 
+class PulseProbe extends "res://src/gameplay/riding.gd":
+	var pulses=[]
+	func buzz(_game,ms):
+		pulses.append(ms)
+
 func _initialize():
 	call_deferred("run")
 
@@ -125,5 +130,24 @@ func run():
 	assert(game.spin_duration<.47 and game.spinning)
 	for i in 25: game._physics_process(1.0/60)
 	assert(game.grind and game.spins==1 and not game.spinning)
+	for hz in [30,60,120]:
+		game.scenario(0)
+		game.ride=PulseProbe.new()
+		game.press(2,7)
+		for i in hz: game.advance_charge(1.0/hz)
+		assert(game.ride.pulses==[12,21,36] and game.charge_level()==3)
+		game.release(7,true)
+		assert(game.charge_level()==0)
+		game.press(2,8)
+		game.advance_charge(.08)
+		game.release(8)
+		assert(game.ride.pulses.size()==3)
+		game.scenario(0)
+		game.ride=PulseProbe.new()
+		game.press(2,9)
+		game.advance_charge(.12)
+		game.pause_run()
+		game.advance_charge(.7)
+		assert(game.ride.pulses==[12] and game.charge==0)
 	print("FLOW PASS")
 	quit()
