@@ -144,7 +144,9 @@ func run():
 				game.advance_charge(.6)
 			game.hud.queue_redraw()
 			game.update_view(1)
-		for i in 3: await RenderingServer.frame_post_draw
+		# One frame updates the canvas, the next captures the settled image.
+		# Keep all snapshots and audio teardown inside the 90-frame CI budget.
+		for i in 2: await RenderingServer.frame_post_draw
 		var shot=root.get_texture().get_image()
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit",77:"counter",498:"landing",3312:"gallery",3400:"city",3432:"aurora",4312:"bridge",4776:"cliff",3324:"thread",461:"switch",2266:"style",1130:"cross-aim",492:"rebound",84:"surge",486:"half-turn",2210:"crest"}[d]
