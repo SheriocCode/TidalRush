@@ -330,3 +330,29 @@ func launch_signs(end_m):
 				box(x,h-1.45-stripe*.27,z,.26,.13,.32,ICE)
 		if end_m==Track.PIPE_ENDS[0]: box(-4,2.81,z,.32,.035,.74,tint)
 	bent=false
+	return finish()
+
+
+
+# Two uninterrupted solid beams, each outside the main train envelope.
+func elevated_rail(upper):
+	bent=true
+	line=0
+	on_wire=upper
+	for run in Track.RUNS:
+		if run[0]<1120: continue
+		var x=run[2]*(Track.HIGH_X if upper else Track.LOW_X)
+		for d in range(run[0],run[1],4):
+			var z=-d-2
+			if upper:
+				box(x,5.58,z,.44,.32,4,"ff3e94")
+				box(x,5.76,z,.24,.05,4,"fff1a5")
+			else:
+				box(x,2.48,z,.49,.47,4,"13dfff")
+				box(x,2.75,z,.23,.09,4,ICE)
+				box(x,2.25,z,.61,.12,4,INK)
+		for i in 3:
+			box(x,5.81 if upper else 2.81,-run[1]+24-i*12,.17 if upper else .32,.035,.74,GOLD if i==0 else "44ffe0")
+	on_wire=false
+	bent=false
+	return finish()
