@@ -210,10 +210,11 @@ func segment(s):
 				for b in 4: box(x-5.5,h+.6-b*1.04,z+4.58,.56,.52,.1,ICE,.25)
 			if not clear:
 				shop(x,h,z,(int(s/48)+int(n/3))%4)
-			if n==3 and not clear and not (-z>=1080 and -z<1350):
-				box(10,3,z,.4,9,.5,"653e62")
+			if n==3 and not clear:
+				var tree_x=19 if -z>=1080 and -z<1350 else 10
+				box(tree_x,3,z,.4,9,.5,"653e62")
 				for j in 10:
-					blossom(10+rng.randf_range(-2,2),7+rng.randf_range(-1,1),z+rng.randf_range(-3,3),1.75+j%3*.18,["ff91ac","fff3e3","ffbacb"][j%3])
+					blossom(tree_x+rng.randf_range(-2,2),7+rng.randf_range(-1,1),z+rng.randf_range(-3,3),1.75+j%3*.18,["ff91ac","fff3e3","ffbacb"][j%3])
 	# Sea arch section and checkerboard terminal
 		if s>=768 and s<912 and n%3==1:
 			for i in [-1,1]:

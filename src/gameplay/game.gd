@@ -17,6 +17,7 @@ var camera_side=0.0
 var camera_bank=0.0
 var camera_lead=Vector3.ZERO
 var elevated=[]
+const SHIFT_SPEED=28.0
 var rail_shift=0.0
 var coast_paint=ShaderMaterial.new()
 var shadow
@@ -437,6 +438,9 @@ func rail_contact_time():
 	if t<=0 or not Track.pipe(s+t*speed,lane==0): return INF
 	# A last-tick lane change cannot catch a rail across the whole track.
 	if absf(side-lane*4.0)>1.4+24*t: return INF
+	if Track.pipe(s+t*speed,true):
+		var shift=Track.HIGH_X if lane==0 else Track.LOW_X+4.0
+		if absf(shift-rail_shift)>1.5+SHIFT_SPEED*t: return INF
 	return t
 
 func landing_target():
@@ -667,13 +671,13 @@ func update_air(dt):
 	height+=vy*dt
 	air=maxf(.001,(vy+sqrt(maxf(0,vy*vy+62*height)))/31)
 	if Track.pipe(s,false) and not pounding:
-		if Track.pipe(s,true) and prev>=5.78 and height<=5.78 and absf(side)<1.5:
+		if Track.pipe(s,true) and prev>=5.78 and height<=5.78 and absf(side)<1.5 and absf(side+rail_shift-Track.HIGH_X)<1.6:
 			grind=true
 			wire=true
 			height=5.78
 			sweet=absf(side)<.42 and absf(vy)<11
 			reward("WIRE  x3" if sweet else "WIRE",450 if sweet else 150)
-		elif prev>=2.8 and height<=2.8 and side<-2.6:
+		elif prev>=2.8 and height<=2.8 and side<-2.6 and (not Track.pipe(s,true) or absf(side+rail_shift-Track.LOW_X)<1.6):
 			wire=false
 			grind=true
 			height=2.8
@@ -836,7 +840,7 @@ func _physics_process(dt):
 	stun=maxf(0,stun-dt)
 	landing=maxf(0,landing-dt)
 	update_air(dt)
-	rail_shift=move_toward(rail_shift,rail_destination(),dt*28.0)
+	rail_shift=move_toward(rail_shift,rail_destination(),dt*SHIFT_SPEED)
 	flash=maxf(0,flash-dt)
 	if dropping:
 		var u=smoothstep(0,27,s-drop_at)

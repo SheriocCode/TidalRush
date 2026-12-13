@@ -110,6 +110,14 @@ func run():
 		game.spin_left=0
 	game.scenario(1181,1)
 	game.update_view(1)
+	# Too late to cross the gap, even if the input lane matches.
+	game.scenario(1181,0)
+	game.air=.5
+	game.height=5.8
+	game.vy=-8
+	assert(game.rail_contact_time()==INF)
+	game.update_air(1.0/60)
+	assert(not game.grind)
 	for selected in [-1,0]:
 		game.scenario(1140,selected)
 		game.jump(1.0 if selected==0 else 0.0)
