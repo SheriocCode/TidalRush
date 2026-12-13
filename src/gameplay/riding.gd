@@ -206,7 +206,7 @@ func step(g,dt):
 	var grounded=g.air<=0 and not g.grind and not g.wall
 	var axis=steer(g)
 	var nose_input=g.stick.y<-.58 or Input.is_key_pressed(KEY_W)
-	var manual_input=g.stick.y>.55 or Input.is_key_pressed(KEY_S) or (nose_input and (target==0 or distance>LEAD))
+	var manual_input=g.stick.y>.55 or Input.is_key_pressed(KEY_S) or (nose_input and absf(axis)<.46) or g.manual
 	if not held or not grounded:
 		clear_brake()
 	elif braking and (distance>LEAD+1 or target==0):
