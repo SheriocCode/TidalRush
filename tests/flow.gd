@@ -427,7 +427,7 @@ func check_harbour():
 	assert(h.express.multimesh.instance_count==20)
 	for node in h.get_children(): assert(node.multimesh.mesh.get_surface_count()==1)
 	for i in h.express.multimesh.instance_count:
-		var p=h.express.multimesh.get_instance_transform(i).origin
+		var p=h.car_pose(i).origin
 		assert(absf(Vector2(p.x,p.z).length()-h.RADIUS)<.002)
 		assert(absf(p.y-h.Land.DECK)<.001)
 	for i in range(0,game.Track.LENGTH,8):

@@ -60,6 +60,12 @@ func cargo():
 			poses.append(Transform3D(Basis(Vector3.UP,d/Track.R),Track.point(d,0,61,22.1)))
 	return batch(m,poses,.5)
 
+func car_pose(index):
+	var group=floori(index/float(CARS))
+	var angle=.41+group*TAU/FLEET+(index%CARS)*16.65/RADIUS
+	var facing=Basis(Vector3.UP,angle)
+	return Transform3D(facing,facing*Vector3(RADIUS,Land.DECK,0))
+
 func commuter():
 	var m=Builder.new()
 	m.box(0,.5,0,3.32,1,15.5,Land.INK)
@@ -72,11 +78,7 @@ func commuter():
 		m.box(0,4.39,side*4,2.42,.45,3.62,"486790")
 		m.box(0,1.45,side*8.1,2.9,.31,.14,"ffed75")
 	var poses=[]
-	for group in FLEET:
-		for car in CARS:
-			var angle=.41+group*TAU/FLEET+car*16.65/RADIUS
-			var facing=Basis(Vector3.UP,angle)
-			poses.append(Transform3D(facing,facing*Vector3(RADIUS,Land.DECK,0)))
+	for i in FLEET*CARS: poses.append(car_pose(i))
 	var train=batch(m,poses,1.0)
 	train.position.x=-Track.R
 	return train

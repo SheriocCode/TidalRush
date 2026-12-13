@@ -173,6 +173,10 @@ func run():
 	game.hud.visible=false
 	game.cam.fov=37
 	var h=game.harbour
+	# Instance readback is only available with a rendering backend.
+	for car in h.CARS*h.FLEET:
+		var actual=h.express.multimesh.get_instance_transform(car)
+		assert(actual.origin.distance_to(h.car_pose(car).origin)<.002)
 	var position=h.express.to_global(h.express.multimesh.get_instance_transform(1).origin)
 	var outward=Vector3(position.x+game.Track.R,0,position.z).normalized()
 	game.cam.position=position+outward*88+Vector3.UP*14
