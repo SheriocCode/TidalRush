@@ -77,7 +77,7 @@ func hint(g):
 	if g.route==L.GLACIER:
 		var gap=L.GAP_IN-g.s
 		if gap>0:
-			if gap<=g.speed*.48 and g.air<=0: return "断桥！  现在起跳"
+			if gap<=clampf(g.speed*.88-23,4,20) and g.air<=0: return "断桥！  现在起跳"
 			return "断桥飞越   /   %d m"%ceili(gap)
 		return "右轨回接   /   旧都入口"
 	if current<0 or step>3 or g.wall or g.grind or g.on_gap or g.dropping: return ""

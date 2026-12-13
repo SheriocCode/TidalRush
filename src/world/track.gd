@@ -74,7 +74,28 @@ static func crest(d):
 		if d>=lip-16 and d<=lip+4: return true
 	return false
 
+# Short vertical bends at the longest near-tangents. Only the relevant
+# interval contributes, and each shoulder has zero slope at its endpoints.
+static func rise(d,center,width,height):
+	var t=absf(d-center)/width
+	if t>=1: return 0.0
+	var c=cos(t*PI*.5)
+	return height*c*c
+
 static func elevation(d):
+	var lift=0.0
+	if d<2112:
+		if d<500: lift=rise(d,242,74,2.6)
+		elif d<1080: lift=rise(d,816,76,2.8)
+		elif d<1600: lift=rise(d,1328,76,2.6)
+		else: lift=rise(d,1898,78,2.4)
+	elif d>=5900 and d<6350:
+		lift=rise(d,6072,85,-2.4)+rise(d,6250,76,2.5)
+	elif d>=7640 and d<7900: lift=rise(d,7770,78,2.7)
+	elif d>=8820 and d<9280: lift=rise(d,8964,76,2.4)+rise(d,9160,72,4.0)
+	return terrain(d)+lift
+
+static func terrain(d):
 	if d>=5184:
 		var ridge=58*(smoothstep(5184,5488,d)-smoothstep(5740,5952,d))
 		var forest=24*(smoothstep(6340,6484,d)-smoothstep(6540,6800,d))+30*(smoothstep(6820,6992,d)-smoothstep(7060,7280,d))

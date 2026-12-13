@@ -9,7 +9,10 @@
 <section><canvas id="map"></canvas><nav><button id="all">全图</button><button id="top">俯视</button><button id="orbit">环视</button><button id="ride">车头</button><button id="tour" class="primary">巡航</button></nav>
 <div id="badge"><small id="zone"></small><br><b id="position"></b></div><div id="help">左拖旋转 · 右拖平移 · 滚轮缩放 · 双击定位最近线路 · WASD 飞行 · Q/E 升降</div>
 <footer><input id="track" type="range" min="0" step="1"><input id="distance" type="number" min="0">m <select id="line"></select></footer><div id="loading">正在解压 Godot 网格…</div></section>
-<aside id="side"><h3>显示图层</h3><div id="layers"></div><hr><h3>资源来源</h3><b id="info"></b><code id="source"></code><small id="detail"></small><hr><h3>位置收藏与标注</h3><input id="pinName" placeholder="标记名称"><textarea id="memo" placeholder="例如：入口护栏向外移 0.5 米"></textarea><button class="primary" id="save">保存当前位置</button><div id="notice"></div><div id="pins"></div><hr><small>笔记仅保存在浏览器，换版本前请导出。清单包含资源索引和标注，不改写游戏工程。</small></aside></main>
+<aside id="side"><h3>赛道节奏</h3><select style="width:100%" id="phrase"></select>
+<div style="display:flex;margin:10px 0 5px" id="beats"></div>
+<small id="timing"></small>
+<label>巡航速度 <select id="pace"><option value="34">122</option><option value="43.6" selected>157</option><option value="56">202</option></select> km/h</label><hr><h3>显示图层</h3><div id="layers"></div><hr><h3>资源来源</h3><b id="info"></b><code id="source"></code><small id="detail"></small><hr><h3>位置收藏与标注</h3><input id="pinName" placeholder="标记名称"><textarea id="memo" placeholder="例如：入口护栏向外移 0.5 米"></textarea><button class="primary" id="save">保存当前位置</button><div id="notice"></div><div id="pins"></div><hr><small>笔记仅保存在浏览器，换版本前请导出。清单包含资源索引和标注，不改写游戏工程。</small></aside></main>
 <script>
 'use strict'
 const D=/*ATLAS_DATA*/null
@@ -20,6 +23,30 @@ const up=[0,1,0],layers=['地形、建筑与主轨','轨枕与近景细节','支
 let dist=0,line=0,mode='all',yaw=0,pitch=1.12,range=4400,target=[-D.radius,0,0],playing=false,dirty=true,chosen=null,cam,frame=0
 function point(d,k=line){let points=D.paths[k],t=clamp((d-D.start[k])/4,0,points.length-1),i=Math.floor(t);return add(points[i],mul(sub(points[Math.min(points.length-1,i+1)],points[i]),t-i))}
 function item(name,kind,d,end,src='coast',branch=0,lane=0){items.push({lane,name,kind,d,end,branch,src:'src/world/'+src+'.gd'})}
+D.phrases.forEach(([start,burst,rest,title],i)=>{
+ $('phrase').append(new Option(String(i+1).padStart(2,'0')+' · '+title,i))
+ item('放 · '+title,'事件',burst,rest,'shio_bay')
+})
+for(let [branch,...marks] of D.flights)for(let [d,lane,air] of marks)item('追燕 · '+(air?'腾空':'贴地'),'目标',d,d,'shio_bay',branch,lane)
+item('冰川断桥','地形',D.ice[0],D.ice[1],'coast',12)
+let lastBeat=''
+function beats(){
+ let i=D.phrases.findLastIndex(p=>dist>=p[0]),[a,b,c]=D.phrases[i],z=D.phrases[i+1]?.[0]||D.length,s=+$('pace').value
+ let phase=dist<b?0:dist<c?1:2, key=[i,s,phase].join()
+ if(lastBeat===key)return
+ lastBeat=key;$('phrase').value=i;$('beats').replaceChildren()
+ let path=[a,b,c,z],labels=['蓄','放','息']
+ labels.forEach((name,j)=>{
+  let node=el('button',name),span=path[j+1]-path[j]
+  node.style.cssText='padding:5px 0;min-width:30px;color:#071a22;background:'+['#7fb4ff','#ffce57','#60eac2'][j]+';flex:'+span+';opacity:'+(j===phase?1:.62)
+  node.title=path[j]+' m · '+(span/s).toFixed(1)+' s'
+  node.onclick=()=>locate(path[j],0)
+  $('beats').append(node)
+ })
+ $('timing').textContent=a+' – '+z+' m  /  匀速 '+((z-a)/s).toFixed(1)+' s'
+}
+$('phrase').onchange=e=>locate(D.phrases[+e.target.value][0],0)
+$('pace').onchange=beats
 D.districts.forEach(([d,n],i)=>item(n,'街区',d,D.districts[i+1]?.[0]||D.length,d>=5184?'highlands':'coast'))
 D.titles.forEach((n,k)=>{item(n,'线路',D.start[k],D.stop[k],'track',k);$('line').append(new Option(n,k))})
 D.runs.forEach(([d,z,f])=>item((f>0?'右':'左')+'墙 · 磨轨','特技',d,z))
@@ -126,6 +153,7 @@ function overview(){
  playing=false;mode='all';yaw=0;pitch=1.21;range=2.26*D.radius*Math.max(1,C.clientHeight/C.clientWidth);target=[-D.radius,0,0];dirty=true;sync()
 }
 function sync(){
+ beats()
  $('zone').textContent=D.districts.filter(a=>a[0]<=dist).at(-1)[1]+'  /  '+D.titles[line]
  $('position').textContent=Math.round(dist)+' m   ·   Y '+point(dist)[1].toFixed(1)
  $('line').value=line
@@ -192,7 +220,7 @@ function tick(t){
   free();let speed=dt*Math.max(12,range*.65)*(keys.has('ShiftLeft')?3:1)
   for(let [v,p,n] of [[cam.f,'W','S'],[cam.r,'D','A'],[up,'E','Q']])target=add(target,mul(v,speed*(keys.has('Key'+p)-keys.has('Key'+n))))
  }
- if(playing){dist+=dt*55;if(dist>=D.stop[line]){line=line===6?5:0;dist%=D.length}sync()}
+ if(playing){dist+=dt*Number($('pace').value);if(dist>=D.stop[line]){line=line===6?5:0;dist%=D.length}sync()}
  if(dirty)draw();requestAnimationFrame(tick)
 }
 let pins=[],key='TidalRush.atlas.notes'

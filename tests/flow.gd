@@ -772,6 +772,22 @@ func check_phrases():
 			game._physics_process(1.0/60)
 		times.append(snappedf(game.elapsed-mark,.01))
 	print("PHRASE TIMES ",times)
+	for seconds in times: assert(seconds>=15 and seconds<=20,"Pacing drift %s"%seconds)
+	# At the initial 31 m/s, 92 m is just under three seconds. Use actual
+	# longitudinal samples, including the ring's curvature and vertical bends.
+	var least=INF
+	var at=0
+	for d in range(0,t.LENGTH-91,4):
+		var a=t.point(d,0)
+		var b=t.point(d+92,0)
+		var bend=0.0
+		for j in range(4,92,4):
+			bend=maxf(bend,t.point(d+j,0).distance_to(a.lerp(b,j/92.0)))
+		if bend<least:
+			least=bend
+			at=d
+	print("PHRASE SHAPE ",least," at ",at)
+	assert(least>.52)
 	for k in [l.MAPLE,l.FALLS,l.GLACIER]:
 		for d in [t.START[k],t.STOP[k]]:
 			assert(t.offset(d,k).length()<.001)
