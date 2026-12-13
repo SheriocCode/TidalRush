@@ -2,6 +2,13 @@ extends Node3D
 
 enum State { HOME, RUNNING, PAUSED, FINISHED, DRAFT }
 const Expedition=preload("res://src/gameplay/expedition.gd")
+const Rail=preload("res://src/gameplay/railway.gd")
+var world_open=false
+var focus_node=0
+var direct=false
+var stamps={}
+var regional_hold=0.0
+var regional_flash=0.0
 var tour=null
 var tour_best=0
 const Track=preload("res://src/world/track.gd")
@@ -312,7 +319,9 @@ func setup_interface():
 	display_car(fleet.model)
 	audio.motor=fleet.model
 	best=save.get_value("game","best14",0)
-	tour_best=save.get_value("game","tour2",0)
+	tour_best=save.get_value("game","tour3",0)
+	var saved_stamps=save.get_value("game","destinations",{})
+	if saved_stamps is Dictionary: stamps=saved_stamps
 	quiet=save.get_value("game","quiet",false)
 	calm=save.get_value("game","calm",false)
 	eco=save.get_value("game","eco",false)
@@ -341,7 +350,8 @@ func persist():
 	save.load("user://record.cfg")
 	save.set_value("game","car",fleet.model)
 	save.set_value("game","best14",best)
-	save.set_value("game","tour2",tour_best)
+	save.set_value("game","tour3",tour_best)
+	save.set_value("game","destinations",stamps)
 	save.set_value("game","calm",calm)
 	save.set_value("game","quiet",quiet)
 	save.set_value("game","eco",eco)
@@ -349,6 +359,8 @@ func persist():
 	save.save("user://record.cfg")
 
 func start():
+	regional_hold=0
+	regional_flash=0
 	fleet.reset()
 	new_record=false
 	burst_time=0
@@ -420,11 +432,51 @@ func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state==State.RUNNING: pause_run()
 	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		if garage: garage_input(10)
+		elif state==State.DRAFT: action(5,-1)
 		elif state in [State.RUNNING,State.PAUSED]: pause_run()
 		elif state in [State.FINISHED,State.DRAFT] or mode_select: go_home()
 		else: get_tree().quit()
 
+func world_mode():
+	return direct or tour!=null
+
+func departure():
+	return Rail.NODES[practice].track[0] if world_mode() else STAGES[practice]
+
+func arrival():
+	return Rail.NODES[practice].track[1] if world_mode() else LIMITS[practice]
+
+func world_map():
+	world_open=true
+	focus_node=tour.stage()
+	hud.queue_redraw()
+
+func world_action(key):
+	if key in [10,5]:
+		if tour.leg==0: go_home()
+		else: world_open=false
+	elif key>=50 and key<59:
+		var index=key-50
+		focus_node=Rail.COLUMNS[floori(index/3.0)][index%3]
+		if focus_node in tour.routes: tour.side=tour.routes.find(focus_node)
+	elif key in [0,1,31,32]:
+		tour.side=int(key in [1,32])
+		focus_node=tour.stage()
+	elif key in [2,60] and focus_node in tour.routes:
+		world_open=false
+	elif key==61 and tour.leg==0:
+		tour=null
+		world_open=false
+		direct=true
+		begin_stage(focus_node)
+	elif key==62 and tour.leg==0:
+		open_tour(randi_range(100000,999999))
+		world_map()
+	hud.queue_redraw()
+
 func open_tour(number):
+	direct=false
+	world_open=false
 	tour=Expedition.new(number)
 	show_draft()
 
@@ -445,9 +497,13 @@ func action(key,id):
 		return
 	if state==State.HOME and not mode_select and key==30:
 		open_tour(randi_range(100000,999999))
+		world_map()
 		return
 	if state==State.DRAFT:
-		if key in [10,5]: go_home()
+		if world_open:
+			world_action(key)
+			return
+		if key in [10,5,63]: world_map()
 		elif key in [31,32,0,1]:
 			tour.side=int(key in [32,1])
 			hud.queue_redraw()
@@ -461,6 +517,10 @@ func action(key,id):
 		elif key==21: open_tour(tour.ticket)
 		return
 	if state==State.FINISHED and key==21:
+		if direct:
+			open_tour(randi_range(100000,999999))
+			world_map()
+			return
 		var next=hud.next_practice()
 		if next!=0: begin_stage(next)
 		else:
@@ -548,7 +608,7 @@ func begin_stage(which):
 	start()
 	if tour!=null: tour.reset_leg()
 	practice=which
-	s=float(STAGES[which])
+	s=float(departure())
 	if which==2:
 		sky_ready=true
 		power=100
@@ -565,6 +625,8 @@ func sync_gate():
 			break
 
 func go_home():
+	direct=false
+	world_open=false
 	if garage: garage_input(10)
 	tour=null
 	start()
@@ -1162,7 +1224,7 @@ func next_exit():
 	var limit=clampf(speed*2.35,78,145)
 	for k in range(1,Track.START.size()):
 		var d=Track.START[k]
-		if s>=d or d>LIMITS[practice] or d-s>limit: continue
+		if s>=d or d>arrival() or d-s>limit: continue
 		if k==6:
 			if route!=5 or spins<=city_spins: continue
 		elif route!=0: continue
@@ -1321,6 +1383,7 @@ func reward(t,points):
 	ride.style.account(earned)
 	last_points=earned
 	power=minf(100,power+4)
+	if world_mode() and Rail.trigger(self,t): regional_flash=1.5
 	popup(t)
 	play([0,4,5,6][chain%4])
 
@@ -1330,6 +1393,11 @@ func curve():
 func _physics_process(dt):
 	if state!=State.RUNNING: return
 	elapsed+=dt
+	regional_flash=maxf(0,regional_flash-dt)
+	if chain<=0: regional_hold=0
+	if regional_hold>0:
+		regional_hold=maxf(0,regional_hold-dt)
+		combo_time=maxf(combo_time,regional_hold)
 	ride.style.tick(dt,chain)
 	guard=maxf(0,guard-dt)
 	trick_time=maxf(0,trick_time-dt)
@@ -1400,14 +1468,20 @@ func _physics_process(dt):
 					play(2)
 					if not calm and OS.has_feature("mobile"): Input.vibrate_handheld(45)
 				if a[2]==1: obstacle_resolved=true
-	if s>=LIMITS[practice]:
+	if s>=arrival():
 		state=State.FINISHED
 		audio.pause_motion(true)
 		held.clear()
+		if world_mode() and Rail.done(self):
+			var key=Rail.NODES[practice].id
+			if not stamps.has(key):
+				stamps[key]=true
+				persist()
 		if tour!=null:
 			tour.settle(self)
-			if tour.leg<tour.LEGS.size():
+			if tour.leg<Rail.COLUMNS.size():
 				show_draft()
+				world_map()
 				return
 			new_record=tour.total>tour_best
 			tour_best=maxi(tour_best,tour.total)

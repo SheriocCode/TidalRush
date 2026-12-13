@@ -1,8 +1,8 @@
 extends RefCounted
 
 # Reuse practice geometry only. A ticket owns its own RNG, progress and scoring.
-const LEGS=[[7,8],[9,10],[11,12]]
-const JOBS={7:"进入港城高架",8:"登上跨海大桥",9:"点亮灯廊或砸印",10:"踏水或双墙弹射",11:"飞越断桥或穿三旗",12:"旧都三响或双塔充能"}
+const Rail=preload("res://src/gameplay/railway.gd")
+var routes=[]
 const CARDS=[
 	["弯心发电","完美 / 反打出弯","一次充满两格"],
 	["空中接力","腾空做特技后落地","每招充一格"],
@@ -41,6 +41,7 @@ func _init(number):
 	deal()
 
 func deal():
+	routes=Rail.pair(ticket,leg,0 if leg==0 else results[-1][0])
 	var pool=range(leg*4,leg*4+4)
 	if leg==1:
 		if cards[0]==0: pool.erase(6)
@@ -51,7 +52,7 @@ func deal():
 	side=1-contract.red
 
 func stage():
-	return LEGS[leg][side]
+	return routes[side]
 
 func choose(i):
 	cards.append(offers[i])
@@ -65,12 +66,7 @@ func reset_leg():
 	spent=0
 
 func accomplished(g):
-	match g.practice:
-		7: return g.city_taken
-		8: return g.bridge_taken
-		9,10,11: return (g.flight.stamps & (1<<(g.practice-6))) != 0
-		12: return g.district.bells==3 or g.district.neon==3
-	return false
+	return Rail.done(g)
 
 func settle(g):
 	var done=accomplished(g)
@@ -79,7 +75,7 @@ func settle(g):
 	results.append([stage(),value,done,spent,contract.state,bonus])
 	total+=value
 	leg+=1
-	if leg<LEGS.size(): deal()
+	if leg<Rail.COLUMNS.size(): deal()
 
 func ready():
 	return cells>=(1 if 11 in cards else 2) and remaining<=0

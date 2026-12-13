@@ -3,7 +3,7 @@ extends RefCounted
 # Windows use course metres. Every drift window includes a main-line apex.
 enum Move { EXIT, LAND, BALANCE }
 enum State { SAFE, OPEN, WON, LOST }
-const WINDOWS={7:[3110,3470],8:[4150,4550],9:[5460,5890],10:[6560,7040],11:[7470,7940],12:[8600,9000]}
+const Rail=preload("res://src/gameplay/railway.gd")
 const TASKS=["完美出弯","特技落地","居中滑行 24m"]
 const RELICS=["潮汐电芯","浮空飞轮","终夜快门"]
 const EFFECTS=["立即满电，后续各站满电出发","每次超频腾空可停表 1.2 秒","超频奖励再翻倍，可叠至四倍"]
@@ -45,7 +45,7 @@ func protect(g):
 
 func attempt(g,r,action,meters=0.0):
 	if state!=State.OPEN or move!=action: return
-	var zone=WINDOWS[g.practice]
+	var zone=Rail.NODES[g.practice].zone
 	if g.s<zone[0] or g.s>zone[1] or g.stun>0: return
 	if move==Move.BALANCE:
 		distance+=minf(meters,g.s-zone[0])
@@ -60,7 +60,7 @@ func attempt(g,r,action,meters=0.0):
 
 func tick(g,r,dt):
 	if state==State.OPEN:
-		if g.s>WINDOWS[g.practice][1]: state=State.LOST
+		if g.s>Rail.NODES[g.practice].zone[1]: state=State.LOST
 		elif (g.grind or g.manual) and absf(g.balance)<.31:
 			attempt(g,r,Move.BALANCE,g.speed*dt)
 	if r.remaining>0 and freeze>0 and g.air>0:
@@ -80,6 +80,6 @@ func caption(g,r):
 		State.SAFE: return "稳行  /  保护 ×1" if shield else "稳行  /  保护已用"
 		State.WON: return RELICS[r.leg]+"  +8000"
 		State.LOST: return "失约  /  本站无奖金"
-	var zone=WINDOWS[g.practice]
+	var zone=Rail.NODES[g.practice].zone
 	var verb=TASKS[move] if move!=Move.BALANCE else "居中 %d/24m"%int(distance)
 	return verb+("  前方 %dm"%ceili(zone[0]-g.s) if g.s<zone[0] else "  剩 %dm"%maxi(0,floori(zone[1]-g.s)))

@@ -274,8 +274,56 @@ func run():
 	check_phrases()
 	check_expedition()
 	check_fleet()
+	check_world()
 	print("FLOW PASS")
 	quit()
+
+func check_world():
+	var net=game.Rail
+	var hud=game.hud
+	var seen={}
+	var paths={}
+	for n in range(210000,210081):
+		var pair=net.pair(n,0,0)
+		assert(pair[0]!=pair[1] and pair==net.pair(n,0,0))
+		assert(net.pair(n,1,pair[0])!=net.pair(n,1,pair[1]))
+		for a in pair:
+			for b in net.pair(n,1,a):
+				for c in net.pair(n,2,b):
+					paths[Vector3i(a,b,c)]=true
+	assert(paths.size()==27)
+	game.go_home()
+	game.action(30,1)
+	var best=game.best
+	var tour_best=game.tour_best
+	for i in 9:
+		assert(game.world_open and game.state==game.State.DRAFT)
+		game.action(hud.hit(hud.stop_rect(i).get_center()),1)
+		var k=game.focus_node
+		var node=net.NODES[k]
+		assert(not seen.has(node.id))
+		seen[node.id]=true
+		assert(node.zone[0]>node.track[0] and node.zone[1]<node.track[1])
+		if k not in game.tour.routes:
+			game.action(60,1)
+			assert(game.world_open)
+		game.action(hud.hit(hud.map_button(1).get_center()),1)
+		assert(game.direct and game.tour==null and game.practice==k)
+		assert(game.s==node.track[0] and game.arrival()==node.track[1])
+		game.pause_run()
+		game.action(9,1)
+		assert(game.s==node.track[0] and game.direct)
+		if k==13:
+			game.lane=-1
+			game.advance_to(327)
+			assert(game.sea_done and game.power==100 and game.regional_flash>0)
+		game.advance_to(node.track[1])
+		assert(game.state==game.State.FINISHED and game.best==best and game.tour_best==tour_best)
+		assert(hud.practice_summary()!="")
+		game.action(21,1)
+	assert(game.stamps.has("sakura"))
+	game.go_home()
+	print("WORLD PASS ",paths.size()," paths, ",seen.size()," stops")
 
 func check_fleet():
 	game.go_home()
@@ -380,9 +428,12 @@ func check_expedition():
 		var r=game.tour
 		assert(r.offers.size()==3 and r.leg==i)
 		for c in r.offers: assert(c>=4*i and c<4*i+4 and r.offers.count(c)==1)
+		assert(game.world_open)
+		game.action(hud.hit(hud.map_button(0).get_center()),1)
+		var selected=r.routes[i%2]
 		game.action(hud.hit(hud.tour_route(i%2).get_center()),1)
 		game.action(hud.hit(hud.tour_card(i).get_center()),1)
-		assert(game.practice==[7,10,11][i] and game.state==game.State.RUNNING)
+		assert(game.practice==selected and game.state==game.State.RUNNING)
 		assert(r.cards.size()==i+1 and r.cells==0)
 		r.add(game,2)
 		var power=game.power
@@ -391,10 +442,13 @@ func check_expedition():
 		game.pause_run()
 		game.action(9,2)
 		assert(game.tour==r and r.cells==0 and r.remaining==0)
-		if i==0: game.city_taken=true
+		if i==0:
+			game.city_taken=true
+			game.sea_done=true
+			game.bridge_taken=true
 		game.score=200+i
 		total+=game.score+(5000 if i==0 and r.side!=r.contract.red else 0)
-		game.s=game.LIMITS[game.practice]-.01
+		game.s=game.arrival()-.01
 		game.cursor=game.items.size()
 		game._physics_process(1.0/60)
 		assert(r.total==total)
@@ -436,6 +490,7 @@ func check_expedition():
 		game.open_tour(890300+side)
 		for leg in 3:
 			game.action(31+side,1)
+			if game.world_open: game.action(60,1)
 			game.action(33+leg,1)
 			for frame_index in 6000:
 				if game.state!=game.State.RUNNING: break
@@ -446,6 +501,7 @@ func check_expedition():
 	for first_card in [0,2]:
 		var check=game.Expedition.new(123)
 		check.cards=[first_card]
+		check.results=[[7]]
 		check.leg=1
 		check.deal()
 		assert(not check.offers.has(6 if first_card==0 else 5))
@@ -459,8 +515,9 @@ func check_contracts():
 	for i in 3:
 		assert(r.side!=c.red)
 		game.action(31+c.red,1)
+		if game.world_open: game.action(60,1)
 		game.action(33,1)
-		var z=c.WINDOWS[game.practice]
+		var z=game.Rail.NODES[game.practice].zone
 		c.move=i
 		game.s=z[0]-1
 		c.attempt(game,r,i,50)
@@ -496,7 +553,7 @@ func check_contracts():
 			assert(r.fire(game))
 			assert(r.score_event(game,"AIR CLEAR")==4)
 		assert(c.state==c.State.WON)
-		game.s=game.LIMITS[game.practice]-.1
+		game.s=game.arrival()-.1
 		game.cursor=game.items.size()
 		game._physics_process(.016)
 		assert(c.bank==(1<<(i+1))-1 and r.results[i][5]>=8000)
@@ -509,7 +566,7 @@ func check_contracts():
 	c.begin(c.red)
 	assert(not c.protect(game) and c.close_leg(true)==0)
 	c.begin(c.red)
-	game.s=c.WINDOWS[game.practice][1]+1
+	game.s=game.Rail.NODES[game.practice].zone[1]+1
 	r.tick(game,.01)
 	assert(c.state==c.State.LOST)
 	for second in [4,5,6,7]:
@@ -524,7 +581,7 @@ func check_contracts():
 		assert(r.linked and r.cells==charge and r.remaining==time)
 	game.go_home()
 	# Exercise the real barrier scan and the actual ice gap on the safe line.
-	game.open_tour(702001)
+	game.open_tour(702002)
 	r=game.tour
 	r.contract.red=1
 	r.side=0
