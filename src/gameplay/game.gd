@@ -12,7 +12,7 @@ const LIMITS=[END,610,1085,1380,2224,390,2880,3952,5184,6336,7296,8448,END]
 
 # Scene and presentation
 var cam=Camera3D.new()
-var hud=load("res://src/ui/hud.gd").new()
+var hud=preload("res://src/ui/hud.gd").new()
 var audio=preload("res://src/audio/train_audio.gd").new()
 var trails=preload("res://src/visuals/rail_trails.gd").new()
 var coast_life=preload("res://src/visuals/coast_life.gd").new()

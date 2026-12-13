@@ -342,6 +342,23 @@ func check_expedition():
 	assert(t.cells==2)
 	game.go_home()
 	assert(game.tour==null)
+	for side in 2:
+		game.open_tour(890300+side)
+		for leg in 3:
+			game.action(31+side,1)
+			game.action(33+leg,1)
+			for frame_index in 6000:
+				if game.state!=game.State.RUNNING: break
+				game._physics_process(1.0/60)
+			assert(game.tour.leg==leg+1)
+		assert(game.state==game.State.FINISHED and game.tour.results.size()==3)
+		game.go_home()
+	for first_card in [0,2]:
+		var check=game.Expedition.new(123)
+		check.cards=[first_card]
+		check.leg=1
+		check.deal()
+		assert(not check.offers.has(6 if first_card==0 else 5))
 	print("EXPEDITION PASS")
 
 func check_style():
