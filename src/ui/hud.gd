@@ -461,7 +461,8 @@ func race_hud():
 	label(52,137,section_name+("   /   "+str(g.stars)+" OF 3" if g.tour==null else ""),18,Color.WHITE,false,5)
 	if g.world_mode():
 		var dest=g.Rail.NODES[g.practice]
-		var caption="沿线任务完成" if g.Rail.done(g) else dest.job
+		var progress=g.Rail.finale_status(g)
+		var caption="沿线任务完成" if g.Rail.done(g) else dest.job if progress=="" else progress
 		var prefix="直达 " if g.direct else "%d/3  "%(g.tour.leg+1)
 		label(52,168,prefix+caption,17,mint,false,5)
 		if g.regional_flash>0:
@@ -652,7 +653,7 @@ func finish_panel():
 	label(x-455,y+270,"%07d"%g.score,105 if g.score<10000000 else 86,navy)
 	var record="最佳连招   ×%d"%g.trick_best if g.practice else "NEW RECORD !" if g.new_record else "BEST   %07d"%g.best
 	label(x-442,y+308,record,22,navy)
-	label(x+54,y+308,"旅印  %d / 8"%g.flight.stamp_count(),21,navy,true)
+	label(x+54,y+308,"到站  %d / 9"%g.stamps.size() if g.direct else "旅印  %d / 8"%g.flight.stamp_count(),21,navy,true)
 	label(x+352,y+166,"BEST STYLE",21,mint,true)
 	label(x+352,y+264,grade.RANKS[grade.peak],80 if grade.peak>=5 else 96,lemon,true,8)
 	label(x+352,y+305,"连段   %d"%grade.best_line,20,Color.WHITE,true)
@@ -684,12 +685,17 @@ func pause_panel():
 	var x=w*.5
 	back_tab()
 	route_map()
-	for i in g.Places.STOPS.size():
-		var stop=g.Places.STOPS[i]
-		var obtained=(g.flight.stamps&(1<<i))!=0
-		var sx=x-364+104*i
-		slab(sx-52,357,94,30,Color(stop[5]) if obtained else navy)
-		label(sx,379,stop[3],17,navy if obtained else Color("aabacd"),true,0)
+	if g.world_mode():
+		var dest=g.Rail.NODES[g.practice]
+		slab(x-439,357,868,32,navy)
+		label(x,380,dest.pass+"  /  "+dest.effect+"     ·     "+dest.hint,18,Color(dest.color),true)
+	else:
+		for i in g.Places.STOPS.size():
+			var stop=g.Places.STOPS[i]
+			var obtained=(g.flight.stamps&(1<<i))!=0
+			var sx=x-364+104*i
+			slab(sx-52,357,94,30,Color(stop[5]) if obtained else navy)
+			label(sx,379,stop[3],17,navy if obtained else Color("aabacd"),true,0)
 	label(x,131,"暂停   /   "+(g.Rail.NODES[g.practice].name if g.world_mode() else NAMES[g.practice]),26,mint,true,6)
 	label(x-4,265,"PAUSED",121,pink,true,15)
 	label(x,257,"PAUSED",121,Color.WHITE,true,12)
@@ -1050,7 +1056,7 @@ func railway_map():
 	for i in 17:
 		draw_line(Vector2(x-700+i*54,0),Vector2(x-920+i*54,h),Color("111b34"),2)
 	slab(45,42,156,60,Color("1d2c4b"))
-	label(129,81,"<   主界面" if r.leg==0 else "<   选票",22,mint,true)
+	label(129,81,"<   主界面",22,mint,true)
 	label(x-368,y+90,"世界铁路",46,Color.WHITE)
 	label(x-155,y+85,"WORLD RAIL    /    #%d"%r.ticket,21,lemon)
 	if r.leg==0:

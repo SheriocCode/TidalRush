@@ -59,6 +59,19 @@ func _initialize():
 			path.append([p.x,p.y,p.z])
 		paths.append(path)
 	var data={"version":ProjectSettings.get_setting("application/config/version"),"length":T.LENGTH,"radius":T.R,"parts":parts,"triangles":triangles,"paths":paths,"start":T.START,"stop":T.STOP,"titles":T.Layout.TITLES,"districts":T.Layout.DISTRICTS,"colors":T.Layout.COLOURS,"runs":T.RUNS,"decks":T.DECKS,"tunnels":T.Layout.GALLERIES,"origins":preload("res://src/world/places.gd").ORIGINS,"goals":preload("res://src/world/places.gd").GOALS,"stops":preload("res://src/world/places.gd").STOPS,"phrases":T.Layout.SCORE,"flights":T.Layout.FLIGHTS,"ice":[T.Layout.GAP_IN,T.Layout.GAP_OUT],"hurdles":T.HURDLES,"pickups":T.PICKUPS,"bells":T.Layout.BELLS,"neon":T.Layout.NEON,"stamp":T.Layout.STAMP,"threads":T.Layout.THREADS,"snow":T.Layout.SNOW_GATES,"rings":T.Layout.RINGS,"flags":T.Layout.WIND_FLAGS}
+	# Three ternary choices repeat every 27 train numbers. Export from the
+	# simulator so the local viewer does not implement its own route RNG.
+	var network=preload("res://src/gameplay/railway.gd")
+	data.stations=network.NODES
+	data.services=[]
+	for number in 27:
+		var paths_by_ticket=[]
+		for a in network.pair(number,0,0):
+			for b in network.pair(number,1,a):
+				for c in network.pair(number,2,b):
+					paths_by_ticket.append([a,b,c])
+		assert(paths_by_ticket.size()==8)
+		data.services.append(paths_by_ticket)
 	var template=FileAccess.get_file_as_string("res://tools/atlas.html")
 	if not template.contains("/*ATLAS_DATA*/null") or triangles<10000:
 		quit(2)

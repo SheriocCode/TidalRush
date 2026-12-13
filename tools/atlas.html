@@ -9,7 +9,10 @@
 <section><canvas id="map"></canvas><nav><button id="all">全图</button><button id="top">俯视</button><button id="orbit">环视</button><button id="ride">车头</button><button id="tour" class="primary">巡航</button></nav>
 <div id="badge"><small id="zone"></small><br><b id="position"></b></div><div id="help">左拖旋转 · 右拖平移 · 滚轮缩放 · 双击定位最近线路 · WASD 飞行 · Q/E 升降</div>
 <footer><input id="track" type="range" min="0" step="1"><input id="distance" type="number" min="0">m <select id="line"></select></footer><div id="loading">正在解压 Godot 网格…</div></section>
-<aside id="side"><h3>赛道节奏</h3><select style="width:100%" id="phrase"></select>
+<aside id="side"><h3>世界铁路</h3>
+<label>六位车次 <input style="width:114px" id="service" value="263519" inputmode="numeric" maxlength="6"></label>
+<select aria-label="三站行程" id="itinerary" style="width:100%"></select>
+<div id="journey"></div><small id="routeStatus"></small><hr><h3>赛道节奏</h3><select style="width:100%" id="phrase"></select>
 <div style="display:flex;margin:10px 0 5px" id="beats"></div>
 <small id="timing"></small>
 <label>巡航速度 <select id="pace"><option value="34">122</option><option value="43.6" selected>157</option><option value="56">202</option></select> km/h</label><hr><h3>显示图层</h3><div id="layers"></div><hr><h3>资源来源</h3><b id="info"></b><code id="source"></code><small id="detail"></small><hr><h3>位置收藏与标注</h3><input id="pinName" placeholder="标记名称"><textarea id="memo" placeholder="例如：入口护栏向外移 0.5 米"></textarea><button class="primary" id="save">保存当前位置</button><div id="notice"></div><div id="pins"></div><hr><small>笔记仅保存在浏览器，换版本前请导出。清单包含资源索引和标注，不改写游戏工程。</small></aside></main>
@@ -23,6 +26,46 @@ const up=[0,1,0],layers=['地形、建筑与主轨','轨枕与近景细节','支
 let dist=0,line=0,mode='all',yaw=0,pitch=1.12,range=4400,target=[-D.radius,0,0],playing=false,dirty=true,chosen=null,cam,frame=0
 function point(d,k=line){let points=D.paths[k],t=clamp((d-D.start[k])/4,0,points.length-1),i=Math.floor(t);return add(points[i],mul(sub(points[Math.min(points.length-1,i+1)],points[i]),t-i))}
 function item(name,kind,d,end,src='coast',branch=0,lane=0){items.push({lane,name,kind,d,end,branch,src:'src/world/'+src+'.gd'})}
+const departures={}
+for(const [id,s] of Object.entries(D.stations)){
+ for(const [kind,span] of [['世界铁路',s.track],['挑战区间',s.zone]]){
+  item(s.name+' · '+s.pass,kind,...span)
+  let a=items.at(-1)
+  a.src='src/gameplay/railway.gd'
+  a.note=span.join('–')+' m / '+s.job+' · '+s.effect
+  ;(departures[id]??=[]).push(a)
+ }
+}
+function drawJourney(){
+ let box=$('journey')
+ box.replaceChildren()
+ for(const id of $('itinerary').value.split(',').filter(Boolean)){
+  let row=el('div','')
+  row.style.cssText='display:flex;gap:6px;margin-top:6px'
+  departures[id].forEach((a,n)=>{
+   let b=el('button',n?'区间':'起点 · '+D.stations[id].name)
+   b.style.cssText='padding:5px 8px;font-size:13px;'+(n?'':'flex:1;text-align:left')
+   b.title=a.note
+   b.onclick=()=>{locate(a.d,0,a);list();$('routeStatus').textContent=a.note}
+   row.append(b)
+  })
+  box.append(row)
+ }
+ $('routeStatus').textContent=box.childElementCount?'仅预览换乘，挑战区间按两线均列出。':'请输入 100000 至 999999'
+}
+function timetable(){
+ let t=$('service').value,sel=$('itinerary')
+ sel.replaceChildren()
+ if(/^[1-9][0-9]{5}$/.test(t)){
+  for(const ids of D.services[Number(t)%D.services.length]){
+   sel.append(new Option(ids.map(id=>D.stations[id].name).join(' › '),ids.join(',')))
+  }
+ }
+ drawJourney()
+}
+$('service').oninput=timetable
+$('itinerary').onchange=drawJourney
+timetable()
 D.stops.forEach(([start,at,z,name,symbol],n)=>{
  item(name+" · "+symbol,"旅站",at,z,"places")
  items.at(-1).note="取景灵感 · "+D.origins[n]+"　集章 · "+D.goals[n]

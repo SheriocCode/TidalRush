@@ -10,7 +10,7 @@ const NODES={
 	14:{"id":"onsen","name":"汤灯浦","color":"ff986d","track":[1640,2712],"zone":[1790,2170],"job":"砸机关后进温泉","pass":"暖汤回流","effect":"进温泉补满能量并推进","hint":"1800–1880 m 砸地，1920 m 前靠右"},
 	9:{"id":"maple","name":"赤枫山","color":"ff6047","track":[5184,6336],"zone":[5460,5890],"job":"点亮灯廊或砸印","pass":"灯火长明","effect":"完成灯廊或砸印保连 6 秒","hint":"左进灯廊松漂移，或跳起砸红印"},
 	10:{"id":"river","name":"翡翠河","color":"41edaa","track":[6336,7296],"zone":[6560,7040],"job":"踏水或双墙弹射","pass":"飞瀑回响","effect":"弹墙或踏水推进 2.4 秒","hint":"左上栈道平衡滑行，或连续蹬墙"},
-	11:{"id":"alps","name":"白羽岭","color":"90e5ff","track":[7296,8448],"zone":[7470,7940],"job":"飞越断桥或穿三旗","pass":"冰川电容","effect":"每次穿旗或飞桥补 30 能量","hint":"右中左穿旗，或右进断桥再起跳"},
+	11:{"id":"alps","name":"白羽岭","color":"90e5ff","track":[7296,8448],"zone":[7470,7940],"job":"飞越断桥或穿三旗","pass":"冰川电容","effect":"每次穿旗或飞桥补 30 能量","hint":"右中左穿旗，或右进断桥再起跳","finale":"slalom"},
 	15:{"id":"clock","name":"星钟旧都","color":"ffca55","track":[8448,9408],"zone":[8600,9000],"job":"敲响三座钟门","pass":"钟摆节拍","effect":"每次敲钟保连 4 秒","hint":"金环内贴地轻点漂移，共三次","finale":"chimes"},
 	16:{"id":"arc","name":"弧光湾","color":"fe71bf","track":[9408,10368],"zone":[9548,9990],"job":"双塔光轨充能三次","pass":"霓虹脉冲","effect":"每次充能推进 1.6 秒","hint":"右跳入光轨，右地、中空转体、左地","finale":"voltage"}}
 
@@ -19,6 +19,13 @@ static func pair(number,leg,via):
 	var offset=0 if leg==0 else COLUMNS[leg-1].find(via)+1
 	var first=posmod(number%3+floori(number/float([1,3,9][leg]))+offset,3)
 	return [pool[first],pool[(first+1)%3]]
+
+static func finale_status(g):
+	match NODES[g.practice].get("finale",""):
+		"slalom": return "断桥已飞越" if g.flight.finished and g.route==g.Track.Layout.GLACIER else "穿旗 %d/3 或飞断桥"%g.snow_hits
+		"chimes": return "钟门  %d / 3"%g.district.bells
+		"voltage": return "双塔充能  %d / 3"%g.district.neon
+	return ""
 
 static func done(g):
 	match g.practice:

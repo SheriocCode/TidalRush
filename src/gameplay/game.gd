@@ -453,7 +453,7 @@ func world_map():
 
 func world_action(key):
 	if key in [10,5]:
-		if tour.leg==0: go_home()
+		if key==10 or tour.leg==0: go_home()
 		else: world_open=false
 	elif key>=50 and key<59:
 		var index=key-50
@@ -503,7 +503,7 @@ func action(key,id):
 		if world_open:
 			world_action(key)
 			return
-		if key in [10,5,63]: world_map()
+		if key in [10,5]: world_map()
 		elif key in [31,32,0,1]:
 			tour.side=int(key in [32,1])
 			hud.queue_redraw()

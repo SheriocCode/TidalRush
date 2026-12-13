@@ -285,7 +285,7 @@ func check_world():
 	var paths={}
 	for n in range(210000,210081):
 		var pair=net.pair(n,0,0)
-		assert(pair[0]!=pair[1] and pair==net.pair(n,0,0))
+		assert(pair[0]!=pair[1] and pair==net.pair(n%27,0,0))
 		assert(net.pair(n,1,pair[0])!=net.pair(n,1,pair[1]))
 		for a in pair:
 			for b in net.pair(n,1,a):
@@ -320,6 +320,9 @@ func check_world():
 		game.advance_to(node.track[1])
 		assert(game.state==game.State.FINISHED and game.best==best and game.tour_best==tour_best)
 		assert(hud.practice_summary()!="")
+		var events=["BAY LINK","PORT LINK","SWIFT","ONSEN","MAPLE SEAL","WATER SKIM","ICE FLIGHT","CHIME","VOLT"]
+		assert(net.trigger(game,events[i]))
+		assert(not net.trigger(game,events[(i+1)%9]))
 		game.action(21,1)
 	assert(game.stamps.has("sakura"))
 	game.go_home()
