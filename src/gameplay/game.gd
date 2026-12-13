@@ -170,6 +170,7 @@ func setup_course():
 	sea.material_override=water
 	add_child(sea)
 	var cache=load(Track.CACHE) if not OS.get_cmdline_user_args().has("uncached") and ResourceLoader.exists(Track.CACHE) else null
+	if cache and cache.get_item_name(1)!=Track.CACHE_VERSION: cache=null
 	rail_mask.shader=preload("res://assets/shaders/rail_mask.gdshader")
 	for i in range(Track.CHUNKS):
 		var m

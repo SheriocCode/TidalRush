@@ -20,6 +20,37 @@ func wheel(side,z):
 			st.set_color(Color([INK,"75849b",INK][layer]))
 			for vertex in [o,o+u,o+v]: st.add_vertex(vertex)
 
+# Thin wipers and the route plate follow the same sloped glass as the cab.
+func windscreen(x,y):
+	return Vector3(x,y,3.762-(y-1.69)*.195)
+
+func cab_trim():
+	for side in [-1,1]:
+		var x=side*.43
+		face(windscreen(x-.021,1.69),windscreen(x+.021,1.69),windscreen(x+side*.27+.021,2.14),windscreen(x+side*.27-.021,2.14),"090e23")
+		box(x,1.69,3.79,.10,.09,.045,INK)
+		box(side*1.315,2.27,3.56,.075,.48,.23,INK)
+		box(side*1.35,2.27,3.69,.14,.29,.05,"76efff")
+		box(side*1.34,.9,3.615,.067,.37,.09,ICE)
+		for j in [-1,1]:
+			var z=2.52*j
+			for edge in [-1,1]:
+				box(side*1.542,1.1,z+edge*.56,.035,.87,.038,INK)
+			box(side*1.565,.67,z,.075,.082,1.19,ICE)
+			box(side*1.558,1.29,z-j*.28,.04,.16,.21,INK)
+		box(side*.72,3.259,-1.9,.31,.19,.33,INK)
+		for k in 3: box(side*.72,3.34+.066*k,-1.9,.22,.043,.23,ICE)
+		box(side*.81,2.71,3.54,.32,.045,.095,"fffade")
+	box(0,2.68,3.543,1.16,.34,.115,INK)
+	box(0,2.68,3.61,1.04,.25,.05,"080e29")
+	for j in 4:
+		box(-.39+.086*j,2.68,3.647,.064,.12,.02,"2ffbc8")
+	for j in [-1,1]:
+		box(.10,2.68+j*.079,3.647,.18,.036,.02,GOLD)
+		box(.10+j*.075,2.68,3.647,.035,.17,.02,GOLD)
+	box(.341,2.68,3.647,.047,.19,.02,GOLD)
+	box(.307,2.755,3.647,.09,.037,.02,GOLD)
+
 func train():
 	# Octagonal body, slanted glazing and inset end plates.
 	box(0,.51,0,2.48,.33,6.75,INK)
@@ -73,7 +104,9 @@ func train():
 		box(0,1.11,i*3.874,.22,.22,.06,GOLD,PI/4)
 		box(0,.57,i*3.67,.58,.23,.25,INK)
 		box(0,2.63,i*3.565,.96,.23,.07,INK)
-		for j in 8: box(-.37+j*.106,2.63,i*3.611,.074,.105,.025,GOLD)
+		if i<0:
+			for j in 8: box(-.37+j*.106,2.63,i*3.611,.074,.105,.025,GOLD)
+	cab_trim()
 	# Livery, paired roof conduits and a split rear light bar in the same mesh.
 	for i in [-1,1]:
 		box(i*.97,3.18,.32,.075,.09,4.92,INK)

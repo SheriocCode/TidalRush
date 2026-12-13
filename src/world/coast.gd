@@ -66,6 +66,67 @@ func token(kind):
 		box(0,7,0,.55,.55,.7,ICE,PI/4)
 	return finish()
 
+# Interpolate on the same wall planes as the building, even on tight bends.
+func panel(a,b,u,v,w,h,tint):
+	var l=a.lerp(b,u)
+	var r=a.lerp(b,u+w)
+	var bottom=Vector3.UP*v
+	var top=Vector3.UP*(v+h)
+	face(l+bottom,r+bottom,r+top,l+top,tint)
+
+func shop(x,h,z,style):
+	var a=Track.point(-z-5.5,0,x-5.08)
+	var b=Track.point(-z+5.5,0,x-5.08)
+	var c=Track.point(-z-5.59,0,x+5)
+	var end=Track.point(-z-5.59,0,x-5)
+	var accent=["ff423d","04a99e","ffad13","2465cb"][style]
+	# Ink keylines, eaves and continuous shadow band.
+	for edge in [[a,b],[end,c]]:
+		panel(edge[0],edge[1],0,-3,.012,h+3,INK)
+		panel(edge[0],edge[1],.988,-3,.012,h+3,INK)
+		panel(edge[0],edge[1],0,h-.52,1,.51,"67618d")
+		panel(edge[0],edge[1],0,h-.16,1,.15,INK)
+	for floor_idx in int(h/2.8):
+		var y=h-floor_idx*2.8-2.38
+		for col in 3:
+			var u=.057+col*.313
+			panel(end,c,u,y,.247,1.59,INK)
+			
+			# Move glazing towards the approaching train along the track tangent.
+			var pane=(Track.point(-z-5.7,0,x)-Track.point(-z-5.6,0,x)).normalized()*.045
+			panel(end+pane,c+pane,u+.012,y+.13,.104,1.3,"1b537b")
+			panel(end+pane,c+pane,u+.128,y+.13,.104,1.3,"4794b5")
+			panel(end,c,u-.017,y-.15,.282,.14,ICE)
+		if floor_idx%2==style%2:
+			box(x-5.48,y-.09,z,.89,.18,9.65,INK)
+			box(x-5.91,y+.17,z,.11,.43,9.66,ICE)
+			box(x-5.92,y+.51,z,.14,.095,9.7,INK)
+			for k in 5: box(x-5.92,y+.36,z-4.72+k*2.36,.10,.32,.08,INK)
+	# Striped canvas and a projecting station flag.
+	box(x-5.72,1.34,z,1.49,.16,8.6,INK,.18)
+	for k in 9:
+		var tint=accent if k%2==0 else ICE
+		box(x-5.72,1.45,z+(k-4)*.94,1.52,.10,.94,tint,.18)
+		box(x-6.43,1.16,z+(k-4)*.94,.09,.36,.94,tint)
+	if style%2==0:
+		box(x-2,h+1.8,z,.084,3.65,.09,INK)
+		for k in 3: box(x-2,h+2.55+k*.43,z,1.75-k*.38,.075,.11,INK)
+	else:
+		for k in 3: box(x,h+.52+k*.37,z+2.54,3.15,.16,.09,"405277")
+
+func blossom(x,y,z,size,tint):
+	var center=Track.point(-z,0,x,y)
+	var top=center+Vector3.UP*size*.82
+	var base=center-Vector3.UP*size*.73
+	for k in 7:
+		var a=TAU*k/7+x
+		var b=a+TAU/7
+		var u=center+Vector3(cos(a),.16*sin(3*a),sin(a))*size
+		var v=center+Vector3(cos(b),.16*sin(3*b),sin(b))*size
+		for tri in [[top,u,v,tint],[base,u,v,"cb4080" if k%3 else "f85f92"]]:
+			st.set_color(Color(tri[3]))
+			for i in 3: st.add_vertex(tri[i])
+
 func segment(s):
 	wrapping=true
 	bent=true
@@ -132,7 +193,8 @@ func segment(s):
 				box(lane+i*.87,.02,z,.17,.19,4,"d1e6f5")
 		for i in [-1,1]:
 			box(i*6.2,.12,z,.42,.56,4,"e8eee9" if n%4 else "394170")
-			box(i*6.2,1,z,.12,.14,4,"47527b")
+			box(i*6.2,1,z,.12,.16,4,INK)
+			box(i*6.2,1.1,z,.14,.06,4,"ff523c")
 			box(i*6.2,.66,z,.12,.8,.15,INK)
 		if s<144: box(0,10.32,z,.043,.044,4,INK)
 		if n%6==0 and s<144:
@@ -153,9 +215,12 @@ func segment(s):
 			if n==0:
 				box(x-5.5,h-1,z+4,.85,5,1.1,RED)
 				for b in 4: box(x-5.5,h+.6-b*1.04,z+4.58,.56,.52,.1,ICE,.25)
+			if not clear:
+				shop(x,h,z,(int(s/48)+int(n/3))%4)
 			if n==3 and not clear:
 				box(10,3,z,.4,9,.5,"653e62")
-				for j in 10: box(10+rng.randf_range(-2,2),7+rng.randf_range(-1,1),z+rng.randf_range(-3,3),3.8,2.6,3.6,["ff91ac","ffd5d9","ffbacb"][j%3],j*.45)
+				for j in 10:
+					blossom(10+rng.randf_range(-2,2),7+rng.randf_range(-1,1),z+rng.randf_range(-3,3),1.75+j%3*.18,["ff91ac","fff3e3","ffbacb"][j%3])
 	# Sea arch section and checkerboard terminal
 		if s>=768 and s<912 and n%3==1:
 			for i in [-1,1]:

@@ -14,6 +14,7 @@ func _initialize():
 		lib.create_item(Track.BRANCH_BASE+route)
 		lib.set_item_mesh(Track.BRANCH_BASE+route,node.mesh)
 		node.free()
+	lib.set_item_name(1,Track.CACHE_VERSION)
 	var status=ResourceSaver.save(lib,Track.CACHE,ResourceSaver.FLAG_COMPRESS)
 	print("BAKE ",status)
 	quit(status)

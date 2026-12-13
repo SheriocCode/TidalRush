@@ -55,12 +55,7 @@ try {
     Invoke-RushCheck 'updates' @('-s','tests/updates.gd','--quit-after','6') 'UPDATES PASS'
     Invoke-RushCheck 'bake' @('-s','tools/bake.gd') 'BAKE 0'
     Invoke-RushCheck 'rebaked' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
-    # Export the actual shipped cache, even if the working tree changes mid-check.
-    $original = [IO.Compression.ZipFile]::OpenRead($zip)
-    try {
-        $mesh = $original.GetEntry('assets/world/bay.res')
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($mesh,(Join-Path $stage 'assets/world/bay.res'),$true)
-    } finally { $original.Dispose() }
+    # Keep the freshly validated mesh in the isolated export directory.
     if ($Android) {
         $apk = Join-Path $stage 'dist/TidalRush-debug.apk'
         if ($LocalTemplate) {
