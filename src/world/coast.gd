@@ -140,13 +140,10 @@ func segment(s):
 				box(-4,1.12,z,.22,2.22,.3,"2675a4")
 				box(-4,2.44,z,.59,.58,.23,GOLD)
 		if 1120<=-z and -z<1304:
-			# Side beacons replace crossbars and droppers in the jumping envelope.
-			if n%6==0:
-				box(6.23,6.8,z,.22,1.7,.26,INK)
-				box(6.23,7.52,z,.28,.42,.33,"ff3e94")
-			box(6.2,3,z,.32,6,4,"26285a")
-			box(6,3,z,.16,1,4,"ff4a88")
-			for i in [-1,1]: box(6,3+i*2.4,z,.19,.19,4,GOLD)
+			# Keep the crest below the transfer arc to the high rail.
+			box(6.2,2.02,z,.32,4.04,4,"26285a")
+			box(6,2.48,z,.16,.74,4,"ff4a88")
+			for i in [-1,1]: box(6,2.05+i*1.65,z,.19,.19,4,GOLD)
 		if 1800<=-z and -z<1880:
 			box(0,.121,z,11.8,.02,4,"ff4b73" if n%2 else "ffa133")
 			for i in [-4,0,4]: box(i,.14,z,1.2,.018,1.1,ICE)
@@ -201,6 +198,7 @@ func segment(s):
 		if n%3==0:
 			var clear=(300<=-z and -z<620) or (666<=-z and -z<1100) or -z>1380
 			var x=rng.randf_range(14,27)+(50 if clear else 0)
+			if -z>=1080 and -z<1350: x+=9
 			var h=rng.randf_range(2,19)
 			box(x,h/2-4,z,10,h+8,11,["fff2da","ffa683","b4d7ed","fed384"][rng.randi()%4])
 			box(x,h+.2,z,10.4,.41,11.45,"456396")
@@ -212,7 +210,7 @@ func segment(s):
 				for b in 4: box(x-5.5,h+.6-b*1.04,z+4.58,.56,.52,.1,ICE,.25)
 			if not clear:
 				shop(x,h,z,(int(s/48)+int(n/3))%4)
-			if n==3 and not clear:
+			if n==3 and not clear and not (-z>=1080 and -z<1350):
 				box(10,3,z,.4,9,.5,"653e62")
 				for j in 10:
 					blossom(10+rng.randf_range(-2,2),7+rng.randf_range(-1,1),z+rng.randf_range(-3,3),1.75+j%3*.18,["ff91ac","fff3e3","ffbacb"][j%3])
@@ -290,7 +288,7 @@ func launch_signs(end_m):
 		var tint=GOLD if i==0 else "44ffe0"
 		var h=3.8+i*.55
 		for side in [-1,1]:
-			var x=side*7.6
+			var x=side*(14.4 if end_m==1304 else 7.6)
 			box(x,h*.5,z,.18,h,.28,INK)
 			box(x,h,z,1.72,2.32,.24,INK)
 			box(x,h+1.13,z+.14,1.68,.11,.07,tint)
@@ -305,20 +303,20 @@ func launch_signs(end_m):
 
 
 
-# Only these two surfaces may fade. The wall and its trim are always opaque.
+# Two uninterrupted solid beams, each outside the main train envelope.
 func elevated_rail(upper):
 	bent=true
 	line=0
 	for d in range(1120,1304,4):
 		var z=-d-2
 		if upper:
-			box(0,5.62,z,.22,.23,4,"ff3e94")
-			box(0,5.76,z,.11,.05,4,"fff1a5")
+			box(Track.HIGH_X,5.58,z,.44,.32,4,"ff3e94")
+			box(Track.HIGH_X,5.76,z,.24,.05,4,"fff1a5")
 		else:
-			box(-4,2.48,z,.49,.47,4,"13dfff")
-			box(-4,2.75,z,.23,.09,4,ICE)
-			box(-4,2.25,z,.61,.12,4,INK)
+			box(Track.LOW_X,2.48,z,.49,.47,4,"13dfff")
+			box(Track.LOW_X,2.75,z,.23,.09,4,ICE)
+			box(Track.LOW_X,2.25,z,.61,.12,4,INK)
 	for i in 3:
-		box(0 if upper else -4,5.81 if upper else 2.81,-1280-i*12,.17 if upper else .32,.035,.74,GOLD if i==0 else "44ffe0")
+		box(Track.HIGH_X if upper else Track.LOW_X,5.81 if upper else 2.81,-1280-i*12,.17 if upper else .32,.035,.74,GOLD if i==0 else "44ffe0")
 	bent=false
 	return finish()

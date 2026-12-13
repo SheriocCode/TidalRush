@@ -17,6 +17,7 @@ var camera_side=0.0
 var camera_bank=0.0
 var camera_lead=Vector3.ZERO
 var elevated=[]
+var rail_shift=0.0
 var coast_paint=ShaderMaterial.new()
 var shadow
 var train
@@ -173,9 +174,7 @@ func setup_course():
 	if cache and cache.get_item_name(1)!=Track.CACHE_VERSION: cache=null
 	for upper in [false,true]:
 		var rail=c.elevated_rail(upper)
-		var paint=ShaderMaterial.new()
-		paint.shader=preload("res://assets/shaders/rail_mask.gdshader")
-		rail.material_override=paint
+		rail.material_override=coast_paint
 		elevated.append(rail)
 		add_child(rail)
 	for i in range(Track.CHUNKS):
@@ -449,6 +448,7 @@ func landing_target():
 		level=2.8 if lane<0 else 5.78
 		t=contact
 	var d=s+speed*t
+	if level>0 and Track.pipe(d,true): x=Track.HIGH_X if lane==0 else Track.LOW_X
 	if route==0 and Track.deck(s)>=0:
 		x=clampf(side+ride.slide_v*.075+ride.steer(self)*10*maxf(0,t-.075),-4.42,4.42)
 		if Track.deck(d)<0: x=roundf(x/4.0)*4
@@ -478,6 +478,7 @@ func reset_flight():
 
 
 func reset_motion():
+	rail_shift=0.0
 	reset_flight()
 	route=0
 	sky_ready=false
@@ -775,7 +776,7 @@ func route_hint():
 		if sky_ready and d-s>0 and d-s<85 and not (s>=1270 and s<1352):
 			return "左轨起跳   /   虹光线  x2    %d m"%int(d-s)
 	if (grind or wall) and s<1270: return ""
-	if s>1050 and s<1160: return "左跳磨轨   /   中蓄力   /   右跳漂移"
+	if s>1050 and s<1160: return "左跳青轨   /   中蓄粉轨   /   右跳贴墙"
 	if s>=1270 and s<1336 and air<=0:
 		if 5<1336-s and 1336-s<speed*.76-16: return "现在起跳！"
 		return "断轨   /   跳跃    %d m"%int(1336-s)
@@ -835,6 +836,7 @@ func _physics_process(dt):
 	stun=maxf(0,stun-dt)
 	landing=maxf(0,landing-dt)
 	update_air(dt)
+	rail_shift=move_toward(rail_shift,rail_destination(),dt*28.0)
 	flash=maxf(0,flash-dt)
 	if dropping:
 		var u=smoothstep(0,27,s-drop_at)
@@ -893,20 +895,18 @@ func cab_extent(axis):
 	var b=train.basis
 	return absf(axis.dot(b.x))*1.65+absf(axis.dot(b.y))*1.61+absf(axis.dot(b.z))*3.92
 
-func update_elevated(tangent,center,lateral,extent,y):
-	var active=s>875 and s<1338
-	for i in 2:
-		var rail=elevated[i]
-		rail.visible=active
-		if not active: continue
-		var dx=absf(lateral+4.0) if i==0 else absf(lateral)
-		var level=2.8 if i==0 else 5.78
-		var beside=smoothstep(extent+.20,extent+1.25,dx)
-		var above=smoothstep(level-.72,level,y)
-		var opacity=maxf(beside,above)
-		var paint=rail.material_override
-		paint.set_shader_parameter("along",Vector4(tangent.x,tangent.y,tangent.z,tangent.dot(center)))
-		paint.set_shader_parameter("clearance",opacity)
+# The lane selects the destination. Travel sideways only while clear of
+# the lower guardrail or wall, then return along the exit's open runout.
+func rail_destination():
+	if route!=0 or s<1020 or s>1336: return 0.0
+	if grind and Track.pipe(s,true):
+		return (Track.HIGH_X if wire else Track.LOW_X)-side
+	if air<=0: return 0.0
+	var eta=rail_contact_time()
+	if eta==INF or not Track.pipe(s+eta*speed,true): return 0.0
+	if lane==0:
+		return Track.HIGH_X*smoothstep(2.2,5.78,height)
+	return (Track.LOW_X+4)*smoothstep(1.0,2.8,height)
 
 func update_view(dt):
 	var y=height
@@ -944,7 +944,7 @@ func update_view(dt):
 	var pivot=Vector3.UP*1.52
 	train.rotation=Vector3(tilt,yaw+yaw_offset+turn,bank)
 	var right=tangent.cross(Vector3.UP).normalized()
-	var lateral=side
+	var transfer=rail_destination() if grind else rail_shift
 	var extent=cab_extent(right)
 	# Reserve one uninterrupted sweep through a spin, including the half-turn
 	# where the car is narrow again for only a few frames.
@@ -952,16 +952,18 @@ func update_view(dt):
 		var phase=spin_left/spin_duration
 		var envelope=smoothstep(0,.20,minf(phase,1.0-phase))
 		extent=maxf(extent,lerpf(1.65,4.37,envelope))
-	if s>1108 and s<1316:
+	if s>1108 and s<1316 and height<5.5 and transfer<=0:
 		# Shift the model inwards as it turns broadside, without changing lane input.
 		var proximity=smoothstep(1108,1115,s)*(1.0-smoothstep(1309,1316,s))
 		var spacing=right.dot(Track.point(s,0,1)-Track.point(s,0))
 		var limit=5.9-(extent+.12)/maxf(.7,spacing)
 		var inset=maxf(0,side-limit)*proximity
-		lateral-=inset
 		x-=right*inset*spacing
 		shadow.position-=right*inset*spacing
-	update_elevated(tangent,x,lateral,extent,y)
+	if transfer!=0:
+		var displacement=Track.point(s,route,side+transfer)-Track.point(s,route,side)
+		x+=displacement
+		shadow.position+=displacement
 	train.position=x+Vector3.UP*(y+.042+suspension)+pivot-train.basis*pivot
 	shadow.rotation.y=yaw+yaw_offset
 	trails.follow(self,dt)
@@ -978,7 +980,7 @@ func update_view(dt):
 	# Dampen the height change as a pipe, wire or wall lets go.
 	camera_lift=lerpf(camera_lift,follow,1-exp(-dt*(9 if calm else 15)))
 	var pace=smoothstep(32.0,58.0,speed)
-	var target_side=side*(1.0 if dropping else .82)
+	var target_side=(side+transfer)*(1.0 if dropping else .82)
 	camera_side=lerpf(camera_side,target_side,1-exp(-dt*(24 if calm else 13)))
 	camera_side=clampf(camera_side,target_side-.85,target_side+.85)
 	var eye=Track.point(s,route,camera_side+shake,7.05+camera_lift-settle*(0 if calm else 2.1))
@@ -995,7 +997,7 @@ func update_view(dt):
 	cam.position.y-=angle*.64+kick*.34
 	if not calm: cam.position.y-=pace*.32
 	var preview=5.0 if calm else 6.5+pace*2.0
-	var look=eye+camera_lead*preview+tangent*(14.0-preview)+Vector3.UP*(pitch-angle*.55)-right*(side*.27+ride.camera_shift*.28)
+	var look=eye+camera_lead*preview+tangent*(14.0-preview)+Vector3.UP*(pitch-angle*.55)-right*((side+transfer)*.27+ride.camera_shift*.28)
 	if burst_time>.31 and not calm:
 		var t=.48-burst_time
 		cam.position+=right*sin(t*112.0)*.15*(1.0-t/.17)
@@ -1003,7 +1005,8 @@ func update_view(dt):
 	var bank_goal=clampf(drift*.059+ride.slide_v*.00065,-.075,.075)
 	camera_bank=lerpf(camera_bank,bank_goal,1-exp(-dt*11))
 	if not calm: cam.rotation.z+=camera_bank+shake*.16
-	var lens=51.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
+	var wide=smoothstep(1060,1118,s)*(1.0-smoothstep(1304,1340,s))
+	var lens=51.0+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
 	if dropping: lens=maxf(lens,59)
 	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))
 	for i in chunks.size():

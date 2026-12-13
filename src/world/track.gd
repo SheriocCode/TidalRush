@@ -5,7 +5,7 @@ const LENGTH=2160
 const CHUNK_LENGTH=48
 const CHUNKS=45
 const BRANCH_BASE=60
-const CACHE_VERSION="coast-1.11"
+const CACHE_VERSION="coast-1.12"
 const CACHE="res://assets/world/bay.res"
 const HURDLES=[534,972,1708]
 # Each pickup stores distance, lane and route.
@@ -19,6 +19,8 @@ static func deck(s):
 static func kicker(s):
 	return -2.65 if s==748 else 2.65
 
+const LOW_X=-8.7
+const HIGH_X=8.4
 const PIPE_ENDS=[280,1304]
 static func pipe_end(s):
 	return PIPE_ENDS[0] if s<1120 else PIPE_ENDS[1]

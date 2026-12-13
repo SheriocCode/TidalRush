@@ -93,11 +93,8 @@ func run():
 	for d in [1126,1153,1181,1194,1230,1260,1303]:
 		game.scenario(d)
 		game.update_view(1)
-		var upper=game.elevated[1].material_override
-		assert(upper.get_shader_parameter("clearance")==0.0)
-		game.height=5.78
-		game.update_view(1)
-		assert(upper.get_shader_parameter("clearance")==1.0)
+		for rail in game.elevated:
+			assert(rail.visible and rail.material_override==game.coast_paint)
 		game.height=2.6
 		game.side=4
 		game.lane=1
@@ -110,11 +107,22 @@ func run():
 			var wall=game.Track.point(d,0,5.9)
 			assert((wall-pivot).dot(normal)>=game.cab_extent(normal)-.001)
 			assert(game.side==4 and game.lane==1)
-			if j>=5 and j<=19: assert(upper.get_shader_parameter("clearance")==0.0)
 		game.spin_left=0
 	game.scenario(1181,1)
 	game.update_view(1)
-	assert(game.elevated[1].material_override.get_shader_parameter("clearance")==1.0)
+	for selected in [-1,0]:
+		game.scenario(1140,selected)
+		game.jump(1.0 if selected==0 else 0.0)
+		var target=game.Track.HIGH_X if selected==0 else game.Track.LOW_X
+		assert(is_equal_approx(game.landing_target().y,target))
+		for i in 90:
+			game._physics_process(1.0/60)
+			if game.grind: break
+		assert(game.grind and game.wire==(selected==0))
+		game.update_view(1)
+		var center=game.train.position+game.train.basis.y*1.52
+		var delta=center-game.Track.point(game.s,0,target)
+		assert(Vector2(delta.x,delta.z).length()<.02)
 	for hz in [30,60]:
 		game.scenario(1121)
 		game.calm=false
