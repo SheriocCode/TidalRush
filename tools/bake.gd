@@ -9,6 +9,12 @@ func _initialize():
 		lib.create_item(i+1)
 		lib.set_item_mesh(i+1,node.mesh)
 		node.free()
+		if (i+1)%Track.GROUP_SIZE==0:
+			var group=c.world_batch.finish()
+			var slot=Track.WORLD_BASE+floori(i/float(Track.GROUP_SIZE))+1
+			lib.create_item(slot)
+			lib.set_item_mesh(slot,group.mesh)
+			group.free()
 	for route in range(1,Track.START.size()):
 		var node=c.branch(route)
 		lib.create_item(Track.BRANCH_BASE+route)

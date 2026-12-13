@@ -90,6 +90,25 @@ func run():
 	assert(not game.trails.visible)
 	assert(game.chunks[24].material_override==game.coast_paint)
 	assert(game.elevated.size()==2)
+	assert(game.cam.far>=1200 and game.world_groups.size()*game.Track.GROUP_SIZE==game.Track.CHUNKS)
+	for mode in [false,true]:
+		game.eco=mode
+		for d in [0,227,648,1270,2176,2304,2550,2879]:
+			game.scenario(d)
+			game.update_view(1)
+			for group in game.world_groups:
+				assert(group.visible and group.mesh!=null and group.mesh.get_surface_count()==1)
+			assert(game.branches[1].visible and not game.branches[2].visible)
+			for offset in range(0,game.Track.detail_ahead(mode)+1,12):
+				assert(game.chunks[floori((d+offset)/48.0)%game.Track.CHUNKS].visible)
+			assert(not game.chunks[(floori(d/48.0)+15)%game.Track.CHUNKS].visible)
+			game.sky_ready=true
+			game.spring_key=true
+			game.update_view(.016)
+			for branch_id in range(1,5): assert(game.branches[branch_id].visible)
+			for index in range(game.cursor,game.items.size()): assert(game.items[index][3].visible)
+	game.eco=false
+	print("HORIZON PASS")
 	for d in [1126,1153,1181,1194,1230,1260,1303]:
 		game.scenario(d)
 		game.update_view(1)

@@ -23,6 +23,9 @@ var coast_paint=ShaderMaterial.new()
 var shadow
 var train
 var chunks=[]
+var world_groups=[]
+var last_detail=-1
+var last_eco=false
 var branches=[null]
 var items=[]
 var cursor=0
@@ -142,7 +145,7 @@ func setup_environment():
 	var world=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
-	cam.far=242
+	cam.far=Track.FAR_PLANE
 	add_child(cam)
 
 func show_depot():
@@ -169,7 +172,7 @@ func setup_course():
 	train.material_override=coast_paint
 	add_child(train)
 	add_child(trails)
-	c.box(-Track.R,-8.1,0,1500,.1,1500,"1fc4d9")
+	c.box(-Track.R,-8.1,0,3800,.1,3800,"1fc4d9")
 	var sea=c.finish()
 	var water=ShaderMaterial.new()
 	water.shader=preload("res://assets/shaders/water.gdshader")
@@ -193,10 +196,19 @@ func setup_course():
 		m.visible=false
 		chunks.append(m)
 		add_child(m)
+		if (i+1)%Track.GROUP_SIZE==0:
+			var group
+			if cache:
+				group=MeshInstance3D.new()
+				group.mesh=cache.get_item_mesh(Track.WORLD_BASE+world_groups.size()+1)
+			else: group=c.world_batch.finish()
+			group.material_override=coast_paint
+			world_groups.append(group)
+			add_child(group)
 	# Attach the signs after loading so baked and procedural courses match.
 	var signs=preload("res://src/world/coast.gd").new()
 	for end_m in Track.PIPE_ENDS:
-		chunks[floori(end_m/float(Track.CHUNK_LENGTH))].add_child(signs.launch_signs(end_m))
+		add_child(signs.launch_signs(end_m))
 	for k in range(1,Track.START.size()):
 		var bridge
 		if cache:
@@ -207,7 +219,7 @@ func setup_course():
 		bridge.visible=false
 		add_child(bridge)
 		branches.append(bridge)
-	# The open rail sections are trick surfaces. Only three jump tests remain.
+	# The open rail sections are trick surfaces. Hurdles use separate gameplay nodes.
 	var templates=[c.token(0),c.token(1)]
 	for d in Track.HURDLES:
 		for l in [-1,0,1]: place(templates,1,l,d)
@@ -1078,18 +1090,23 @@ func update_view(dt):
 	var lens=51.0+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*6
 	if dropping: lens=maxf(lens,59)
 	cam.fov=lerpf(cam.fov,clampf(lens,50,54) if calm else lens,1-exp(-dt*8))
-	for i in chunks.size():
-		var show=absf(wrapf(i*Track.CHUNK_LENGTH-s-86,-END*.5,END*.5))<144
-		if chunks[i].visible!=show: chunks[i].visible=show
+	# Only sub-pixel detail is culled by race distance. Let the frustum handle
+	# road, wall, buildings, landmarks and every available branch.
+	var cell=floori(s/Track.CHUNK_LENGTH)
+	if cell!=last_detail or eco!=last_eco:
+		last_detail=cell
+		last_eco=eco
+		for i in chunks.size():
+			var show=Track.detail_visible(cell*Track.CHUNK_LENGTH,i,eco)
+			if chunks[i].visible!=show: chunks[i].visible=show
 	for k in range(1,Track.START.size()):
 		var enabled=(dropping and k==from_line) or k==1 or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
-		branches[k].visible=enabled and s>Track.START[k]-195 and s<Track.STOP[k]+15
+		branches[k].visible=enabled
 	for i in range(cursor,items.size()):
 		var a=items[i]
-		if a[0]-s>=170: break
 		var show=a[5]==0 or branches[a[5]].visible
 		a[3].visible=show
-		if show and a[2]==0: a[3].rotation.y=a[0]/Track.R+sin(tick*4+a[0]*.03)*.73
+		if show and a[2]==0 and a[0]-s<400: a[3].rotation.y=a[0]/Track.R+sin(tick*4+a[0]*.03)*.73
 
 func _process(dt):
 	frame+=1

@@ -126,107 +126,112 @@ func blossom(x,y,z,size,tint):
 			st.set_color(Color(tri[3]))
 			for i in 3: st.add_vertex(tri[i])
 
+# Both layers use the same vertices and RNG pass. No duplicate road surface.
+var world_batch=preload("res://src/visuals/mesh_builder.gd").new()
+
 func segment(s):
+	world_batch.wrapping=true
+	world_batch.bent=true
 	wrapping=true
 	bent=true
 	for n in 12:
 		var z=-s-n*4-2
 		if 1336<=-z and -z<1352: continue
 		if 156<=-z and -z<280:
-			box(-4,2.48,z,.52,.48,4,"0791c9")
-			box(-4,2.75,z,.27,.09,4,ICE)
-			box(-4,2.25,z,.62,.12,4,INK)
+			world_batch.box(-4,2.48,z,.52,.48,4,"0791c9")
+			world_batch.box(-4,2.75,z,.27,.09,4,ICE)
+			world_batch.box(-4,2.25,z,.62,.12,4,INK)
 			if n%3==0:
-				box(-4,1.12,z,.22,2.22,.3,"2675a4")
-				box(-4,2.44,z,.59,.58,.23,GOLD)
+				world_batch.box(-4,1.12,z,.22,2.22,.3,"2675a4")
+				world_batch.box(-4,2.44,z,.59,.58,.23,GOLD)
 		var run=Track.section(-z)
 		if not run.is_empty():
 			var side=run[2]
 			var dist=-z-run[0]
-			box(side*6.2,2.02,z,.32,4.04,4,"26285a")
-			box(side*6,2.48,z,.16,.52,4,"ff4a88" if side>0 else "447aff")
-			for i in [-1,1]: box(side*6,2.05+i*1.65,z,.19,.19,4,GOLD)
+			world_batch.box(side*6.2,2.02,z,.32,4.04,4,"26285a")
+			world_batch.box(side*6,2.48,z,.16,.52,4,"ff4a88" if side>0 else "447aff")
+			for i in [-1,1]: world_batch.box(side*6,2.05+i*1.65,z,.19,.19,4,GOLD)
 			# The broad mint bands mark scoring windows, entirely flush to the wall.
 			var step=int(dist/48)
 			if absf(dist%48-36)<=6:
 				var level=Track.gate_height(step)
-				box(side*5.94,level,z,.12,.88,4,"20f9d4")
-				box(side*5.86,level,z,.08,.19,2.7,ICE)
+				world_batch.box(side*5.94,level,z,.12,.88,4,"20f9d4")
+				world_batch.box(side*5.86,level,z,.08,.19,2.7,ICE)
 		if Track.crest(-z):
-			box(0,.15,z,3.12,.05,4,"194681")
+			world_batch.box(0,.15,z,3.12,.05,4,"194681")
 			for i in [-1,1]:
-				box(i*1.47,.2,z,.13,.06,4,GOLD)
-				face(Track.point(-z+1,0,0,.2),Track.point(-z,0,0,.2),Track.point(-z-1,0,i*1.28,.2),Track.point(-z,0,i*1.28,.2),ICE)
+				world_batch.box(i*1.47,.2,z,.13,.06,4,GOLD)
+				world_batch.face(Track.point(-z+1,0,0,.2),Track.point(-z,0,0,.2),Track.point(-z-1,0,i*1.28,.2),Track.point(-z,0,i*1.28,.2),ICE)
 		if 1800<=-z and -z<1880:
-			box(0,.121,z,11.8,.02,4,"ff4b73" if n%2 else "ffa133")
-			for i in [-4,0,4]: box(i,.14,z,1.2,.018,1.1,ICE)
+			world_batch.box(0,.121,z,11.8,.02,4,"ff4b73" if n%2 else "ffa133")
+			for i in [-4,0,4]: world_batch.box(i,.14,z,1.2,.018,1.1,ICE)
 		if 1312<=-z and -z<1336:
-			for i in [-4,0,4]: box(i,.13,z,1,.02,2,GOLD)
-		box(0,-.63,z,13,1,4,"586184")
+			for i in [-4,0,4]: world_batch.box(i,.13,z,1,.02,2,GOLD)
+		world_batch.box(0,-.63,z,13,1,4,"586184")
 		if s>=2112 and n%6==0:
 			var depth=Track.elevation(-z)+9
-			box(0,-depth*.5-1,z,3.1,depth,2.8,"395389")
-			box(0,-1.65,z,11.8,1,3.1,"263961")
+			world_batch.box(0,-depth*.5-1,z,3.1,depth,2.8,"395389")
+			world_batch.box(0,-1.65,z,11.8,1,3.1,"263961")
 			for i in [-1,1]:
-				box(i*3,-3.2,z,.76,5.1,1.45,"ffe4b1",-i*.78)
-				box(i*5.75,-1.51,z,.32,1.24,3.2,GOLD)
+				world_batch.box(i*3,-3.2,z,.76,5.1,1.45,"ffe4b1",-i*.78)
+				world_batch.box(i*5.75,-1.51,z,.32,1.24,3.2,GOLD)
 		for corner in Track.CORNERS:
 			var ahead=abs(corner)+z
 			if ahead< -9 or ahead>43: continue
 			if not run.is_empty(): continue
 			var outside=-signi(corner)
 			var color="43ffd5" if abs(ahead)<6 else GOLD
-			box(5.96*outside,.65,z,.085,.42,3.65,color)
+			world_batch.box(5.96*outside,.65,z,.085,.42,3.65,color)
 			if n%2==0:
-				box(6.51*outside,2,z,.12,3,.14,INK)
-				box(6.35*outside,3.15,z,1.62,1.74,.17,INK)
+				world_batch.box(6.51*outside,2,z,.12,3,.14,INK)
+				world_batch.box(6.35*outside,3.15,z,1.62,1.74,.17,INK)
 				for j in [-1,1]:
-					box(6.28*outside,3.15+j*.34,z+.12,.21,1,.13,color,-outside*j*.74)
+					world_batch.box(6.28*outside,3.15+j*.34,z+.12,.21,1,.13,color,-outside*j*.74)
 			break
 		var plaza=Track.deck(-z)
 		if plaza>=0:
-			box(0,-.04,z,12.1,.22,4,"52679b" if n%3==0 else "495a8d")
+			world_batch.box(0,-.04,z,12.1,.22,4,"52679b" if n%3==0 else "495a8d")
 			for flank in [-1,1]:
-				box(5.7*flank,.09,z,.22,.02,4,"43ffe1")
-				if n%2==0: box(5.29*flank,.09,z,.16,.02,2.2,ICE)
+				world_batch.box(5.7*flank,.09,z,.22,.02,4,"43ffe1")
+				if n%2==0: world_batch.box(5.29*flank,.09,z,.16,.02,2.2,ICE)
 			var delta=-z-plaza
 			var pad=Track.kicker(plaza)
 			if delta<48:
-				box(pad,.09,z,3.3,.03,4,"213459")
+				world_batch.box(pad,.09,z,3.3,.03,4,"213459")
 				for flank in [-1,1]:
-					box(pad+flank*1.54,.12,z,.16,.05,4,GOLD)
+					world_batch.box(pad+flank*1.54,.12,z,.16,.05,4,GOLD)
 					var p=pad+flank*.68
-					face(Track.point(-z+1,0,pad,.14),Track.point(-z,0,pad,.14),Track.point(-z-1,0,pad+flank*1.36,.14),Track.point(-z,0,pad+flank*1.36,.14),GOLD if delta<36 else "44fff4")
+					world_batch.face(Track.point(-z+1,0,pad,.14),Track.point(-z,0,pad,.14),Track.point(-z-1,0,pad+flank*1.36,.14),Track.point(-z,0,pad+flank*1.36,.14),GOLD if delta<36 else "44fff4")
 				if delta>36:
-					for i in 4: box(pad,.14+(delta-38+i)*.055,z+1.5-i,3.28,.17,1,"21dfdd" if i%2==0 else "3170a7")
+					for i in 4: world_batch.box(pad,.14+(delta-38+i)*.055,z+1.5-i,3.28,.17,1,"21dfdd" if i%2==0 else "3170a7")
 		for lane in ([] if plaza>=0 else [-4,0,4]):
 			for j in 3: box(lane,-.09,z-1.33+j*1.33,2.86,.12,.29,"393b62")
 			for i in [-1,1]:
-				box(lane+i*.87,.02,z,.17,.19,4,"d1e6f5")
+				world_batch.box(lane+i*.87,.02,z,.17,.19,4,"d1e6f5")
 		for i in [-1,1]:
-			box(i*6.2,.12,z,.42,.56,4,"e8eee9" if n%4 else "394170")
+			world_batch.box(i*6.2,.12,z,.42,.56,4,"e8eee9" if n%4 else "394170")
 			box(i*6.2,1,z,.12,.16,4,INK)
 			box(i*6.2,1.1,z,.14,.06,4,"ff523c")
 			box(i*6.2,.66,z,.12,.8,.15,INK)
-		if s<144: box(0,10.32,z,.043,.044,4,INK)
+		if s<144: world_batch.box(0,10.32,z,.043,.044,4,INK)
 		if n%6==0 and s<144:
 			for i in [-1,1]:
-				box(i*6,5.45,z,.2,10.9,.24,"363867")
-				box(i*6,3,z,.24,1,.28,GOLD)
-			box(0,10.86,z,12.25,.25,.35,INK)
-			for i in [-4,0,4]: box(i,10.55,z,1.7,.32,.22,"42446b")
+				world_batch.box(i*6,5.45,z,.2,10.9,.24,"363867")
+				world_batch.box(i*6,3,z,.24,1,.28,GOLD)
+			world_batch.box(0,10.86,z,12.25,.25,.35,INK)
+			for i in [-4,0,4]: world_batch.box(i,10.55,z,1.7,.32,.22,"42446b")
 		if n%3==0:
 			var clear=(300<=-z and -z<620) or (666<=-z and -z<1100) or -z>1380
 			var x=rng.randf_range(14,27)+(50 if clear else 0)
 			if -z>=1080 and -z<1350: x+=9
 			if -z>=2100:
 				var foundation=Track.elevation(-z)+12
-				box(x,-foundation*.5-2,z,13,foundation,13,"395389")
-				box(x,-2,z,13.35,.45,13.4,ICE)
+				world_batch.box(x,-foundation*.5-2,z,13,foundation,13,"395389")
+				world_batch.box(x,-2,z,13.35,.45,13.4,ICE)
 			var h=rng.randf_range(2,19)
-			box(x,h/2-4,z,10,h+8,11,["fff2da","ffa683","b4d7ed","fed384"][rng.randi()%4])
-			box(x,h+.2,z,10.4,.41,11.45,"456396")
-			box(x,h+1,z,4,2,5,"e4ecee")
+			world_batch.box(x,h/2-4,z,10,h+8,11,["fff2da","ffa683","b4d7ed","fed384"][rng.randi()%4])
+			world_batch.box(x,h+.2,z,10.4,.41,11.45,"456396")
+			world_batch.box(x,h+1,z,4,2,5,"e4ecee")
 			for j in int(h/2.8):
 				for l in 4: box(x-5.04,h-j*2.8-1.6,z+l*2.55-3.8,.12,1.5,1.95,"385885")
 			if n==0:
@@ -236,71 +241,72 @@ func segment(s):
 				shop(x,h,z,(int(s/48)+int(n/3))%4)
 			if n==3 and not clear:
 				var tree_x=19 if -z>=1080 and -z<1350 else 10
-				box(tree_x,3,z,.4,9,.5,"653e62")
+				world_batch.box(tree_x,3,z,.4,9,.5,"653e62")
 				for j in 10:
 					blossom(tree_x+rng.randf_range(-2,2),7+rng.randf_range(-1,1),z+rng.randf_range(-3,3),1.75+j%3*.18,["ff91ac","fff3e3","ffbacb"][j%3])
 	# Sea arch section and checkerboard terminal
 		if s>=768 and s<912 and n%3==1:
 			for i in [-1,1]:
-				box(i*6.7,4.5,z,.54,10,.68,RED)
-				box(i*6.7,1.4,z,.66,3,.8,INK)
-				box(i*5.5,8.4,z,.22,3.7,.42,GOLD,-i*.75)
-			box(0,9.6,z,16,.67,1,RED)
-			box(0,10,z,17,.24,1.2,INK)
+				world_batch.box(i*6.7,4.5,z,.54,10,.68,RED)
+				world_batch.box(i*6.7,1.4,z,.66,3,.8,INK)
+				world_batch.box(i*5.5,8.4,z,.22,3.7,.42,GOLD,-i*.75)
+			world_batch.box(0,9.6,z,16,.67,1,RED)
+			world_batch.box(0,10,z,17,.24,1.2,INK)
 		if n==2 and s in [240,624,1344,1872]:
 			var direction=1 if s==1872 else -1
 			for q in 3:
 				for sign_y in [-1,1]:
-					box(direction*(6.8+q*1.1),3+sign_y*.45,z,.31,1.5,.3,GOLD,direction*sign_y*.78)
+					world_batch.box(direction*(6.8+q*1.1),3+sign_y*.45,z,.31,1.5,.3,GOLD,direction*sign_y*.78)
 		if s==0 and n==0:
-			for i in [-1,1]: box(i*6.4,4,z,.65,8,.65,GOLD)
+			for i in [-1,1]: world_batch.box(i*6.4,4,z,.65,8,.65,GOLD)
 			for row in 3:
 				for col in 22:
-					box(-6.3+col*.6,6.2+row*.6,z,.6,.6,.5,ICE if (col+row)%2 else INK)
+					world_batch.box(-6.3+col*.6,6.2+row*.6,z,.6,.6,.5,ICE if (col+row)%2 else INK)
 	bent=false
+	world_batch.bent=false
 	if s in [144,1008,1728]:
 		var x=Track.road(s)-57
-		box(x,-6,-s,47,6,14,"3a689a")
-		box(x,-2.85,-s,48,.4,15,ICE)
+		world_batch.box(x,-6,-s,47,6,14,"3a689a")
+		world_batch.box(x,-2.85,-s,48,.4,15,ICE)
 		for j in [-1,1]:
-			box(x+j*5,8,-s,1.05,26,2,ICE,j*.41)
+			world_batch.box(x+j*5,8,-s,1.05,26,2,ICE,j*.41)
 		for j in 36:
 			var a=j*TAU/36
 			for r in [18,20]:
-				box(x+r*cos(a),20+r*sin(a),-s,.44,r*.18,.65,RED if r==20 else ICE,a)
+				world_batch.box(x+r*cos(a),20+r*sin(a),-s,.44,r*.18,.65,RED if r==20 else ICE,a)
 			if j%2==0:
-				box(x+9*cos(a),20+9*sin(a),-s,.24,18,.31,ICE,a-PI/2)
+				world_batch.box(x+9*cos(a),20+9*sin(a),-s,.24,18,.31,ICE,a-PI/2)
 				var u=x+20*cos(a)
 				var v=19+20*sin(a)
-				box(u,v,-s+1,2.4,2.4,2,PALETTE[j%7])
-				box(u,v+.32,-s+1,2.49,1.05,2.05,INK)
-				box(u,v+1.2,-s+1,2.6,.23,2.2,ICE)
-		box(x,20,-s,4,4,3,RED,PI/4)
-		box(x,20,-s+1.7,2.6,2.6,.6,GOLD,PI/4)
+				world_batch.box(u,v,-s+1,2.4,2.4,2,PALETTE[j%7])
+				world_batch.box(u,v+.32,-s+1,2.49,1.05,2.05,INK)
+				world_batch.box(u,v+1.2,-s+1,2.6,.23,2.2,ICE)
+		world_batch.box(x,20,-s,4,4,3,RED,PI/4)
+		world_batch.box(x,20,-s+1.7,2.6,2.6,.6,GOLD,PI/4)
 	if s%240==0 and s not in [480,720,1440]:
 		var x=Track.road(s)-48
-		box(x,-6,-s,15,6,12,"6382a1")
-		for j in 6: box(x,-2+j*3,-s,5-j*.37,3,5-j*.37,ICE if j%2 else RED)
-		box(x,15,-s,5,.5,5,INK)
-		box(x,16.5,-s,3,2.5,3,GOLD)
-		box(x,18,-s,4,.7,4,RED)
-		box(x,19,-s,.24,2,.24,INK)
+		world_batch.box(x,-6,-s,15,6,12,"6382a1")
+		for j in 6: world_batch.box(x,-2+j*3,-s,5-j*.37,3,5-j*.37,ICE if j%2 else RED)
+		world_batch.box(x,15,-s,5,.5,5,INK)
+		world_batch.box(x,16.5,-s,3,2.5,3,GOLD)
+		world_batch.box(x,18,-s,4,.7,4,RED)
+		world_batch.box(x,19,-s,.24,2,.24,INK)
 	if s%96==0:
 		for j in 2:
 			var x=Track.road(s)-rng.randf_range(30,79)
 			var z=-s-14-j*21
-			box(x,-7.7,z,6,.86,2,INK)
-			box(x,-7,z,5.4,.64,1.9,RED)
-			box(x,-3,z,.14,8,.14,INK)
-			for k in 9: box(x-1.65+k*.18,-6.2+k*.73,z,3.3-k*.36,.74,.14,ICE)
+			world_batch.box(x,-7.7,z,6,.86,2,INK)
+			world_batch.box(x,-7,z,5.4,.64,1.9,RED)
+			world_batch.box(x,-3,z,.14,8,.14,INK)
+			for k in 9: world_batch.box(x-1.65+k*.18,-6.2+k*.73,z,3.3-k*.36,.74,.14,ICE)
 	if s%144==0:
 		var x=Track.road(s)-102
 		for j in 8:
 			var radius=18-j*1.9
-			box(x,-7+j*1.35,-s,radius*2,1.8,radius*1.6,["fce5b2","39c49d","2eb998","29ad9f"][mini(3,j)],.04)
+			world_batch.box(x,-7+j*1.35,-s,radius*2,1.8,radius*1.6,["fce5b2","39c49d","2eb998","29ad9f"][mini(3,j)],.04)
 		for j in 4:
-			box(x+j*3,5,-s+j,2,.9,3,"fff5cd")
-			box(x+j*3,5.8,-s+j,2.4,.75,3.4,RED)
+			world_batch.box(x+j*3,5,-s+j,2,.9,3,"fff5cd")
+			world_batch.box(x+j*3,5.8,-s+j,2.4,.75,3.4,RED)
 	for j in 30: box(rng.randf_range(-145,15),-8,-s-rng.randf_range(0,48),rng.randf_range(1,12),.05,.42,"97f6f7")
 	return finish()
 
@@ -324,29 +330,3 @@ func launch_signs(end_m):
 				box(x,h-1.45-stripe*.27,z,.26,.13,.32,ICE)
 		if end_m==Track.PIPE_ENDS[0]: box(-4,2.81,z,.32,.035,.74,tint)
 	bent=false
-	return finish()
-
-
-
-# Two uninterrupted solid beams, each outside the main train envelope.
-func elevated_rail(upper):
-	bent=true
-	line=0
-	on_wire=upper
-	for run in Track.RUNS:
-		if run[0]<1120: continue
-		var x=run[2]*(Track.HIGH_X if upper else Track.LOW_X)
-		for d in range(run[0],run[1],4):
-			var z=-d-2
-			if upper:
-				box(x,5.58,z,.44,.32,4,"ff3e94")
-				box(x,5.76,z,.24,.05,4,"fff1a5")
-			else:
-				box(x,2.48,z,.49,.47,4,"13dfff")
-				box(x,2.75,z,.23,.09,4,ICE)
-				box(x,2.25,z,.61,.12,4,INK)
-		for i in 3:
-			box(x,5.81 if upper else 2.81,-run[1]+24-i*12,.17 if upper else .32,.035,.74,GOLD if i==0 else "44ffe0")
-	on_wire=false
-	bent=false
-	return finish()

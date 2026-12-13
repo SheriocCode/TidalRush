@@ -1,11 +1,22 @@
 extends RefCounted
 
-# Arc distances are metres. Cache slots 1..60 hold the main ring, 81..84 branches.
+# Arc distances are metres. Cache slots 1..60 hold detail, 81..84 branches, 101..115 permanent scenery.
 const LENGTH=2880
 const CHUNK_LENGTH=48
 const CHUNKS=60
 const BRANCH_BASE=80
-const CACHE_VERSION="coast-1.13"
+const WORLD_BASE=100
+const GROUP_SIZE=4
+const FAR_PLANE=1250.0
+const CACHE_VERSION="coast-1.14"
+
+static func detail_ahead(eco):
+	return 288 if eco else 384
+
+static func detail_visible(d,index,eco):
+	var delta=wrapf(index*CHUNK_LENGTH-d,-LENGTH*.5,LENGTH*.5)
+	return delta>=-96-CHUNK_LENGTH and delta<=detail_ahead(eco)
+
 const CACHE="res://assets/world/bay.res"
 const HURDLES=[534,972,1708,2444,2816]
 # Each pickup stores distance, lane and route.
