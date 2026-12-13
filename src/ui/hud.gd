@@ -41,7 +41,7 @@ func route_map():
 		for i in 25:
 			var d=lerpf(g.Track.START[k],g.Track.STOP[k],i/24.0)
 			pts.append(origin+Vector2.from_angle(TAU*d/g.END-PI/2)*(60+g.Track.offset(d,k).x*.46))
-		draw_polyline(pts,[mint,mint,lemon,lemon,pink,mint,pink,lemon][k],4,true)
+		draw_polyline(pts,[mint,mint,lemon,lemon,pink,mint,pink,lemon,Color("9eff43")][k],4,true)
 	var player=origin+Vector2.from_angle(TAU*g.s/g.END-PI/2)*(60+g.Track.offset(g.s,g.route).x*.46)
 	draw_circle(player,9,navy)
 	draw_circle(player,6,Color.WHITE)
@@ -338,7 +338,7 @@ func route_cue():
 	var dir=layout.ENTRY[k]
 	var distance=g.Track.START[k]-g.s
 	var aligned=g.side*dir>2
-	var jump=k in [2,3,6]
+	var jump=k in [2,3,6,layout.WINDWAY]
 	var action="向左切轨" if dir<0 else "向右切轨"
 	if aligned:
 		action="保持线路"
@@ -497,6 +497,7 @@ func _draw():
 			elif g.practice==7: tip="港城高架 %s    /    极光线 %s    /    跳环 %d OF 3"%["已达" if g.city_taken else "—","已达" if g.aurora_taken else "—",g.rings_hit]
 			elif g.practice==8: tip="跨海大桥 %s    /    飞跃回主线 %d"%["已达" if g.bridge_taken else "—",g.transfers]
 			if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
+			if g.practice==6 and g.wind_taken: tip="风切空廊   /   风旗 %d OF 3   /   弹射 %d   /   蹬墙接轨 %d"%[g.wind_flags,g.ride.vaults,g.ride.wall_catches]
 			if g.practice==5:
 				var e=g.ride.exit_error
 				var timing="未完成出弯" if absf(e)>80 or g.ride.last_exit_ms==9999 else "出弯 %+d ms"%g.ride.last_exit_ms

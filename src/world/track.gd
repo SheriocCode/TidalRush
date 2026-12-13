@@ -2,7 +2,7 @@ extends RefCounted
 
 const Layout=preload("res://src/world/shio_bay.gd")
 
-# Arc distances are metres. Cache slots 1..108 hold detail, 141..147 branches, 161..187 permanent scenery.
+# Arc distances are metres. Cache slots 1..108 hold detail, 141..148 branches, 161..187 permanent scenery.
 const LENGTH=Layout.LENGTH
 const CHUNK_LENGTH=Layout.CHUNK_LENGTH
 const CHUNKS=int(LENGTH/float(CHUNK_LENGTH))
@@ -10,7 +10,7 @@ const BRANCH_BASE=140
 const WORLD_BASE=160
 const GROUP_SIZE=4
 const FAR_PLANE=2050.0
-const CACHE_VERSION="coast-1.23"
+const CACHE_VERSION="coast-1.26"
 
 static func detail_ahead(eco):
 	return 288 if eco else 384
@@ -103,6 +103,10 @@ static func ring(d,x,h):
 static func offset(d,k):
 	if k==0: return Vector2.ZERO
 	var f=clampf((d-START[k])/float(STOP[k]-START[k]),0,1)
+	if k==Layout.WINDWAY:
+		var edge=minf(d-START[k],STOP[k]-d)
+		var rise=smoothstep(12,132,edge)
+		return Vector2(32*sin(TAU*f),rise*(22+6*pow(sin(PI*f),4)))
 	if k>=Layout.CITY:
 		# The third level departs from and returns to the city deck.
 		var base=offset(d,Layout.CITY) if k==Layout.AURORA else Vector2.ZERO
@@ -122,7 +126,7 @@ static func offset(d,k):
 	return Vector2(47*cross,23*lift+4*sin(3*PI*f)*lift)
 
 static func multiplier(k):
-	return 3 if k==Layout.AURORA else 2 if k in [2,3] else 1
+	return 3 if k==Layout.AURORA else 2 if k in [2,3,Layout.WINDWAY] else 1
 
 static func point(d,k,x=0.0,y=0.0):
 	var p=offset(d,k)

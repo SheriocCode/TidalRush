@@ -6,7 +6,7 @@ const CORNERS=[
 	preload("res://src/world/track.gd").CORNERS,
 	[404,-523],[820,-948,1060],[1494,-1627],[-2028,2116],
 	[3099,3212,-3403,3572,-3746,3832],[],
-	[-4132,-4234,4320,4666,4792]]
+	[-4132,-4234,4320,4666,4792],[-2504,2792]]
 const PERFECT=5.4
 const GOOD=12.0
 const LEAD=44.0
@@ -90,6 +90,7 @@ var edge_time=0.0
 var centered_time=0.0
 var vaults=0
 var tip_launches=0
+var wind_pass=false
 var wall_sling=false
 var wall_catches=0
 const TIP_WINDOW=.16
@@ -137,6 +138,7 @@ func leave_edge(g):
 func vault(g):
 	if g.pounding or g.stun>0 or not (vault_ready(g) or edge_time>0): return false
 	var tip=tip_ready(g)
+	if g.route==0 and g.s>=2360 and g.s<=2400: wind_pass=true
 	edge_time=0
 	vaults+=1
 	g.jump(1,true)
@@ -539,6 +541,7 @@ func land(g):
 		if linked: message("换轨连击  +1")
 		if wall_sling and linked and g.grind and absf(g.side-g.lane*4)<.42 and not moves.is_empty():
 			wall_catches+=1
+			if g.s>=2216 and g.s<2392: wind_pass=true
 			g.reward("WALL CATCH",580)
 			g.boost=maxf(g.boost,.58)
 			message("踏点接轨")

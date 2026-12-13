@@ -58,6 +58,8 @@ var speed=31.0
 var lane=0
 var side=0.0
 var route=0
+var wind_flags=0
+var wind_taken=false
 var city_spins=0
 var aurora_taken=false
 var rings_hit=0
@@ -552,6 +554,8 @@ func reset_flight():
 func reset_motion():
 	clear_rejump()
 	city_spins=0
+	wind_flags=0
+	wind_taken=false
 	rings_hit=0
 	tunnel_hits=0
 	tunnels_cleared=0
@@ -902,6 +906,9 @@ func update_air(dt):
 			elif buffered>0: jump(clampf((precharge-.1)/.5,0,1))
 		clear_rejump()
 
+func wind_entry():
+	return route==0 and ride.wind_pass and s<Track.START[Track.Layout.WINDWAY]
+
 func junctions(prev):
 	var plaza=Track.deck(prev)
 	if route==0 and plaza>=0 and prev<plaza+47 and s>=plaza+47 and air<=0 and absf(side-Track.kicker(plaza))<1.6:
@@ -954,6 +961,20 @@ func junctions(prev):
 			lane=1
 			bridge_taken=true
 			reward("OCEAN EXPRESS",420)
+		elif k==Track.Layout.WINDWAY and route==0 and ride.wind_pass and side>2 and height>1 and not pounding:
+			route=k
+			lane=1
+			wind_taken=true
+			reward("WIND LINK",540)
+	if route==Track.Layout.WINDWAY:
+		for gate in Track.Layout.WIND_FLAGS:
+			if prev>=gate[0] or s<gate[0] or absf(side-4*gate[1])>1.45: continue
+			var matched=(height>1.25 and not pounding) if gate[2] else air<=0
+			if matched:
+				wind_flags+=1
+				reward("WIND SWEEP" if wind_flags==3 else "WIND FLAG",900 if wind_flags==3 else 240)
+				boost=maxf(boost,1.25 if wind_flags==3 else .38)
+				ride.buzz(self,25 if wind_flags==3 else 10)
 	if route==6:
 		for gate in Track.Layout.RINGS:
 			if prev<gate[0] and s>=gate[0] and absf(side-gate[1]*4)<1.55 and height>1.25 and not pounding:
@@ -1001,6 +1022,7 @@ func next_exit():
 		if k in [2,3] and not sky_ready: continue
 		if k==3 and s<1352: continue
 		if k==4 and not spring_key: continue
+		if k==Track.Layout.WINDWAY and not wind_entry(): continue
 		return k
 	return 0
 
@@ -1043,6 +1065,18 @@ func interchange_hint():
 	return ""
 
 func route_hint():
+	if route==Track.Layout.WINDWAY:
+		for gate in Track.Layout.WIND_FLAGS:
+			var gap=gate[0]-s
+			if gap<=0: continue
+			var task="中轨起跳" if gate[2] else "左轨贴地" if gate[1]<0 else "右轨贴地"
+			if gate[2] and gap<speed*.56 and air<=0: task="中轨现在跳！"
+			return "%s   /   %d m    /    风旗 %d OF 3"%[task,ceili(gap),wind_flags]
+		return "风旗 %d OF 3    /    右弯后汇入主线"%wind_flags
+	if route==0 and not wall and s>=2216 and s<2420:
+		if grind: return "轨尾弹射   /   空中靠右进风切空廊"
+		if wind_entry(): return "右轨腾空进空廊   /   中左轨留主线"
+		if s<2370: return "磨轨至轨尾弹射   /   解锁风切空廊"
 	if s>=2880 and not wall and not dropping:
 		var guidance=interchange_hint()
 		if guidance!="": return guidance
@@ -1401,7 +1435,7 @@ func update_view(dt):
 			var show=Track.detail_visible(cell*Track.CHUNK_LENGTH,i,eco)
 			if chunks[i].visible!=show: chunks[i].visible=show
 	for k in range(1,Track.START.size()):
-		var enabled=(dropping and k==from_line) or k in [1,5,6,7] or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
+		var enabled=(dropping and k==from_line) or k in [1,5,6,7,Track.Layout.WINDWAY] or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
 		branches[k].visible=enabled
 	for i in range(cursor,items.size()):
 		var a=items[i]

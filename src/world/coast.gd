@@ -18,6 +18,30 @@ func bridge_cable(d,side):
 	for i in [-1,1]:
 		face(a+i*u-h,b+i*v-h,b+i*v+h,a+i*u+h,RED)
 
+func wind_flags():
+	for gate in Track.Layout.WIND_FLAGS:
+		var x=gate[1]*4
+		var z=-gate[0]
+		var color=GOLD if gate[2] else Track.Layout.COLOURS[Track.Layout.WINDWAY]
+		# Freestanding pennants outside the running envelope. No crossbar over jumps.
+		for side in [-1,1]:
+			box(side*6.55,3.4,z,.32,8,.36,INK)
+			box(side*6.55,6.35,z,.42,1.75,.46,color)
+			for row in 3:
+				box(side*7.95,6.75-row*.55,z+row*.24,2.6-row*.48,.55,.17,color if row!=1 else ICE)
+		for i in 6:
+			var at=z+4+i*4
+			for sign_x in [-1,1]:
+				box(x+sign_x*1.42,.13,at,.26,.08,3.25,color)
+			box(x,.14,at,1.38,.08,.46,ICE)
+		if gate[2]:
+			for i in 16:
+				var a=TAU*i/16
+				box(x+3.45*cos(a),5.4+3.45*sin(a),z,.32,1.38,.3,color if i%4 else ICE,a)
+		else:
+			box(x,.12,z,3.44,.08,2.8,color)
+			for i in [-1,0,1]: box(x+i*.94,.19,z,.43,.05,2.7,INK)
+
 func branch(k):
 	line=k
 	wrapping=true
@@ -39,6 +63,7 @@ func branch(k):
 			box(j,-.13,z,3.55,.075,4,PALETTE[(idx+j+7)%7] if sky else "4e7096",0,0.25)
 			for i in [-1,1]: box(j+i*.87,.045,z,.19,.16,4,ICE,0,0.5)
 		for i in [-1,1]:
+			if k==Track.Layout.WINDWAY and (d<Track.START[k]+12 or d>=Track.STOP[k]-12): continue
 			box(middle+i*width,.15,z,.27,.58,4,col)
 			if not narrow and idx%4==0:
 				box(i*5.85,1,z,.2,2,.3,INK)
@@ -76,6 +101,7 @@ func branch(k):
 				for j in 5: box(i*9,3+j*.53,z,8-j*1.3,.61,12-j,INK)
 				for j in 4: box(i*5.95,1.6,z-3+j*2,.16,1.6,1.45,GOLD)
 				box(i*5,3,z,.85,1.35,.85,RED)
+	if k==Track.Layout.WINDWAY: wind_flags()
 	if k==6:
 		for gate in Track.Layout.RINGS:
 			for i in 18:
@@ -243,7 +269,7 @@ func segment(s):
 		if -z>=2880: district(-z,n)
 		if 1336<=-z and -z<1352: continue
 		if n%2==0:
-			for k in [1,2,3,4,5,7]:
+			for k in [1,2,3,4,5,7,Track.Layout.WINDWAY]:
 				var gap=Track.START[k]+z
 				if gap>2 and gap<62 and not (k==4 and -z<1880): fork_mark(world_batch,-z,k,0)
 		if 156<=-z and -z<280:
@@ -318,6 +344,7 @@ func segment(s):
 			for i in [-1,1]:
 				world_batch.box(lane+i*.87,.02,z,.17,.19,4,"8da3e1" if covered else "d1e6f5",0,0.5)
 		for i in [-1,1]:
+			if (i==1 and absf(-z-Track.START[Track.Layout.WINDWAY])<16) or (i==-1 and absf(-z-Track.STOP[Track.Layout.WINDWAY])<16): continue
 			world_batch.box(i*6.2,.12,z,.42,.56,4,("98a7db" if covered else "e8eee9") if n%4 else "394170")
 			box(i*6.2,1,z,.12,.16,4,INK)
 			box(i*6.2,1.1,z,.14,.06,4,"ff523c")

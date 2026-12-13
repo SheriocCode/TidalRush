@@ -28,6 +28,7 @@ float destination(vec2 uv,int digit) {
 	if(digit==6) bits=95;
 	if(digit==7) bits=112;
 	if(digit==8) bits=127;
+	if(digit==9) bits=123;
 	vec2 p=abs(uv);
 	int segment=uv.y>.48 ? 64 : (uv.y<-.48 ? 8 : 1);
 	if(p.x>.62 && p.y<.86 && p.y>.045) {

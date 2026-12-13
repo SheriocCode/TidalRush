@@ -262,6 +262,7 @@ func run():
 	check_weather()
 	check_handling()
 	check_links()
+	check_windway()
 	print("FLOW PASS")
 	quit()
 
@@ -376,6 +377,9 @@ func check_signs():
 		if k==4:
 			assert(game.next_exit()==0)
 			game.spring_key=true
+		if k==game.Track.Layout.WINDWAY:
+			assert(game.next_exit()==0)
+			game.ride.wind_pass=true
 		if k==6:
 			game.route=5
 			assert(game.next_exit()==0)
@@ -600,3 +604,37 @@ func check_links():
 	game.balance=.21
 	assert(game.ride.vault_ready(game) and not game.ride.tip_ready(game))
 	print("LINKS PASS")
+
+func check_windway():
+	var t=game.Track
+	var k=t.Layout.WINDWAY
+	for d in range(t.START[k],t.STOP[k]+1):
+		var p=t.offset(d,k)
+		if d==t.START[k] or d==t.STOP[k]: assert(p.length()<.001)
+		if d>=2536 and d<=2752 and absf(p.x)<21: assert(p.y>20)
+		if d in t.HURDLES: assert(absf(p.x)>9)
+	for hz in [30,60,120]:
+		game.scenario(2419,1)
+		game.jump(1)
+		game.advance_to(2422)
+		assert(game.route==0)
+		setup_rail(2381)
+		game.lane=1
+		game.side=4
+		game.rail_shift=t.rail_x(game.s,false)-game.side
+		game.press(2,7)
+		game.release(7)
+		assert(game.ride.wind_pass and game.next_exit()==k)
+		for i in hz*15:
+			if game.s>=2860: break
+			if game.route==k:
+				if game.s>2462 and game.s<2530 and game.lane> -1: game.action(0,8)
+				if game.s>2550 and game.s<2600 and game.lane<0: game.action(1,8)
+				if game.s>2619 and game.s<2636 and game.air<=0: game.jump()
+				if game.s>2660 and game.s<2710 and game.lane<1: game.action(1,8)
+			game._physics_process(1.0/hz)
+		assert(game.wind_flags==3 and game.wind_taken and game.route==0 and game.s>=2860)
+		assert(game.hits==0 and game.lane==-1)
+	game.scenario(2421)
+	assert(not game.ride.wind_pass and not game.wind_taken and game.wind_flags==0)
+	print("WINDWAY PASS")
