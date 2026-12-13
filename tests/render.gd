@@ -188,6 +188,7 @@ func run():
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
 	# Look along the unplayable inner line. Only the express moves inside this crop.
+	# With the canvas hidden a single post-draw fence is enough for each 3D view.
 	game.hud.visible=false
 	game.cam.fov=37
 	var h=game.harbour
@@ -202,7 +203,7 @@ func run():
 	var prior
 	for i in 2:
 		h.sample_motion(.64,false,false)
-		for frame in 2: await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
 		var view=root.get_texture().get_image()
 		var crop=view.get_region(Rect2i(300,205,360,72))
 		if i==1: assert(crop.get_data()!=prior)
@@ -215,7 +216,7 @@ func run():
 		var center=node.multimesh.get_instance_transform(0)
 		game.cam.position=center*Vector3(-19,2,70)
 		game.cam.look_at(center.origin-Vector3.UP*(5 if node==h.hoists else 0))
-		for frame in 2: await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
 		var detail=root.get_texture().get_image()
 		var path=OS.get_environment("RUSH_FRAMES")
 		var name="wind-farm.png" if node==h.rotors else "cargo.png"

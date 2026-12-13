@@ -375,6 +375,10 @@ func race_hud():
 	route_cue()
 	if g.route==0 and g.Track.Layout.covered(g.s):
 		for i in 3: slab(52+i*43,228,34,9,mint if i<g.tunnel_hits else navy)
+	if g.route==g.Track.Layout.WINDWAY:
+		for i in 3:
+			slab(55+i*52,187,44,12,Color("9eff43") if i<g.wind_flags else navy)
+		label(52,226,"风旗 %d / 3    ×2"%g.wind_flags,18,lemon,false,5)
 	if g.s>=3000 and g.s<3920 and g.route in [5,6]:
 		if g.route==6 or g.aurora_taken:
 			for i in 3:
@@ -390,7 +394,7 @@ func race_hud():
 	slab(a-4,43,340,12,navy)
 	slab(a,46,332,6,Color.WHITE)
 	slab(a,46,maxf(1,332*prog),6,mint)
-	for d in [320,680,1120,1400,1920,2536,3000,3260,4056]:
+	for d in [320,680,1120,1400,1920,2420,3000,3260,4056]:
 		if d<start or d>end: continue
 		var center=Vector2(a+6+(d-start)*332.0/(end-start),49)
 		for radius in [12,7]:
