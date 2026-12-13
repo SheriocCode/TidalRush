@@ -49,6 +49,9 @@ func branch(k):
 	var sky=k in [2,3]
 	var tint=Track.Layout.COLOURS[k]
 	for d in range(Track.START[k],Track.STOP[k],4):
+		if k==Track.Layout.GLACIER and d>=Track.Layout.GAP_IN and d<Track.Layout.GAP_OUT: continue
+		if k>=Track.Layout.MAPLE and d>=Track.START[k]+40 and d<Track.STOP[k]-40: express_detail(k,d)
+		trail(self,k,d+2)
 		var z=-d-2
 		var idx=int(d/4.0)
 		var col=PALETTE[idx%7] if sky else tint
@@ -63,7 +66,7 @@ func branch(k):
 			box(j,-.13,z,3.55,.075,4,PALETTE[(idx+j+7)%7] if sky else "4e7096",0,0.25)
 			for i in [-1,1]: box(j+i*.87,.045,z,.19,.16,4,ICE,0,0.5)
 		for i in [-1,1]:
-			if k in [4,Track.Layout.WINDWAY,Track.Layout.SKYLINE] and (d<Track.START[k]+12 or d>=Track.STOP[k]-12): continue
+			if (k>=Track.Layout.MAPLE or k in [4,Track.Layout.WINDWAY,Track.Layout.SKYLINE]) and (d<Track.START[k]+12 or d>=Track.STOP[k]-12): continue
 			box(middle+i*width,.15,z,.27,.58,4,col)
 			if not narrow and idx%4==0:
 				box(i*5.85,1,z,.2,2,.3,INK)
@@ -137,6 +140,69 @@ func branch(k):
 	wrapping=false
 	bent=false
 	return finish()
+
+func swift():
+	bent=false
+	wrapping=false
+	for side in [-1,1]:
+		var beak=Vector3(0,.12,-.68)
+		var wing=Vector3(1.15*side,.48,.22)
+		var tail=Vector3(.38*side,.18,.86)
+		var fold=Vector3(.33*side,-.05,.17)
+		face(beak,wing,fold,beak,"ff692a")
+		face(beak,fold,tail,Vector3(0,.04,.33),"ffde34")
+		face(fold,wing,wing+Vector3(0,-.09,0),fold+Vector3(0,-.07,0),INK)
+	box(0,.08,0,.21,.21,.9,ICE)
+	var node=finish()
+	node.visible=false
+	return node
+
+# Paint the three chase targets into existing batches, no per-marker nodes.
+func trail(m,k,d):
+	for row in Track.Layout.FLIGHTS:
+		if row[0]!=k or d<row[1][0]-20 or d>row[3][0]+4: continue
+		for i in range(1,4):
+			var p=row[i]
+			if d>p[0]+2 or d<p[0]-18: continue
+			var x=p[1]*4
+			var tint="ff7134" if p[2] else "29ffd3"
+			for side in [-1,1]:
+				m.box(x+side*1.42,.205,-d,.16,.07,3.78,tint)
+				if d==p[0]-2:
+					m.box(x+side*1.72,.46,-d,.18,.94,.32,INK)
+					m.box(x+side*1.72,1,-d,.24,.24,.42,tint)
+			if d==p[0]-2 and p[2]:
+				for side in [-1,1]: m.box(x+side*.6,5.55,-d,1.52,.22,.2,GOLD,-side*.49)
+
+func express_detail(k,d):
+	var z=-d-2
+	var idx=int((d-Track.START[k])/4)
+	if k==Track.Layout.MAPLE and idx%4==2:
+		for side in [-1,1]:
+			box(side*7.8,5.8,z,.64,14,.77,RED)
+			box(side*7.8,1.3,z,.87,3,.98,INK)
+			box(side*7.8,9,z,1.46,1.92,1.46,GOLD)
+			box(side*7.8,8,z,1.51,.28,1.51,INK)
+		box(0,13.2,z,18.6,.63,1.44,RED)
+		box(0,13.8,z,19.5,.66,1.86,INK)
+	elif k==Track.Layout.FALLS:
+		box(-9,4,z,1.6,25,4,"208abc")
+		box(-8.1,5,z,.3,21,1.25,ICE if idx%4==0 else "47ebf7")
+		box(-8.2,.9,z,1.3,1.7,4,"afffed")
+		if idx%3==0:
+			box(6.7,1,z,.5,3.7,.55,"5f3829")
+			box(6.7,2.95,z,.72,.45,.75,"8bff53")
+		if idx%4==0:
+			box(-6.6,10.8,z,.56,6,.55,"196748",-.25)
+			box(-6.6,8,z,1.3,1.2,1.8,"87df3d")
+	elif k==Track.Layout.GLACIER:
+		for side in [-1,1]:
+			box(side*6.46,-.45,z,1.12,1.22,4,ICE)
+			if idx%3==1:
+				box(side*6.6,1.25,z,.13,2.66,.15,RED)
+				box(side*7.38,2.2,z,1.5,.81,.2,"339af0")
+		if d>=Track.Layout.GAP_IN-28 and d<Track.Layout.GAP_IN:
+			for x in [-4,0,4]: box(x,.19,z,2.8,.06,1.54,GOLD if idx%2 else RED)
 
 func token(kind):
 	if kind==0:
@@ -242,7 +308,7 @@ func district(d,n):
 				if gap<4:
 					world_batch.box(x+flank*1.83,.29,z,.13,.48,.23,INK)
 					world_batch.box(x+flank*1.83,.29,z+.14,.094,.4,.1,"42ffe3")
-	if d>=3000 and d<3900 and n%6==0:
+	if d>=3000 and d<3900 and n%6==0 and (not Track.Layout.rest(d) or Landmarks.crane_at(d)):
 		# Port cranes on an independent quay, clear of both viaducts.
 		var x=80
 		world_batch.box(x,-4,z,29,7,24,"324374")
@@ -253,7 +319,7 @@ func district(d,n):
 			for side in [-1,1]: world_batch.box(x+side*3,11,z,1.3,24,2,GOLD,-side*.21)
 			world_batch.box(x-7,23,z,34,1.5,2.35,GOLD)
 			world_batch.box(x-7,22.21,z,33,.26,1.24,INK)
-	if d>=4070 and d<4960 and n%4==0:
+	if d>=4070 and d<4960 and n%4==0 and not Track.Layout.rest(d):
 		var h=13+9*sin(d*.027)
 		for tier in 3:
 			world_batch.box(81+tier*4,h*.5-7+tier*4,z,32-tier*6,h+7,18,["33476c","497287","25bd97"][tier])
@@ -288,8 +354,10 @@ func segment(s):
 		if -z>=2880: district(-z,n)
 		if s>=5040: Highlands.build(world_batch,self,-z,n)
 		if 1336<=-z and -z<1352: continue
+		trail(world_batch,0,-z)
 		if n%2==0:
-			for k in [1,2,3,4,5,7,Track.Layout.WINDWAY,Track.Layout.SKYLINE]:
+			for k in range(1,Track.START.size()):
+				if k==6: continue
 				var gap=Track.START[k]+z
 				if gap>2 and gap<62 and not (k==4 and -z<1880): fork_mark(world_batch,-z,k,0)
 		if 156<=-z and -z<280:
@@ -377,7 +445,7 @@ func segment(s):
 				world_batch.box(i*6,3,z,.24,1,.28,GOLD)
 			world_batch.box(0,10.86,z,12.25,.25,.35,INK)
 			for i in [-4,0,4]: world_batch.box(i,10.55,z,1.7,.32,.22,"42446b")
-		if -z<5184 and n%3==0 and (-z<3000 or -z>=4960 or (-z>=3900 and -z<4070)):
+		if -z<5184 and n%3==0 and not Track.Layout.rest(-z) and (-z<3000 or -z>=4960 or (-z>=3900 and -z<4070)):
 			var clear=(300<=-z and -z<620) or (666<=-z and -z<1100) or -z>1380
 			var x=rng.randf_range(14,27)+(50 if clear else 0)
 			if -z>=1080 and -z<1350: x+=9

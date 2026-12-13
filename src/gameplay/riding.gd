@@ -6,7 +6,7 @@ const CORNERS=[
 	preload("res://src/world/track.gd").CORNERS,
 	[404,-523],[820,-948,1060],[1494,-1627],[-2028,2116],
 	[3099,3212,-3403,3572,-3746,3832],[],
-	[-4132,-4234,4320,4666,4792],[-2504,2792],[-9622,9750]]
+	[-4132,-4234,4320,4666,4792],[-2504,2792],[-9622,9750],[5344],[],[]]
 const PERFECT=5.4
 const GOOD=12.0
 const LEAD=44.0
@@ -218,6 +218,7 @@ func release(g,cancel):
 		if loaded>=.22 and delta<=GOOD and target!=0:
 			var gold=delta<=perfect_radius(g) and torque>=.29
 			consumed=target
+			if g.route==g.Track.Layout.MAPLE: g.flight.lantern(g,gold)
 			var caught=gold and counter_ready
 			if gold:
 				perfects+=1

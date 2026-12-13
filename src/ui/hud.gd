@@ -376,7 +376,11 @@ func district_hud():
 	var d=g.district
 	var caption=""
 	var tint=mint
-	if g.s>=5620 and g.s<5952:
+	if g.route==g.Track.Layout.FALLS:
+		caption="踏水   %d / 32 m"%mini(32,int(g.flight.balance_m))
+	elif g.route==g.Track.Layout.GLACIER:
+		caption="冰川断桥   "+("已飞越" if g.flight.finished else "20 m")
+	elif g.s>=5620 and g.s<5952:
 		caption="赤枫印   "+("已激活" if d.stamp else "砸地")
 		tint=lemon
 	elif g.s>=6336 and g.s<7296:
@@ -396,7 +400,7 @@ func district_hud():
 	elif g.route==g.Track.Layout.SKYLINE:
 		caption="双塔充能   %d / 3"%d.neon
 		tint=pink
-	if caption!="":
+	if caption!="" and g.next_exit()==0:
 		slab(44,180,208,36,navy)
 		label(59,205,caption,19,tint,false,0)
 
@@ -574,6 +578,7 @@ func finish_panel():
 	label(x-455,y+270,"%07d"%g.score,105 if g.score<10000000 else 86,navy)
 	var record="最佳连招   ×%d"%g.trick_best if g.practice else "NEW RECORD !" if g.new_record else "BEST   %07d"%g.best
 	label(x-442,y+308,record,22,navy)
+	if g.flight.complete>0: label(x+54,y+308,"追燕 ×%d"%g.flight.complete,21,navy,true)
 	label(x+352,y+166,"BEST STYLE",21,mint,true)
 	label(x+352,y+264,grade.RANKS[grade.peak],80 if grade.peak>=5 else 96,lemon,true,8)
 	label(x+352,y+305,"连段   %d"%grade.best_line,20,Color.WHITE,true)

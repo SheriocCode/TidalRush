@@ -2,7 +2,7 @@ extends RefCounted
 
 const Layout=preload("res://src/world/shio_bay.gd")
 
-# Arc distances are metres. Cache slots 1..216 hold detail, 301..308 branches, 321..374 permanent scenery.
+# Arc distances are metres. Cache slots 1..216 hold detail, 301..312 branches, 321..374 permanent scenery.
 const LENGTH=Layout.LENGTH
 const CHUNK_LENGTH=Layout.CHUNK_LENGTH
 const CHUNKS=int(LENGTH/float(CHUNK_LENGTH))
@@ -10,7 +10,7 @@ const BRANCH_BASE=300
 const WORLD_BASE=320
 const GROUP_SIZE=4
 const FAR_PLANE=2050.0
-const CACHE_VERSION="arcade-1.30"
+const CACHE_VERSION="flights-1.31"
 
 static func detail_ahead(eco):
 	return 288 if eco else 384
@@ -122,6 +122,13 @@ static func ring(d,x,h):
 static func offset(d,k):
 	if k==0: return Vector2.ZERO
 	var f=clampf((d-START[k])/float(STOP[k]-START[k]),0,1)
+	if k>=Layout.MAPLE:
+		var edge=minf(d-START[k],STOP[k]-d)
+		var split=smoothstep(0,46,edge)
+		var arch=smoothstep(8,96,edge)
+		var width=13.2+2.4*sin(PI*f)
+		var rise=18.0 if k==Layout.GLACIER else 8.0 if k==Layout.FALLS else 14.0
+		return Vector2(Layout.ENTRY[k]*split*width,arch*rise)
 	if k==Layout.SKYLINE:
 		var edge=minf(d-START[k],STOP[k]-d)
 		# Separate the narrow entry from the main track before widening.
@@ -153,6 +160,7 @@ static func offset(d,k):
 	return Vector2(47*cross,23*lift+4*sin(3*PI*f)*lift)
 
 static func merge_lane(k):
+	if k>=Layout.MAPLE: return Layout.ENTRY[k]
 	return 1 if k==4 else -Layout.ENTRY[k]
 
 static func multiplier(k):

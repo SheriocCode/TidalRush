@@ -74,6 +74,9 @@ var sky_done=false
 var onsen_done=false
 const Challenges=preload("res://src/gameplay/district_challenges.gd")
 var district=Challenges.new()
+const Flight=preload("res://src/gameplay/flight.gd")
+var flight=Flight.new()
+var swift
 var snow_hits=0
 var spring_key=false
 var sea_done=false
@@ -255,6 +258,8 @@ func setup_course():
 		add_child(bridge)
 		branches.append(bridge)
 	# The open rail sections are trick surfaces. Hurdles use separate gameplay nodes.
+	swift=c.swift()
+	add_child(swift)
 	var templates=[c.token(0),c.token(1)]
 	for d in Track.HURDLES:
 		for l in [-1,0,1]: place(templates,1,l,d)
@@ -591,6 +596,7 @@ func reset_motion():
 	onsen_done=false
 	snow_hits=0
 	district=Challenges.new()
+	flight=Flight.new()
 	charge_id=-9
 	charge=0
 	joystick=-9
@@ -948,7 +954,11 @@ func junctions(prev):
 	for k in range(1,Track.START.size()):
 		var d=Track.START[k]
 		if prev>=d or s<d: continue
-		if k==1 and side<-2:
+		if k>=Track.Layout.MAPLE and route==0 and not dropping and side*Track.Layout.ENTRY[k]>2.0:
+			lane=Track.Layout.ENTRY[k]
+			route=k
+			flight.enter(self)
+		elif k==1 and side<-2:
 			lane=-1
 			sea_done=true
 			route=1
@@ -1021,7 +1031,10 @@ func junctions(prev):
 				else:
 					ride.buzz(self,9)
 					reward("THREAD",130)
-	if s>=1336 and s<1352:
+	flight.advance(self,prev)
+	var ice_gap=route==Track.Layout.GLACIER and s>=Track.Layout.GAP_IN and s<Track.Layout.GAP_OUT
+	if ice_gap or (s>=1336 and s<1352):
+		if not on_gap: gap_failed=false
 		on_gap=true
 		if height<.1 and not gap_failed:
 			gap_failed=true
@@ -1031,7 +1044,9 @@ func junctions(prev):
 			popup("RECOVERY")
 	elif on_gap:
 		on_gap=false
-		if not gap_failed: reward("GAP CLEAR",350)
+		if not gap_failed:
+			if route==Track.Layout.GLACIER: flight.glide(self)
+			else: reward("GAP CLEAR",350)
 	if route==0 and s>=7992 and prev<=8152:
 		for gate in Track.Layout.SNOW_GATES:
 			if prev<gate[0] and s>=gate[0] and air<=0 and absf(side-4*gate[1])<1.45:
@@ -1103,6 +1118,8 @@ func interchange_hint():
 	return ""
 
 func route_hint():
+	var flight_hint=flight.hint(self)
+	if flight_hint!="": return flight_hint
 	if s>=5184:
 		var task=district.hint(self)
 		if task!="": return task
@@ -1353,7 +1370,8 @@ func update_shadow(center,tangent,right,yaw,cover):
 func update_view(dt):
 	weather.sample_at(0 if state==State.HOME else s)
 	var y=height
-	if on_gap and gap_failed: y=-2.6*sin(PI*(s-1336)/16)
+	if on_gap and gap_failed:
+		y=-2.6*sin(PI*((s-Track.Layout.GAP_IN)/20 if route==Track.Layout.GLACIER else (s-1336)/16))
 	var x=Track.point(s,route,side)
 	var tangent=(Track.point(s+3,route)-Track.point(s-3,route)).normalized()
 	if grind and wire and s>2160:
@@ -1475,12 +1493,17 @@ func update_view(dt):
 	var view_run=Track.section(s,55)
 	var wide=0.0 if view_run.is_empty() else smoothstep(view_run[0]-55,view_run[0],s)*(1.0-smoothstep(view_run[1],view_run[1]+40,s))
 	var lens=51.0+chase.corridor*3.2+chase.flight*1.6+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*5.4-chase.load_in*2.2
+	if not calm:
+		var phrase=Track.Layout.phrase(s)
+		var approach=smoothstep(phrase[0],phrase[1],s)*(1-smoothstep(phrase[1]-28,phrase[1]+10,s))
+		lens+=3.4*Track.Layout.accent(s)-1.8*approach
 	if dropping: lens=maxf(lens,59)
 	var lens_goal=clampf(lens,50,54) if calm else clampf(lens,48,68)
 	cam.fov=lerpf(cam.fov,lens_goal,1-exp(-dt*(13 if kick>.45 else 8)))
 	if not calm: chase.project_road(cam,road_target,dt)
 	# Only sub-pixel detail is culled by race distance. Let the frustum handle
 	# road, wall, buildings, landmarks and every available branch.
+	flight.position_swift(self)
 	var cell=floori(s/Track.CHUNK_LENGTH)
 	if cell!=last_detail or eco!=last_eco:
 		last_detail=cell
@@ -1489,7 +1512,7 @@ func update_view(dt):
 			var show=Track.detail_visible(cell*Track.CHUNK_LENGTH,i,eco)
 			if chunks[i].visible!=show: chunks[i].visible=show
 	for k in range(1,Track.START.size()):
-		var enabled=(dropping and k==from_line) or k in [1,5,6,7,Track.Layout.WINDWAY,Track.Layout.SKYLINE] or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
+		var enabled=k>=Track.Layout.MAPLE or (dropping and k==from_line) or k in [1,5,6,7,Track.Layout.WINDWAY,Track.Layout.SKYLINE] or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
 		branches[k].visible=enabled
 	for i in range(cursor,items.size()):
 		var a=items[i]

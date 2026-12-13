@@ -39,16 +39,18 @@ static func tree(m,x,d,kind,height):
 
 static func city(m,detail,d,n,night):
 	if n%4!=0: return
+	if T.Layout.rest(d) and n!=0: return
 	var z=-d
 	var index=int(d/16)
 	for side in [-1,1]:
 		var x=side*(23+abs(index*7+side)%10)
 		var h=14+abs(index*17+side*9)%(50 if night else 18)
 		if d>=9480 and d<=10060: x+=side*9
+		if d<=8500 and side==1: x+=14
 		h=maxi(8,roundi(h*smoothstep(8240,8580,d)*(1-.74*smoothstep(10060,10368,d))))
 		var neon=["24efeb","ff4487","ffd440"][index%3]
-		if absf(d-8850)<42 and side<0: continue
-		if absf(d-9698)<52: continue
+		if side<0 and d>=8710 and d<8900: continue
+		if d>9550 and d<9750: continue
 		m.box(x,h*.5-3,z,12,h+4,14,["344276","3c618a","5a548e"][index%3] if night else ["dd8961","fff1ba","ebae72"][index%3])
 		m.box(x,h-1,z,13,.95,15,INK)
 		if not night:
@@ -59,11 +61,11 @@ static func city(m,detail,d,n,night):
 		for j in range(3,h-2,5):
 			detail.box(x,j,z+7.12,9.8,1.85,.25,"78f5fc" if night else "435074",0,0)
 			detail.box(x-side*6.06,j,z,.24,1.8,11,"f3cc66" if night else "455578",0,0)
-		if night and index%2==0:
+		if night and index%2==0 and not T.Layout.rest(d) and absf(d-9698)>210:
 			m.box(side*62,h-2,z,22,h*2,22,"343461")
 			m.box(side*62,h*2-2,z,22,2,22,neon)
 		# Street lights leave the entire grind envelope open.
-		if T.section(d,18).is_empty() and not (9540<d and d<9612 or 9932<d and d<10004):
+		if d>8488 and T.section(d,18).is_empty() and not (9540<d and d<9612 or 9932<d and d<10004):
 			m.box(side*8,2.3,z,.22,6,.25,INK)
 			m.box(side*8,5.5,z,.6,1.4,.63,neon if night else GOLD)
 
@@ -166,13 +168,16 @@ static func build(m,detail,d,n):
 		if d>=8520: return
 	for side in [-1,1]:
 		if n==0:
-			var high=(34+abs(int(d)*7)%47)*(1-.75*smoothstep(8130,8520,d))
+			var high=(27+abs(int(d)*7)%32)*(1-.75*smoothstep(8130,8520,d))
+			if T.Layout.rest(d): high*=.32
+			if d>=7370 and d<7920 and side==1: high*=.42
+			if d==7586 and side==-1: peak(m,-119,-14,d,70,174,"48679b",ICE)
 			peak(m,side*62,-5,d,36,high,"6483a9" if snow else "327552" if forest else "884350",ICE if snow else "6bc555" if forest else "e88b47")
-		if not tunnel and n%3==0:
+		if not tunnel and n%3==0 and (not T.Layout.rest(d) or (side<0 and n==0)):
 			var x=side*(23+abs(int(d)*13+side*7)%11)
 			var seed=abs(int(d/4)*31+side*19)%101
 			var kind=2 if seed<100*smoothstep(7040,7490,d) else 1 if d>=6260 else 0
-			if d>=8370: x=side*46
+			if d>=8370 or (side<0 and (5184<d and d<5500 or 6720<d and d<6992)) or (side>0 and d>=8180): x=side*46
 			tree(m,x,d,kind,10+abs(int(d)*5+side)%9)
 			if forest and kind==1: tree(m,x+side*13,d+6,1,23)
 	if snow:

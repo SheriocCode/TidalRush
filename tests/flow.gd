@@ -271,6 +271,7 @@ func run():
 	check_windway()
 	check_hud()
 	check_highlands()
+	check_phrases()
 	print("FLOW PASS")
 	quit()
 
@@ -753,3 +754,64 @@ func check_highlands():
 	assert(game.route==0 and game.district.neon==0)
 	print("DISTRICT PASS")
 	print("HIGHLANDS PASS")
+
+func check_phrases():
+	var t=game.Track
+	var l=t.Layout
+	assert(game.ride.CORNERS.size()==t.START.size())
+	game.scenario(0)
+	var times=[]
+	for i in l.SCORE.size():
+		var row=l.SCORE[i]
+		var end=l.SCORE[i+1][0] if i+1<l.SCORE.size() else t.LENGTH
+		assert(row[0]<row[1] and row[1]<row[2] and row[2]<end)
+		for d in t.HURDLES: assert(d<row[2] or d>=end)
+		var mark=game.elapsed
+		while game.s<end and game.state==game.State.RUNNING:
+			if game.air<=0 and (game.upcoming<game.speed*.39 or (game.s>1318 and game.s<1330)): game.jump()
+			game._physics_process(1.0/60)
+		times.append(snappedf(game.elapsed-mark,.01))
+	print("PHRASE TIMES ",times)
+	for k in [l.MAPLE,l.FALLS,l.GLACIER]:
+		for d in [t.START[k],t.STOP[k]]:
+			assert(t.offset(d,k).length()<.001)
+		for d in range(t.START[k],t.STOP[k]):
+			assert(t.point(d,k).distance_to(t.point(d+1,k))<1.65)
+		game.scenario(t.START[k]-12,l.ENTRY[k])
+		game.advance_to(t.START[k]+8)
+		assert(game.route==k and game.flight.visits==1)
+		if k==l.MAPLE:
+			game.advance_to(5314)
+			game.press(3,51)
+			game.advance_to(5344)
+			game.release(51)
+		elif k==l.FALLS:
+			game.advance_to(6804)
+			game.stick.y=1
+			game.press(3,51)
+			game.advance_to(6858)
+			game.release(51)
+			game.stick.y=0
+		else:
+			game.advance_to(8334)
+			game.jump()
+			game.advance_to(8366)
+		assert(game.flight.finished,"Missing detour action %s"%k)
+		game.advance_to(t.STOP[k]+3)
+		assert(game.route==0 and game.lane==l.ENTRY[k])
+		game.scenario(t.START[k]-8,0)
+		game.advance_to(t.START[k]+3)
+		assert(game.route==0)
+	game.scenario(8336,1)
+	game.route=l.GLACIER
+	game.advance_to(8374)
+	assert(game.hits==1 and not game.on_gap and not game.flight.finished)
+	game.scenario(4120)
+	game.route=7
+	game.advance_to(4170)
+	game.lane=1
+	game.advance_to(4226)
+	game.jump()
+	game.advance_to(4330)
+	assert(game.flight.complete==1)
+	print("PHRASE PASS")
