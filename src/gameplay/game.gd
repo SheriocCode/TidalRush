@@ -26,6 +26,9 @@ var items=[]
 var cursor=0
 var frame=0
 var tick=0.0
+var burst_time=0.0
+var burst_word=""
+var burst_title=""
 
 # Run and practice selection
 var updates=preload("res://src/services/updates.gd").new()
@@ -245,6 +248,7 @@ func persist():
 	save.save("user://record.cfg")
 
 func start():
+	burst_time=0
 	trails.reset()
 	camera_lift=0.0
 	camera_lead=Vector3.ZERO
@@ -536,6 +540,7 @@ func release(id,cancel=false):
 	if charge_id==id:
 		charge_id=-9
 		if state==State.RUNNING and not cancel and not ride.vault(self) and air<=0:
+			if charge_level()==3: impact("バッ!","MAX JUMP")
 			jump(clampf((charge-.1)/.5,0,1))
 		charge=0
 	if ride.touch_trick.has(id):
@@ -775,7 +780,17 @@ func route_hint():
 	return ""
 
 
+func impact(word,title):
+	burst_word=word
+	burst_title=title
+	burst_time=.48
+
 func popup(t):
+	match t:
+		"PERFECT EXIT": impact("ギュン!",t)
+		"RAIL LAUNCH": impact("ビュン!",t)
+		"IMPACT": impact("ガン!",t)
+		"SMASH!","BREAK!": impact("ドン!",t)
 	cue=t
 	flash=.74
 
@@ -939,6 +954,9 @@ func update_view(dt):
 	if not calm: cam.position.y-=pace*.32
 	var preview=5.0 if calm else 6.5+pace*2.0
 	var look=eye+camera_lead*preview+tangent*(14.0-preview)+Vector3.UP*(pitch-angle*.55)-right*(side*.27+ride.camera_shift*.28)
+	if burst_time>.31 and not calm:
+		var t=.48-burst_time
+		cam.position+=right*sin(t*112.0)*.15*(1.0-t/.17)
 	cam.look_at(look)
 	var bank_goal=clampf(drift*.059+ride.slide_v*.00065,-.075,.075)
 	camera_bank=lerpf(camera_bank,bank_goal,1-exp(-dt*11))
@@ -972,5 +990,7 @@ func _process(dt):
 		if frame%3==0: hud.queue_redraw()
 		return
 	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air)
-	update_view(dt)
+	# Hold just the rendered scene for the contact frame. Physics and input stay live.
+	if calm or burst_time<=.446 or burst_title!="IMPACT": update_view(dt)
+	burst_time=maxf(0,burst_time-dt)
 	hud.queue_redraw()

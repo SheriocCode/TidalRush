@@ -1,10 +1,10 @@
 extends Node2D
 var g
 var font=SystemFont.new()
-var navy=Color("0b1133")
-var lemon=Color("ffdf21")
+var navy=Color("080916")
+var lemon=Color("fff000")
 var mint=Color("29ffda")
-var pink=Color("ff345d")
+var pink=Color("ff4089")
 var w=1280.0
 var h=720.0
 
@@ -70,8 +70,8 @@ func controls():
 			draw_circle(p+Vector2.from_angle(mark)*101,7,lemon)
 	draw_circle(knob,43,Color("07142ac9"))
 	draw_circle(knob,40,line)
-	draw_circle(knob,34,mint if active else Color("17213c"))
-	draw_line(knob-Vector2(12,0),knob+Vector2(12,0),navy if active else Color.WHITE,4,true)
+	draw_circle(knob,34,mint if active else Color("fff4d9"))
+	draw_line(knob-Vector2(12,0),knob+Vector2(12,0),navy,4,true)
 	var b=buttons()
 	var j=b[2]
 	var air=g.air>0
@@ -113,20 +113,22 @@ func controls():
 	var release_now=r.braking and absf(r.distance)<=r.perfect_radius(g) and r.torque>=.29 and r.loaded>=.22
 	var by=brake.y-37+(5 if down else 0)
 	if release_now: slab(brake.x-99,by-6,187,94,lemon)
-	slab(brake.x-93,by+5,175,83,navy)
-	slab(brake.x-93,by,175,80,mint if down else Color("0b1436eb"))
+	slab(brake.x-98,by-5,185,95,navy)
+	slab(brake.x-93,by,175,80,lemon if down else mint)
 	slab(brake.x-94,by,5,80,pink if down else mint)
 	if down and r.braking: slab(brake.x-86,by+72,161*clampf(r.torque,0,1),5,navy)
-	label(brake.x,by+36,"松手!" if release_now else "↑ FLIP" if linked else "DRIFT",29,navy if down else Color.WHITE,true)
-	label(brake.x,by+62,"完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy if down else mint,true)
+	label(brake.x,by+36,"松手!" if release_now else "↑ FLIP" if linked else "DRIFT",29,navy,true)
+	label(brake.x,by+62,"完美出弯" if release_now else "横划滚转" if linked else "上滑起跳" if down else "刹车漂移",16,navy,true)
 	var z=b[4]
 	var ready=g.power>=35 or air
 	draw_circle(z+Vector2(1,4),59,navy)
 	draw_circle(z,59,navy)
+	draw_circle(z,49,pink if ready else Color("c4cee0"))
 	draw_arc(z,54,-PI*.5,TAU*g.power/100-PI*.5,52,mint if ready else Color("9dacbc"),6,true)
-	label(z.x,z.y+5,"SLAM" if air else "BOOST",20,Color.WHITE if ready else Color("a4b2c6"),true)
-	label(z.x,z.y+25,"砸地" if air else str(int(g.power))+"%",15,mint,true)
-	draw_circle(b[5],31,Color("091532c9"))
+	label(z.x,z.y+5,"SLAM" if air else "BOOST",21,navy,true)
+	label(z.x,z.y+25,"砸地" if air else str(int(g.power))+"%",16,navy,true)
+	draw_circle(b[5],34,navy)
+	draw_circle(b[5],29,Color.WHITE,false,3,true)
 	for i in [-1,1]: draw_line(b[5]+Vector2(i*6,-10),b[5]+Vector2(i*6,10),Color.WHITE,6,true)
 
 func drift_marker(v):
@@ -203,11 +205,17 @@ func meter():
 func streaks():
 	if g.calm: return
 	var r=g.ride
-	if g.boost>0 or g.stun>0:
-		for i in 27:
-			var d=Vector2(cos(i*2.4)*w,sin(i*2.4)*h)
-			var start=Vector2(w,h)*.5+d*(.38+fmod(i*.83+g.tick*1.32,.24))
-			draw_line(start,start+d*.16,Color("bfffffa1") if g.boost>0 else pink,1+i%3,true)
+	if g.boost>0 or g.stun>0 or g.burst_time>.15:
+		var center=Vector2(w*.5,h*.42)
+		for i in (18 if g.eco else 36):
+			var v=Vector2.from_angle(i*2.39996)
+			var extent=minf(w*.5/maxf(.001,absf(v.x)),(h-center.y if v.y>0 else center.y)/maxf(.001,absf(v.y)))
+			var root=center+v*(extent+5)
+			var offset=v.orthogonal()*(3+i%6)
+			var tip=center+v*extent*(.63+fmod(i*.73+g.tick*1.86,.34))
+			draw_colored_polygon(PackedVector2Array([root-offset,tip,root+offset]),navy)
+			if i%3==0:
+				draw_colored_polygon(PackedVector2Array([root-offset*.65,tip.lerp(root,.19),root+offset*.65]),Color.WHITE)
 	if g.landing>0 or absf(g.drift)>.25 or g.grind or g.wall or g.boost>0:
 		for i in [-1,1]:
 			var anchor=g.train.to_global(Vector3(i*.96,.32,2.85))
@@ -218,15 +226,42 @@ func streaks():
 				var col=mint if g.boost>0 or g.grind and g.sweet else (Color.WHITE if k%3==0 else Color("ffbc36"))
 				draw_line(p+v*t,p+v*(t+.13),col,4*(1-t)+.4,true)
 
+func burst():
+	if g.burst_time<=0 or g.calm: return
+	var age=.48-g.burst_time
+	var size=minf(1.0,g.burst_time*12.0)*(1.0+.19*sin(age*33.0)*exp(-age*12.0))
+	var origin=Vector2(w*.73,h*.398)
+	if age<.066:
+		for i in 4:
+			var x=(w if i%2 else 0.0)
+			var y=(h if i>=2 else 0.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(x,y),Vector2(x,lerpf(y,h*.5,.77)),Vector2(lerpf(x,w*.5,.72),y)]),Color("fffbea"))
+	var points=PackedVector2Array()
+	for i in 26:
+		var v=Vector2.from_angle(TAU*i/26-.24)
+		var length=(1.2 if i%4==0 else 1.0) if i%2==0 else .68
+		points.append(origin+Vector2(v.x*124,v.y*65-v.x*19)*length*size)
+	draw_colored_polygon(points,lemon if g.burst_title!="IMPACT" else pink)
+	points.append(points[0])
+	draw_polyline(points,navy,6,true)
+	if size<.5: return
+	label(origin.x,origin.y+12,g.burst_word,roundi(38*size),navy,true,2)
+	slab(origin.x-86,origin.y+32,165,32,navy)
+	label(origin.x,origin.y+55,g.burst_title,18,Color.WHITE,true)
+
 func race_hud():
 	var x=w*.5
 	var r=g.ride
 	streaks()
 	landing_guide()
+	burst()
 	controls()
 	var speed=int(g.speed*3.6)
+	slab(36,33,219,85,lemon)
 	slab(32,27,219,85,navy)
-	slab(32,27,9,76,pink)
+	for row in 3:
+		for col in 5-row:
+			draw_circle(Vector2(246-9*col,35+row*9),3-row*.6,lemon)
 	label(55,89,"%03d"%speed,62,Color.WHITE,false,9)
 	label(191,85,"KM/H",18,lemon,false,5)
 	slab(52,103,191,5,navy)
@@ -238,23 +273,30 @@ func race_hud():
 	var start=g.STAGES[g.practice]
 	var prog=clampf((g.s-start)/(end-start),0,1)
 	var a=x-166
-	slab(a,46,332,6,Color("182040b0"))
+	slab(a-4,43,340,12,navy)
+	slab(a,46,332,6,Color.WHITE)
 	slab(a,46,maxf(1,332*prog),6,mint)
 	for d in [320,680,1120,1400,1920]:
 		if d<start or d>end: continue
 		var center=Vector2(a+6+(d-start)*332.0/(end-start),49)
-		draw_circle(center,6,navy)
-		draw_circle(center,4,lemon if g.s>=d else Color.WHITE)
+		for radius in [12,7]:
+			var v=Vector2(radius,0)
+			var u=v.orthogonal()
+			draw_colored_polygon(PackedVector2Array([center+u,center+v,center-u,center-v]),navy if radius==12 else lemon if g.s>=d else Color.WHITE)
 	label(x,81,"%04d   /   %d M"%[int(g.s),end],17,Color.WHITE,true,5)
 	var right=w-255
+	var age=1.18-g.trick_time
+	var bounce=0.0 if g.calm or g.trick_time<=0 else sin(age*30)*exp(-age*9)
+	slab(right-115,35,226,68,lemon)
 	slab(right-119,29,226,68,navy)
 	slab(right+103,29,8,68,mint)
-	label(right,82,"%07d"%g.score,46,Color.WHITE,true,8)
+	label(right,82-bounce*6,"%07d"%g.score,roundi(46+6*bounce),Color.WHITE,true,8)
 	if g.chain>0:
-		label(right,123,"%02d   COMBO"%g.chain,26,lemon,true,6)
+		slab(right-93,94,179,43,navy)
+		label(right,125-bounce*5,"%02d   COMBO"%g.chain,roundi(26+7*bounce),lemon,true,6)
 		slab(right-83,135,160,5,navy)
 		slab(right-83,135,maxf(1,160*g.combo_time/2.5),5,mint)
-	if g.trick_time>0:
+	if g.trick_time>0 and (g.burst_time<=0 or g.calm):
 		label(right,186,g.last_trick,16 if g.last_trick.length()>16 else 22,Color.WHITE,true,6)
 		label(right,215,"LINK  %d   +%d"%[g.trick_count,g.last_points],19,mint,true,5)
 	meter()

@@ -24,7 +24,7 @@ func train():
 	# Octagonal body, slanted glazing and inset end plates.
 	box(0,.51,0,2.48,.33,6.75,INK)
 	shell(.43,.66,1.25,1.48,3.29,3.58,.21,"293050",INK)
-	shell(.66,1.39,1.48,1.52,3.58,3.72,.21,"f33a42","b51c46")
+	shell(.66,1.39,1.48,1.52,3.58,3.72,.21,"ff1722","b51c46")
 	shell(1.39,1.55,1.52,1.52,3.72,3.72,.21,ICE,GOLD)
 	shell(1.55,2.71,1.52,1.46,3.72,3.49,.21,INK,"293a67")
 	shell(2.71,2.83,1.46,1.43,3.49,3.44,.21,"ff6052","dc2142")
@@ -47,7 +47,7 @@ func train():
 			box(i*1.29,.41,j*2.23,.12,.09,.72,"657087")
 		for j in 5:
 			var z=-2.52+j*1.26
-			face(Vector3(i*1.525,1.7,z-.528),Vector3(i*1.525,1.7,z+.528),Vector3(i*1.476,2.58,z+.528),Vector3(i*1.476,2.58,z-.528),"276497")
+			face(Vector3(i*1.525,1.7,z-.528),Vector3(i*1.525,1.7,z+.528),Vector3(i*1.476,2.58,z+.528),Vector3(i*1.476,2.58,z-.528),"015a72")
 			face(Vector3(i*1.52,2.18,z-.525),Vector3(i*1.52,2.36,z+.525),Vector3(i*1.49,2.58,z+.525),Vector3(i*1.49,2.58,z-.525),"83e6f2")
 			if j==0 or j==4:
 				box(i*1.545,1.51,z,.035,1.85,.045,INK)
@@ -56,9 +56,9 @@ func train():
 		box(i*1.565,2.31,3.12,.18,.38,.18,INK)
 		for sign_z in [-1,1]:
 			# Windshield planes are parallel to the sloping cab face.
-			face(Vector3(i*.052,1.69,sign_z*3.71),Vector3(i*1.2,1.69,sign_z*3.71),Vector3(i*1.15,2.46,sign_z*3.56),Vector3(i*.052,2.46,sign_z*3.56),"255481")
-			face(Vector3(i*.052,2.08,sign_z*3.65),Vector3(i*1.15,2.28,sign_z*3.61),Vector3(i*1.15,2.46,sign_z*3.58),Vector3(i*.052,2.46,sign_z*3.58),"67b5db")
-			face(Vector3(i*.22,1.7,sign_z*3.735),Vector3(i*.47,1.7,sign_z*3.735),Vector3(i*.98,2.46,sign_z*3.594),Vector3(i*.73,2.46,sign_z*3.594),"88dced")
+			face(Vector3(i*.052,1.69,sign_z*3.71),Vector3(i*1.2,1.69,sign_z*3.71),Vector3(i*1.15,2.46,sign_z*3.56),Vector3(i*.052,2.46,sign_z*3.56),"016278")
+			face(Vector3(i*.052,2.08,sign_z*3.65),Vector3(i*1.15,2.28,sign_z*3.61),Vector3(i*1.15,2.46,sign_z*3.58),Vector3(i*.052,2.46,sign_z*3.58),"37f6ea")
+			face(Vector3(i*.22,1.7,sign_z*3.735),Vector3(i*.47,1.7,sign_z*3.735),Vector3(i*.98,2.46,sign_z*3.594),Vector3(i*.73,2.46,sign_z*3.594),"8afff9")
 			box(i*.63,1.75,sign_z*3.755,.76,.034,.045,INK,-i*.14)
 			box(i*.91,1.06,sign_z*3.68,.72,.42,.18,INK)
 			box(i*.93,1.06,sign_z*3.79,.54,.26,.06,"ff6754" if sign_z>0 else GOLD)
@@ -92,34 +92,4 @@ func train():
 		box(i*.52,3.12,2.68,.75,.08,.13,ICE)
 	box(0,3.13,2.68,.52,.09,.52,INK)
 	box(0,3.19,2.68,.32,.045,.32,GOLD)
-	var model=finish()
-	model.add_child(ink_shell())
-	return model
-
-# One closed silhouette around the cab. Draw only the interior-facing sides
-# of the expanded shell, leaving glazing, doors and lamps untouched.
-func ink_shell():
-	var rings=[]
-	for spec in [[.36,1.31,3.36],[.64,1.54,3.65],[1.54,1.58,3.78],[2.8,1.51,3.53],[3.115,1.27,3.30]]:
-		var y=spec[0]
-		var x=spec[1]
-		var z=spec[2]
-		var row=[]
-		for point in [Vector2(x-.21,z),Vector2(x,z-.21),Vector2(x,-z+.21),Vector2(x-.21,-z),Vector2(-x+.21,-z),Vector2(-x,-z+.21),Vector2(-x,z-.21),Vector2(-x+.21,z)]:
-			row.append(Vector3(point.x,y,point.y))
-		rings.append(row)
-	for i in 8:
-		var j=(i+1)%8
-		for k in 4:
-			face(rings[k][i],rings[k][j],rings[k+1][j],rings[k+1][i],"090e2c")
-		for k in [0,4]:
-			var a=rings[k][i]
-			var b=rings[k][j]
-			st.set_color(Color("090e2c"))
-			st.add_vertex(Vector3(0,a.y,0))
-			st.add_vertex(a if k==4 else b)
-			st.add_vertex(b if k==4 else a)
-	var ink=finish()
-	ink.material_override=mat.duplicate()
-	ink.material_override.cull_mode=BaseMaterial3D.CULL_BACK
-	return ink
+	return finish()

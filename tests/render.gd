@@ -8,9 +8,21 @@ func run():
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.set_process(false)
-	for d in [-1,25,1150]:
+	for d in [-1,25,83,1150]:
 		if d>=0:
 			game.scenario(d)
+			game.calm=false
+			if d==83:
+				game.speed=55
+				game.boost=1
+				game.drift=-.55
+				game.chain=6
+				game.reward("PERFECT EXIT",640)
+				game.burst_time=.38
+				game.trick_time=1.11
+			if d==1150:
+				game.press(2,7)
+				game.advance_charge(.6)
 			game.hud.queue_redraw()
 			game.update_view(1)
 		for i in 4: await RenderingServer.frame_post_draw

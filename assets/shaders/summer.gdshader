@@ -19,8 +19,8 @@ void sky() {
 	vec3 ray=EYEDIR;
 	float y=ray.y;
 	float a=atan(ray.x,-ray.z);
-	vec3 col=mix(vec3(.53,.94,1.),vec3(.025,.48,1.),smoothstep(.0,.36,y));
-	col=mix(col,vec3(.035,.19,.78),smoothstep(.35,.9,y));
+	vec3 col=mix(vec3(.06,.64,1.),vec3(.015,.38,1.),step(.19,y));
+	col=mix(col,vec3(.035,.19,.78),step(.47,y));
 	float sun=dot(ray,normalize(vec3(-.46,.31,-1.)));
 	if(sun>.973) {col+=vec3(.13,.08,.0);}
 	if(sun>.993) {col=vec3(1.,.96,.56);}
@@ -29,13 +29,13 @@ void sky() {
 		float u=a*1.90985932+.33;
 		float k=floor(u);
 		float variation=cos(k*2.61799388);
-		vec2 p=vec2((fract(u)-.5)*.63,(y-.046-.023*variation)/(.95+.45*variation));
+		vec2 p=vec2((fract(u)-.5)*.72,(y-.042-.018*variation)/(.73+.31*variation));
 		float cloud=cumulus(p);
 		if(cloud<.00042) {
-			col=vec3(.27,.57,.97);
+			col=vec3(.055,.21,.54);
 			if(cloud<0.) {
-				col=vec3(.68,.87,1.);
-				if(cumulus(p+vec2(-.028,.042))>0. || p.y>.119+.16*p.x) {col=vec3(1.,.998,.93);}
+				col=vec3(.51,.74,1.);
+				if(cumulus(p+vec2(-.048,.064))>0. || p.y>.065+.16*p.x) {col=vec3(1.,.998,.93);}
 				if(p.y<.023-.07*p.x) {col=vec3(.52,.77,1.);}
 			}
 		}
