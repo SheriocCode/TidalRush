@@ -45,6 +45,7 @@ func batch(petal,origins):
 	var instances=MultiMesh.new()
 	instances.transform_format=MultiMesh.TRANSFORM_3D
 	instances.use_custom_data=true
+	instances.use_colors=true
 	instances.mesh=shape(petal)
 	instances.instance_count=origins.size()
 	for i in origins.size():
@@ -52,6 +53,7 @@ func batch(petal,origins):
 		var orientation=Basis(Vector3.UP,data.x/Track.R)
 		var pos=Track.point(data.x,0,data.y,data.z)
 		instances.set_instance_transform(i,Transform3D(orientation,pos))
+		instances.set_instance_color(i,Color.WHITE)
 		instances.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),1.0 if petal else 0.0,1.0))
 	var visual=MultiMeshInstance3D.new()
 	visual.multimesh=instances

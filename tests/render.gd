@@ -186,17 +186,20 @@ func run():
 		if i==1: assert(crop.get_data()!=prior)
 		prior=crop.get_data()
 		var path=OS.get_environment("RUSH_FRAMES")
-		if path!="": assert(view.save_png(path.path_join("express-%d.png"%i))==OK)
-		view.resize(560,315,Image.INTERPOLATE_BILINEAR)
-		print("VIEW_",7000+i,"=",Marshalls.raw_to_base64(view.save_jpg_to_buffer(.87)))
+		if path!="":
+			var err=view.save_png(path.path_join("express-%d.png"%i))
+			assert(err==OK)
 	for node in [h.rotors,h.hoists]:
 		var center=node.multimesh.get_instance_transform(0)
 		game.cam.position=center*Vector3(-19,2,70)
 		game.cam.look_at(center.origin-Vector3.UP*(5 if node==h.hoists else 0))
 		for frame in 2: await RenderingServer.frame_post_draw
 		var detail=root.get_texture().get_image()
-		detail.resize(560,315,Image.INTERPOLATE_BILINEAR)
-		print("VIEW_",7002 if node==h.rotors else 7003,"=",Marshalls.raw_to_base64(detail.save_jpg_to_buffer(.87)))
+		var path=OS.get_environment("RUSH_FRAMES")
+		var name="wind-farm.png" if node==h.rotors else "cargo.png"
+		if path!="":
+			var err=detail.save_png(path.path_join(name))
+			assert(err==OK)
 	# Release the scene while the dummy audio driver can still drain its mix queue.
 	game.queue_free()
 	await process_frame
