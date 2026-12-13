@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.30') { $notes = "山海过渡、赤枫砸印、雨林弹射、雪岭蓄速、旧都三响与双塔光轨。 $notes" }
     if ($version -eq '1.29') { $notes = "温泉重回主线，新增山隧、丛林、雪岭、旧都与新城，环线延长至 10.368 公里。 $notes" }
     if ($version -eq '1.28') { $notes = "更新主菜单、八段练习、驾驶仪表和结算界面。 $notes" }
     if ($version -eq '1.27') { $notes = "新增车顶蓄力灯、轨面火花、漂移拖尾与沿线鸟群互动。 $notes" }

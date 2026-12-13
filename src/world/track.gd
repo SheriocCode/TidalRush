@@ -10,7 +10,7 @@ const BRANCH_BASE=300
 const WORLD_BASE=320
 const GROUP_SIZE=4
 const FAR_PLANE=2050.0
-const CACHE_VERSION="alpine-1.29"
+const CACHE_VERSION="arcade-1.30"
 
 static func detail_ahead(eco):
 	return 288 if eco else 384
@@ -93,7 +93,13 @@ static func road(s):
 	var d=fposmod(s,LENGTH)
 	if d>=5184:
 		var u=PI*(d-5184)
-		var curve=19*sin(u/216)+9*sin(u/144)+4*sin(u/96)
+		# Damp the short bends in the bore and along the clock boulevard.
+		# Keep the turns at their authored drift cues and open up the downhill.
+		var bore=smoothstep(5780,6000,d)-smoothstep(6240,6440,d)
+		var plaza=smoothstep(8800,9024,d)-smoothstep(9200,9410,d)
+		var descent=smoothstep(7580,7890,d)-smoothstep(8160,8410,d)
+		var curve=(19+5*descent)*sin(u/216)+(9-6*bore)*sin(u/144)+4*sin(u/96)
+		curve*=1-.42*bore-.68*plaza
 		# Match the entry and loop seam tangents of the original coast.
 		if d<5248: return curve+.21*(d-5184)*(1-smoothstep(5184,5248,d))
 		if d>LENGTH-64: return curve-.02*(d-LENGTH)*smoothstep(LENGTH-64,LENGTH,d)
@@ -116,6 +122,10 @@ static func ring(d,x,h):
 static func offset(d,k):
 	if k==0: return Vector2.ZERO
 	var f=clampf((d-START[k])/float(STOP[k]-START[k]),0,1)
+	if k==Layout.SKYLINE:
+		var edge=minf(d-START[k],STOP[k]-d)
+		var rise=smoothstep(0,96,edge)
+		return Vector2(10.6*sin(TAU*f),rise*(18+2.2*sin(TAU*f)))
 	if k==Layout.WINDWAY:
 		var edge=minf(d-START[k],STOP[k]-d)
 		var rise=smoothstep(12,132,edge)
@@ -142,7 +152,7 @@ static func merge_lane(k):
 	return 1 if k==4 else -Layout.ENTRY[k]
 
 static func multiplier(k):
-	return 3 if k==Layout.AURORA else 2 if k in [2,3,Layout.WINDWAY] else 1
+	return 3 if k==Layout.AURORA else 2 if k in [2,3,Layout.WINDWAY,Layout.SKYLINE] else 1
 
 static func point(d,k,x=0.0,y=0.0):
 	var p=offset(d,k)

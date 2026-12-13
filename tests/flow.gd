@@ -704,4 +704,41 @@ func check_highlands():
 	assert(game.snow_hits==3 and game.boost>0)
 	for d in range(5184,game.END):
 		assert(game.Track.point(d,0).distance_to(game.Track.point(d+1,0))<1.45)
+	game.scenario(5760)
+	game.jump()
+	game.action(4,42)
+	game.advance_to(5772)
+	assert(game.district.stamp and game.boost>0)
+	game.scenario(6540,-1)
+	game.wall=true
+	game.wall_time=.35
+	game.wall_bonus=.3
+	game.height=3.4
+	game.jump()
+	assert(game.district.vines==1 and game.vy>23)
+	game.scenario(7980,1)
+	game.district.ice=1
+	game.advance_to(7993)
+	assert(game.speed>60 and game.district.ice==0)
+	game.scenario(8976)
+	for d in game.Track.Layout.BELLS:
+		game.advance_to(d)
+		game.press(3,88)
+		game.release(88)
+		game.press(3,88)
+		game.release(88)
+	assert(game.district.bells==3 and game.boost>0)
+	game.scenario(9480,1)
+	game.advance_to(9552)
+	assert(game.route==game.Track.Layout.SKYLINE)
+	for gate in game.Track.Layout.NEON:
+		game.lane=gate[1]
+		game.advance_to(gate[0]+1)
+	assert(game.district.neon==3)
+	game.advance_to(10008)
+	assert(game.route==0)
+	game.scenario(9480,-1)
+	game.advance_to(9560)
+	assert(game.route==0 and game.district.neon==0)
+	print("DISTRICT PASS")
 	print("HIGHLANDS PASS")

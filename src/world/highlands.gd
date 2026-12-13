@@ -44,6 +44,8 @@ static func city(m,detail,d,n,night):
 	for side in [-1,1]:
 		var x=side*(23+abs(index*7+side)%10)
 		var h=14+abs(index*17+side*9)%(50 if night else 18)
+		if d>=9480 and d<=10060: x+=side*9
+		h=maxi(8,roundi(h*smoothstep(8240,8580,d)*(1-.74*smoothstep(10060,10368,d))))
 		var neon=["24efeb","ff4487","ffd440"][index%3]
 		if absf(d-8850)<42 and side<0: continue
 		if absf(d-9698)<52: continue
@@ -95,14 +97,54 @@ static func twin_towers(m,d):
 	m.box(0,38,-d+4.6,48,2,.4,"3bead4")
 	for j in range(-4,5): m.box(j*5,38,-d+5,.55,6,.5,ICE,.45 if j%2 else -.45)
 
+# Overlap the two silhouettes over several seconds, alternating sides.
+static func floor_color(d):
+	var col=Color("ba7851").lerp(Color("405176"),smoothstep(5660,6020,d))
+	col=col.lerp(Color("298d50"),smoothstep(6150,6440,d))
+	col=col.lerp(Color("8fbeac"),smoothstep(6980,7270,d))
+	col=col.lerp(Color("e8f7ff"),smoothstep(7230,7520,d))
+	col=col.lerp(Color("bdb8b3"),smoothstep(8050,8400,d))
+	col=col.lerp(Color("867980"),smoothstep(8340,8620,d))
+	return col.lerp(Color("455484"),smoothstep(9120,9610,d))
+
+static func landmarks(m,d,n):
+	var z=-d
+	if d>=T.Layout.STAMP[0] and d<T.Layout.STAMP[1]:
+		m.box(0,.135,z,11.5,.04,4,"db2839")
+		for side in [-1,1]:
+			m.box(side*5.5,.18,z,.28,.04,4,GOLD)
+			if n%2==0: m.box(side*1.35,.19,z,2.2,.05,1.1,ICE)
+	if d>=6450 and d<7240 and n%2==0:
+		var run=T.section(d)
+		if not run.is_empty():
+			var x=run[2]
+			m.box(x*6.25,5.7,z,.42,3.4,.54,"146947")
+			m.box(x*6.25,7.6,z,.65,.65,.7,"cbff5c")
+			m.box(x*8,10,z,.3,6,.42,"44b550",-.55*x)
+	if d>=8900 and d<9230:
+		for bell in T.Layout.BELLS:
+			if absf(d-bell)>T.Layout.BELL_RADIUS: continue
+			m.box(0,.14,z,11.64,.04,4,"ffb321")
+			if d!=bell+2: continue
+			for side in [-1,1]:
+				m.box(side*8.5,6,-bell,1,16,1,INK)
+				m.box(side*8.5,7,-bell,1.15,9,1.08,"e74a30")
+				for j in 3: m.box(side*8.5,10-j,-bell,2.3+j*.6,1.05,2.3+j*.6,GOLD)
+			m.box(0,14,-bell,21,1,2,INK)
+			m.box(0,13.4,-bell,19,.37,1.8,GOLD)
+
 static func build(m,detail,d,n):
 	var snow=d>=7296 and d<8448
 	var forest=d>=6336 and d<7296
-	var urban=d>=8448
+	var urban=d>=8280
 	var tunnel=d>=5952 and d<6336
 	var z=-d
-	var ground="64698d" if urban else "e8f7ff" if snow else "298d50" if forest else "cc7540"
-	m.box(0,-4,z,172,3,4,ground)
+	var width=smoothstep(5040,5340,d)*(1-smoothstep(10048,10368,d))
+	if width>.01: m.box(0,-4-(1-width)*5,z,172*width,3,4,floor_color(d))
+	if d<5184:
+		if n==0: peak(m,55,-9,d,26,23+width*44,"884350","e88b47")
+		return
+	landmarks(m,d,n)
 	if tunnel:
 		m.box(-9,7.5,z,1,16,4,"314266")
 		m.box(-8.32,2.35,z,.24,.52,4,"ffbb36")
@@ -115,18 +157,24 @@ static func build(m,detail,d,n):
 			m.box(0,19,z,34,6,4,"454663")
 			m.box(0,16.65,z,19,1,4.3,GOLD)
 	if urban:
-		city(m,detail,d,n,d>=9408)
+		var block=int(d/16)
+		var roll=abs(block*37)%101
+		if (d>=8480 or roll<100*smoothstep(8280,8480,d)) and roll>=82*smoothstep(10100,10368,d):
+			city(m,detail,d,n,roll<100*smoothstep(9200,9570,d))
 		if d==8850: clock_tower(m,d)
 		if d==9698: twin_towers(m,d)
-		return
+		if d>=8520: return
 	for side in [-1,1]:
 		if n==0:
-			var high=34+abs(int(d)*7)%47
+			var high=(34+abs(int(d)*7)%47)*(1-.75*smoothstep(8130,8520,d))
 			peak(m,side*62,-5,d,36,high,"6483a9" if snow else "327552" if forest else "884350",ICE if snow else "6bc555" if forest else "e88b47")
 		if not tunnel and n%3==0:
 			var x=side*(23+abs(int(d)*13+side*7)%11)
-			tree(m,x,d,2 if snow else 1 if forest else 0,10+abs(int(d)*5+side)%9)
-			if forest: tree(m,x+side*13,d+6,1,23)
+			var seed=abs(int(d/4)*31+side*19)%101
+			var kind=2 if seed<100*smoothstep(7040,7490,d) else 1 if d>=6260 else 0
+			if d>=8370: x=side*46
+			tree(m,x,d,kind,10+abs(int(d)*5+side)%9)
+			if forest and kind==1: tree(m,x+side*13,d+6,1,23)
 	if snow:
 		for gate in T.Layout.SNOW_GATES:
 			if absf(d-gate[0])>14: continue

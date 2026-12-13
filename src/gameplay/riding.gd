@@ -221,6 +221,7 @@ func release(g,cancel):
 			var caught=gold and counter_ready
 			if gold:
 				perfects+=1
+				g.district.carve(g)
 				exit_hold=.034 if caught else .026
 			if caught: counters+=1
 			var impulse=(15.0 if gold else 7.0)+torque*7.0+(4 if caught else 0)
@@ -611,6 +612,7 @@ func shift(g,dt):
 
 func propulsion(g,dt):
 	var base=34+minf(g.s,3200)*.003
+	if g.route==g.Track.Layout.SKYLINE: base=54
 	if g.route in [5,6,7]: base+=6 if g.route==6 else 4
 	if g.s>=2112 and g.route==0:
 		var slope=(g.Track.elevation(g.s+2)-g.Track.elevation(g.s-2))*.25

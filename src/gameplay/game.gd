@@ -72,6 +72,8 @@ var upcoming=0.0
 var sky_ready=false
 var sky_done=false
 var onsen_done=false
+const Challenges=preload("res://src/gameplay/district_challenges.gd")
+var district=Challenges.new()
 var snow_hits=0
 var spring_key=false
 var sea_done=false
@@ -436,6 +438,7 @@ func action(key,id):
 			if air<=0: jump()
 			else: ride.aerial(self,0)
 		3:
+			if held.is_empty() and s>=9000 and s<=9220: district.chime(self)
 			if held.is_empty() and ride.landing_prompt(self):
 				ride.landing_tap=ride.TOUCHDOWN
 			held[id]=true
@@ -587,6 +590,7 @@ func reset_motion():
 	spring_key=false
 	onsen_done=false
 	snow_hits=0
+	district=Challenges.new()
 	charge_id=-9
 	charge=0
 	joystick=-9
@@ -659,6 +663,7 @@ func jump(force=0.0,vaulting=false,wall_flick=false):
 		ride.buzz(self,19)
 	vy=14.2+force*7.6
 	air=ride.touchdown(self,0)
+	if wall and wall_bonus>0 and not ride.wall_return: district.spring(self)
 	grind=false
 	wire=false
 	wall=false
@@ -903,7 +908,7 @@ func update_air(dt):
 			if s>=1800 and s<=1880:
 				spring_key=true
 				reward("ONSEN KEY",600)
-			else: popup("SMASH")
+			elif not district.pound(self): popup("SMASH")
 		ride.land(self)
 		pounding=false
 		spinning=false
@@ -976,6 +981,11 @@ func junctions(prev):
 			lane=1
 			bridge_taken=true
 			reward("OCEAN EXPRESS",420)
+		elif k==Track.Layout.SKYLINE and route==0 and side>2 and height>1 and not pounding:
+			route=k
+			lane=1
+			district.skyline=true
+			reward("TWIN SPIRES",630)
 		elif k==Track.Layout.WINDWAY and route==0 and ride.wind_pass and side>2 and height>1 and not pounding:
 			route=k
 			lane=1
@@ -1028,7 +1038,13 @@ func junctions(prev):
 				snow_hits+=1
 				boost=maxf(boost,1.25 if snow_hits==3 else .38)
 				reward("SNOW SWEEP" if snow_hits==3 else "SLALOM",900 if snow_hits==3 else 200)
+				if district.ice>0:
+					district.ice-=1
+					speed=62
+					boost=maxf(boost,1.4)
+					reward("ICE BURST",400)
 				ride.buzz(self,24 if snow_hits==3 else 11)
+	if s>=9544: district.cross(self,prev)
 	stars=int(sea_done)+int(sky_done)+int(onsen_done or (rings_hit==3 and bridge_taken))
 
 # Distance scales with pace. The HUD never advertises a locked or unreachable exit.
@@ -1087,6 +1103,9 @@ func interchange_hint():
 	return ""
 
 func route_hint():
+	if s>=5184:
+		var task=district.hint(self)
+		if task!="": return task
 	if route==4: return "温泉星标已收集   /   右轨汇入风车岭"
 	if s>=7908 and s<8152 and not wall and not grind:
 		for gate in Track.Layout.SNOW_GATES:
@@ -1466,7 +1485,7 @@ func update_view(dt):
 			var show=Track.detail_visible(cell*Track.CHUNK_LENGTH,i,eco)
 			if chunks[i].visible!=show: chunks[i].visible=show
 	for k in range(1,Track.START.size()):
-		var enabled=(dropping and k==from_line) or k in [1,5,6,7,Track.Layout.WINDWAY] or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
+		var enabled=(dropping and k==from_line) or k in [1,5,6,7,Track.Layout.WINDWAY,Track.Layout.SKYLINE] or route==k or (sky_ready and k in [2,3]) or (k==4 and spring_key)
 		branches[k].visible=enabled
 	for i in range(cursor,items.size()):
 		var a=items[i]

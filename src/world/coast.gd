@@ -63,12 +63,22 @@ func branch(k):
 			box(j,-.13,z,3.55,.075,4,PALETTE[(idx+j+7)%7] if sky else "4e7096",0,0.25)
 			for i in [-1,1]: box(j+i*.87,.045,z,.19,.16,4,ICE,0,0.5)
 		for i in [-1,1]:
-			if k in [4,Track.Layout.WINDWAY] and (d<Track.START[k]+12 or d>=Track.STOP[k]-12): continue
+			if k in [4,Track.Layout.WINDWAY,Track.Layout.SKYLINE] and (d<Track.START[k]+12 or d>=Track.STOP[k]-12): continue
 			box(middle+i*width,.15,z,.27,.58,4,col)
 			if not narrow and idx%4==0:
 				box(i*5.85,1,z,.2,2,.3,INK)
 				box(i*5.85,2,z,.25,.6,.35,col)
 		if k>=5 and not narrow:
+			if k==Track.Layout.SKYLINE:
+				for gate in Track.Layout.NEON:
+					if absf(d+2-gate[0])>13: continue
+					var x=4*gate[1]
+					box(x,.122,z,3.45,.06,4,"7031a5")
+					for sign_x in [-1,1]:
+						box(x+sign_x*1.52,.19,z,.16,.08,4,"3afff4")
+						if d==gate[0]:
+							box(x+sign_x*1.86,1.6,z,.14,3.2,.21,col)
+							box(x+sign_x*1.86,3.4,z,.22,.6,.28,ICE)
 			if k==6:
 				for side in [-1,1]:
 					box(side*5.44,.05,z,.44,.06,4,PALETTE[int(idx/3)%7])
@@ -269,10 +279,10 @@ func segment(s):
 		var z=-s-n*4-2
 		var covered=Track.Layout.covered(-z)
 		if -z>=2880: district(-z,n)
-		if s>=5184: Highlands.build(world_batch,self,-z,n)
+		if s>=5040: Highlands.build(world_batch,self,-z,n)
 		if 1336<=-z and -z<1352: continue
 		if n%2==0:
-			for k in [1,2,3,4,5,7,Track.Layout.WINDWAY]:
+			for k in [1,2,3,4,5,7,Track.Layout.WINDWAY,Track.Layout.SKYLINE]:
 				var gap=Track.START[k]+z
 				if gap>2 and gap<62 and not (k==4 and -z<1880): fork_mark(world_batch,-z,k,0)
 		if 156<=-z and -z<280:

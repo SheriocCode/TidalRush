@@ -41,7 +41,7 @@ func route_map():
 		for i in 25:
 			var d=lerpf(g.Track.START[k],g.Track.STOP[k],i/24.0)
 			pts.append(origin+Vector2.from_angle(TAU*d/g.END-PI/2)*(60+g.Track.offset(d,k).x*.46))
-		draw_polyline(pts,[mint,mint,lemon,lemon,pink,mint,pink,lemon,Color("9eff43")][k],4,true)
+		draw_polyline(pts,Color(g.Track.Layout.COLOURS[k]),4,true)
 	var player=origin+Vector2.from_angle(TAU*g.s/g.END-PI/2)*(60+g.Track.offset(g.s,g.route).x*.46)
 	draw_circle(player,9,navy)
 	draw_circle(player,6,Color.WHITE)
@@ -358,7 +358,7 @@ func route_cue():
 	var dir=layout.ENTRY[k]
 	var distance=g.Track.START[k]-g.s
 	var aligned=g.side*dir>2
-	var jump=k in [2,3,6,layout.WINDWAY]
+	var jump=k in [2,3,6,layout.WINDWAY,layout.SKYLINE]
 	var action="向左切轨" if dir<0 else "向右切轨"
 	if aligned:
 		action="保持线路"
@@ -371,6 +371,34 @@ func route_cue():
 	label(114,207,layout.TITLES[k],19,tint,false,0)
 	label(113,234,"%s  %d m"%[action,ceili(distance)],17,Color.WHITE,false,0)
 	slab(45,250,221*clampf(distance/clampf(g.speed*2.35,78,145),0,1),4,tint)
+
+func district_hud():
+	var d=g.district
+	var caption=""
+	var tint=mint
+	if g.s>=5620 and g.s<5952:
+		caption="赤枫印   "+("已激活" if d.stamp else "砸地")
+		tint=lemon
+	elif g.s>=6336 and g.s<7296:
+		caption="藤墙弹射   %d / 2"%int((d.vines&1)+(d.vines>>1))
+	elif g.s>=7296 and g.s<8280:
+		caption="冰晶 ×%d    雪旗 %d/3"%[d.ice,g.snow_hits]
+	elif g.s>=8958 and g.s<9320:
+		caption="星钟三响   %d / 3"%d.bells
+		tint=lemon
+		for bell in g.Track.Layout.BELLS:
+			var gap=bell-g.s
+			if gap< -10 or gap>80 or bell<=d.last_bell: continue
+			slab(50,225,176,9,navy)
+			slab(50,225,40,9,lemon)
+			slab(50+2*(gap+10),220,5,19,Color.WHITE)
+			break
+	elif g.route==g.Track.Layout.SKYLINE:
+		caption="双塔充能   %d / 3"%d.neon
+		tint=pink
+	if caption!="":
+		slab(44,180,208,36,navy)
+		label(59,205,caption,19,tint,false,0)
 
 func race_hud():
 	var x=w*.5
@@ -394,6 +422,7 @@ func race_hud():
 	label(52,137,section_name+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
 	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
 	route_cue()
+	if g.s>=5184: district_hud()
 	if g.route==0 and g.Track.Layout.covered(g.s):
 		for i in 3: slab(52+i*43,228,34,9,mint if i<g.tunnel_hits else navy)
 	if g.route==g.Track.Layout.WINDWAY:
@@ -508,7 +537,9 @@ func practice_summary():
 	if g.practice==6: tip="墙面命中 %d   /   换轨连击 %d   /   精准落地 %d"%[g.wall_hits,g.ride.links,g.ride.clean_landings]
 	if g.practice==6 and g.wind_taken: tip="风切空廊   /   风旗 %d OF 3   /   弹射 %d   /   蹬墙接轨 %d"%[g.wind_flags,g.ride.vaults,g.ride.wall_catches]
 	if g.practice==4: tip="温泉星标已收集   /   已回到风车岭" if g.onsen_done else TIPS[4]
-	if g.practice==9: tip="山隧穿线   /   %d OF 3"%g.tunnel_hits
+	if g.practice==9: tip="赤枫印 %s    /    穿隧 %d OF 3"%["已激活" if g.district.stamp else "未触发",g.tunnel_hits]
+	if g.practice==10: tip="藤墙弹射    /    %d OF 2"%((g.district.vines&1)+(g.district.vines>>1))
+	if g.practice==12: tip="敲钟 %d OF 3    /    双塔充能 %d OF 3"%[g.district.bells,g.district.neon]
 	if g.practice==11: tip="雪岭下坡   /   雪旗 %d OF 3"%g.snow_hits
 	if g.practice==5:
 		var e=g.ride.exit_error
@@ -599,7 +630,7 @@ func _draw():
 		g.State.RUNNING: race_hud()
 
 const NAMES=["海风环线","跨海飞跃","虹光空轨","高架特技","温泉秘境","漂移接磨轨","山脊蹬墙","港城三层立交","跨海大桥","赤枫山隧道","翡翠雨林","白羽雪岭","双城夜行"]
-const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨","左轨上高架，特技落地后右跳","右轨上桥，交叉处向右跳回主线","登顶接线，入隧左、右、中","连过两道树墙与跳台","下坡贴地穿过三面雪旗","钟楼过弯，穿双塔回海湾"]
+const TIPS=["","左轨进桥，交叉处跳起向左拨","满能开局，入口前左轨起跳","左磨轨、中蓄力、右跳贴墙","砸地触发橙色机关，再走右轨","入弯压左，出弯反打，青区松手","贴墙上下控高，命中绿区蹬墙接粉轨","左轨上高架，特技落地后右跳","右轨上桥，交叉处向右跳回主线","砸红印冲刺，入隧左、右、中","贴墙命中绿区后点跳跃弹射","完美出弯存冰晶，穿旗释放","轻点漂移敲钟，右跳进双塔"]
 
 func weather_switch():
 	var mode=g.weather.mode
