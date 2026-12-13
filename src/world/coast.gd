@@ -1,5 +1,6 @@
 extends "res://src/visuals/mesh_builder.gd"
 
+const Landmarks=preload("res://src/world/landmarks.gd")
 const PALETTE=["ff5177","ff9b34","fff264","53ffbe","4adfff","8676ff","f67eff"]
 func cable_height(d):
 	var t=fposmod(d-4180,136)/136.0
@@ -22,7 +23,7 @@ func branch(k):
 	wrapping=true
 	bent=true
 	var sky=k in [2,3]
-	var tint="46ffe8" if k in [1,5] else GOLD if k==7 else "ff819b"
+	var tint=Track.Layout.COLOURS[k]
 	for d in range(Track.START[k],Track.STOP[k],4):
 		var z=-d-2
 		var idx=int(d/4.0)
@@ -46,8 +47,8 @@ func branch(k):
 			if k==6:
 				for side in [-1,1]:
 					box(side*5.44,.05,z,.44,.06,4,PALETTE[int(idx/3)%7])
-			if k==5 and d>=3212 and d<3260 and idx%3==0:
-				for wing in [-1,1]: box(4+wing*.45,.22,z,1.26,.1,.36,"ff49ac")
+			if k==5 and d>=3200 and d<3260 and idx%2==0:
+				fork_mark(self,d+2,6,5)
 			if k==7 and d>=4180 and d<=4860:
 				var phase=fposmod(d-4180,136)/136.0
 				var height=cable_height(d+2)
@@ -220,6 +221,17 @@ func district(d,n):
 		for j in [-1,1]: world_batch.box(dir*7.5,3.2+j*.45,z+.21,.36,1.67,.18,"46ffe8" if dir<0 else GOLD,-dir*j*.8)
 		world_batch.box(dir*7.5,1,z,.34,2,.32,INK)
 
+# Two painted chevrons on the actual entry lane. Follow the parent deck on tier 2.
+func fork_mark(batch,d,k,parent_line):
+	var dir=Track.Layout.ENTRY[k]
+	var x=dir*4
+	var tint=Track.Layout.COLOURS[k]
+	for offset in [0,1.65]:
+		for wing in [-1,1]:
+			var v=d+offset
+			batch.face(Track.point(v+.55,parent_line,x,.19),Track.point(v-.28,parent_line,x,.19),Track.point(v-1.18,parent_line,x+wing*1.19,.19),Track.point(v-.35,parent_line,x+wing*1.19,.19),tint)
+	batch.box(dir*5.55,.18,-d,.22,.09,3.3,tint)
+
 func segment(s):
 	world_batch.wrapping=true
 	world_batch.bent=true
@@ -229,6 +241,10 @@ func segment(s):
 		var z=-s-n*4-2
 		if -z>=2880: district(-z,n)
 		if 1336<=-z and -z<1352: continue
+		if n%2==0:
+			for k in [1,2,3,4,5,7]:
+				var gap=Track.START[k]+z
+				if gap>2 and gap<62 and not (k==4 and -z<1880): fork_mark(world_batch,-z,k,0)
 		if 156<=-z and -z<280:
 			world_batch.box(-4,2.48,z,.52,.48,4,"0791c9")
 			world_batch.box(-4,2.75,z,.27,.09,4,ICE)
@@ -356,7 +372,8 @@ func segment(s):
 					world_batch.box(-6.3+col*.6,6.2+row*.6,z,.6,.6,.5,ICE if (col+row)%2 else INK)
 	bent=false
 	world_batch.bent=false
-	if s in [144,1008,1728]:
+	Landmarks.build(world_batch,s)
+	if s==144:
 		var x=Track.road(s)-57
 		world_batch.box(x,-6,-s,47,6,14,"3a689a")
 		world_batch.box(x,-2.85,-s,48,.4,15,ICE)
@@ -375,7 +392,7 @@ func segment(s):
 				world_batch.box(u,v+1.2,-s+1,2.6,.23,2.2,ICE)
 		world_batch.box(x,20,-s,4,4,3,RED,PI/4)
 		world_batch.box(x,20,-s+1.7,2.6,2.6,.6,GOLD,PI/4)
-	if s<2880 and s%240==0 and s not in [480,720,1440]:
+	if s in [0,240,1200,1920,2880,4032]:
 		var x=Track.road(s)-48
 		world_batch.box(x,-6,-s,15,6,12,"6382a1")
 		for j in 6: world_batch.box(x,-2+j*3,-s,5-j*.37,3,5-j*.37,ICE if j%2 else RED)
@@ -383,7 +400,7 @@ func segment(s):
 		world_batch.box(x,16.5,-s,3,2.5,3,GOLD)
 		world_batch.box(x,18,-s,4,.7,4,RED)
 		world_batch.box(x,19,-s,.24,2,.24,INK)
-	if s%96==0:
+	if s%96==0 and s not in [2208,2400,2592,3168,3744,4272,4464,4656,5040]:
 		for j in 2:
 			var x=Track.road(s)-rng.randf_range(30,79)
 			var z=-s-14-j*21
@@ -391,7 +408,7 @@ func segment(s):
 			world_batch.box(x,-7,z,5.4,.64,1.9,RED)
 			world_batch.box(x,-3,z,.14,8,.14,INK)
 			for k in 9: world_batch.box(x-1.65+k*.18,-6.2+k*.73,z,3.3-k*.36,.74,.14,ICE)
-	if s%144==0:
+	if s%144==0 and s not in [1008,1728,2448,4320]:
 		var x=Track.road(s)-102
 		for j in 8:
 			var radius=18-j*1.9

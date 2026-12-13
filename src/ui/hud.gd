@@ -308,6 +308,38 @@ func style_plate(x):
 	if g.ride.switch_stance:
 		label(x,y+86 if level<6 and style.value>=style.STEPS[level+1] else y+61,"SWITCH",16,mint,true,5)
 
+func route_cue():
+	var layout=g.Track.Layout
+	var gate=g.next_thread()
+	if gate>=0:
+		var first=gate-gate%3
+		for i in 3:
+			var x=56+i*55
+			var current=first+i==gate
+			var tint=mint if current else Color("8696ba") if first+i<gate else Color.WHITE
+			slab(x-6,183,49,37,navy)
+			if current: slab(x-3,186,43,31,tint)
+			label(x+18,210,["左","中","右"][layout.THREADS[first+i][1]+1],22,navy if current else tint,true,0)
+		return
+	var k=g.next_exit()
+	if k==0: return
+	var dir=layout.ENTRY[k]
+	var distance=g.Track.START[k]-g.s
+	var aligned=g.side*dir>2
+	var jump=k in [2,3,6]
+	var action="向左切轨" if dir<0 else "向右切轨"
+	if aligned:
+		action="保持线路"
+		if jump: action="准备起跳" if distance>g.speed*.55 else "现在跳！" if g.air<=0 else "保持腾空"
+	var tint=Color(layout.COLOURS[k])
+	slab(44,180,225,71,navy)
+	slab(48,184,55,63,tint)
+	var p=Vector2(75,215)
+	draw_polyline(PackedVector2Array([p+Vector2(-dir*10,-17),p+Vector2(dir*9,0),p+Vector2(-dir*10,17)]),navy,8,true)
+	label(114,207,layout.TITLES[k],19,tint,false,0)
+	label(113,234,"%s  %d m"%[action,ceili(distance)],17,Color.WHITE,false,0)
+	slab(45,250,221*clampf(distance/clampf(g.speed*2.35,78,145),0,1),4,tint)
+
 func race_hud():
 	var x=w*.5
 	var r=g.ride
@@ -325,18 +357,20 @@ func race_hud():
 	label(191,85,"KM/H",18,lemon,false,5)
 	slab(52,103,191,5,navy)
 	slab(52,103,191*minf(1,speed/220.0),5,mint if g.boost>0 else lemon)
-	label(52,137,g.Track.Layout.TITLES[g.route]+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
+	var section_name=g.Track.Layout.district_at(g.s) if g.route==0 else g.Track.Layout.TITLES[g.route]
+	label(52,137,section_name+"   /   "+str(g.stars)+" OF 3",18,Color.WHITE,false,5)
 	if g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
+	route_cue()
 	if g.route==0 and g.Track.Layout.covered(g.s):
-		for i in 3: slab(52+i*43,183,34,11,mint if i<g.tunnel_hits else navy)
+		for i in 3: slab(52+i*43,228,34,9,mint if i<g.tunnel_hits else navy)
 	if g.s>=3000 and g.s<3920 and g.route in [5,6]:
 		if g.route==6 or g.aurora_taken:
 			for i in 3:
 				slab(55+i*52,187,44,12,lemon if i<g.rings_hit else navy)
 			label(52,226,"极光跳环    %d / 3"%g.rings_hit,18,lemon,false,5)
-		elif g.s<3260:
+		elif g.s<3260 and g.next_exit()==0:
 			label(52,201,"极光线已解锁" if g.spins>g.city_spins else "极光线   /   特技落地解锁",18,lemon,false,5)
-	if g.sky_ready and g.s<1400: label(52,201,"虹光线已开启",18,lemon,false,5)
+	if g.sky_ready and g.s<1400 and g.next_exit()==0: label(52,201,"虹光线已开启",18,lemon,false,5)
 	var end=2140 if g.route==4 else g.LIMITS[g.practice]
 	var start=g.STAGES[g.practice]
 	var prog=clampf((g.s-start)/(end-start),0,1)

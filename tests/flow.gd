@@ -256,6 +256,7 @@ func run():
 	print("LANDING PASS")
 	check_style()
 	check_camera()
+	check_signs()
 	print("FLOW PASS")
 	quit()
 
@@ -359,3 +360,39 @@ func check_camera():
 	game.update_view(1)
 	assert(game.chase.surge==0 and game.chase.bend==0 and game.cam.fov<54.1)
 	print("CHASE PASS")
+
+func check_signs():
+	for k in range(1,game.Track.START.size()):
+		var d=game.Track.START[k]
+		game.scenario(d-47,game.Track.Layout.ENTRY[k])
+		if k in [2,3]:
+			assert(game.next_exit()==0)
+			game.sky_ready=true
+		if k==4:
+			assert(game.next_exit()==0)
+			game.spring_key=true
+		if k==6:
+			game.route=5
+			assert(game.next_exit()==0)
+			game.spins=1
+		assert(game.next_exit()==k)
+		game.height=2
+		game.s=d+.1
+		game.junctions(d-.1)
+		assert(game.route==k)
+	game.scenario(1310)
+	game.sky_ready=true
+	game.speed=62
+	assert(game.next_exit()==0)
+	game.scenario(2890)
+	assert(game.next_exit()==0)
+	game.speed=62
+	assert(game.next_exit()==5)
+	for i in game.Track.Layout.THREADS.size():
+		var d=game.Track.Layout.THREADS[i][0]
+		game.scenario(d-10)
+		assert(game.next_thread()==i)
+		game.route=5
+		assert(game.next_thread()==-1)
+		for obstacle in game.Track.HURDLES: assert(absf(obstacle-d)>=70)
+	print("SIGNAGE PASS")

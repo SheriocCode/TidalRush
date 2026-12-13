@@ -953,11 +953,38 @@ func junctions(prev):
 		if not gap_failed: reward("GAP CLEAR",350)
 	stars=int(sea_done)+int(sky_done)+int(route==4 or (rings_hit==3 and bridge_taken))
 
+# Distance scales with pace. The HUD never advertises a locked or unreachable exit.
+func next_exit():
+	if dropping or wall or on_gap: return 0
+	var limit=clampf(speed*2.35,78,145)
+	for k in range(1,Track.START.size()):
+		var d=Track.START[k]
+		if s>=d or d>LIMITS[practice] or d-s>limit: continue
+		if k==6:
+			if route!=5 or spins<=city_spins: continue
+		elif route!=0: continue
+		if k in [2,3] and not sky_ready: continue
+		if k==3 and s<1352: continue
+		if k==4 and not spring_key: continue
+		return k
+	return 0
+
+func next_thread():
+	if route!=0 or dropping: return -1
+	var gates=Track.Layout.THREADS
+	for i in gates.size():
+		var gap=gates[i][0]-s
+		if gap<=0: continue
+		if gap>clampf(speed*1.65,56,98): return -1
+		return i
+	return -1
+
 func interchange_hint():
 	if route==0:
-		for gate in Track.Layout.THREADS:
-			if s>=gate[0]-54 and s<gate[0]:
-				return "穿隧    /    %s轨    %d m"%[["左","中","右"][gate[1]+1],ceili(gate[0]-s)]
+		var target_gate=next_thread()
+		if target_gate>=0:
+			var gate=Track.Layout.THREADS[target_gate]
+			return "穿隧    /    %s轨    %d m"%[["左","中","右"][gate[1]+1],ceili(gate[0]-s)]
 		if s>=2880 and s<3000: return "左轨上港城高架   /   直行进隧道    %d m"%ceili(3000-s)
 		if s>=3980 and s<4056: return "右轨上跨海桥   /   直行走崖岸    %d m"%ceili(4056-s)
 		if Track.crest(s) and air<=0: return "中线起跳接粉轨"
@@ -1022,7 +1049,7 @@ func route_hint():
 		if 5<1336-s and 1336-s<speed*.76-16: return "现在起跳！"
 		return "断轨   /   跳跃    %d m"%int(1336-s)
 	if s>=1756 and s<1880 and not spring_key: return "橙色机关   /   跳起后下滑砸地"
-	if spring_key and s>=1880 and s<1920: return "右轨   /   温泉出口"
+	if spring_key and s>=1800 and s<1920: return "右轨   /   温泉出口"
 	return ""
 
 

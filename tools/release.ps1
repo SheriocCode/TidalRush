@@ -73,6 +73,7 @@ try {
         if ($old.package -ne $package -or [int]$old.code -ge $code) { throw 'Refusing a downgrade or package mismatch' }
     }
     $notes = "Android ARM64 test build · $code · SHA256 $digest"
+    if ($version -eq '1.20') { $notes = "沿途地标、动态分岔指引和穿廊三门预告，调整进出隧道的障碍间距。 $notes" }
     if ($version -eq '1.19') { $notes = "优化追车镜头、空中换向、落地悬挂与高速拖尾。 $notes" }
     if ($version -eq '1.18') { $notes = "新增落地接跳和双层轨预选，优化空中反向切轨与平衡操作。 $notes" }
     if ($version -eq '1.17') { $notes = "新增连招评级、换向与后翻、青粉轨互跳、隧道切轨挑战、分层音乐与动态车灯。 $notes" }

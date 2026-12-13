@@ -1,4 +1,4 @@
-# 潮汐快线 Tidal Rush 1.19
+# 潮汐快线 Tidal Rush 1.20
 
 Godot 4.6.1，Android ARM64 横屏测试版。导入 project.godot 后按 F5。主场景 Main.tscn。计分规则已变，1.4 单独记录最高分，保留旧记录。练习不写入正式成绩。
 
