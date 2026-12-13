@@ -7,6 +7,13 @@ func run():
 	var game=preload("res://tests/fixture.gd").new()
 	var lib=load(game.Track.CACHE)
 	assert(lib.get_item_name(1)==game.Track.CACHE_VERSION)
+	for i in range(0,game.Track.CHUNKS,game.Track.GROUP_SIZE):
+		var mesh=lib.get_item_mesh(game.Track.WORLD_BASE+floori(i/float(game.Track.GROUP_SIZE))+1)
+		assert(mesh!=null and mesh.get_surface_count()==1)
+		# Every permanent batch must cover its entire section, including the far end.
+		var bounds=mesh.get_aabb().grow(.5)
+		for d in [i*game.Track.CHUNK_LENGTH,(i+game.Track.GROUP_SIZE)*game.Track.CHUNK_LENGTH]:
+			assert(bounds.has_point(game.Track.point(d,0,0,-.5)))
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.set_process(false)
@@ -66,10 +73,6 @@ func run():
 		assert(not shot.is_empty())
 		var name={-1:"title",25:"bay",83:"exit",1150:"charge",158:"grind",1126:"under",1181:"right",1194:"spin",1230:"wire",1260:"exit-wall",1201:"low-rail",2176:"ridge",2250:"wall",2304:"sky-turn",2550:"summit"}[d]
 		var path=OS.get_environment("RUSH_FRAMES")
-		if d in [25,2176,2250,2304,2550,1230]:
-			var preview=shot.duplicate()
-			preview.resize(510,287,Image.INTERPOLATE_BILINEAR)
-			print("VIEW_",d,"=",Marshalls.raw_to_base64(preview.save_jpg_to_buffer(.85)))
 		if path!="":
 			var err=shot.save_png(path.path_join(name+".png"))
 			assert(err==OK)
