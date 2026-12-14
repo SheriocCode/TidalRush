@@ -2,6 +2,7 @@
 /.build/
 /dist/
 /releases/
+/zj_user_real_test/
 *.log
 *.keystore
 *.jks
@@ -9,3 +10,14 @@
 *.apk
 *.aab
 export_credentials.cfg
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.pfx
+*.mp4
+*.avi
+*.zip
+.DS_Store
+Thumbs.db

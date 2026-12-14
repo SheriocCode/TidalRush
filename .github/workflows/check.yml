@@ -35,7 +35,7 @@ jobs:
           }
           check "Godot Engine" --import
           check "FINISH TEST OK" -s tests/run_lap.gd --quit-after 4 -- uncached
-          check "BAKE 0" -s tools/bake.gd
+          check "BAKE 0" -s tools/bake.gd --quit-after 4 -- verify-existing
           check "Godot Engine" --quit-after 6
           check "FINISH TEST OK" -s tests/run_lap.gd --quit-after 4
           check "PRACTICE PASS" -s tests/handling.gd --quit-after 4
@@ -71,7 +71,7 @@ jobs:
           path: ${{ runner.temp }}/local/
           if-no-files-found: error
           retention-days: 30
-      - name: Keep private developer atlas
+      - name: Archive developer atlas
         uses: actions/upload-artifact@v4
         with:
           name: TidalRush-Atlas

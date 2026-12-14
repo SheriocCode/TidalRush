@@ -2,6 +2,12 @@ extends SceneTree
 const Track=preload("res://src/world/track.gd")
 
 func _initialize():
+	if OS.get_cmdline_user_args().has("verify-existing"):
+		var previous=load(Track.CACHE) if ResourceLoader.exists(Track.CACHE) else null
+		if not previous is MeshLibrary or 1 not in previous.get_item_list() or previous.get_item_name(1)!=Track.CACHE_VERSION:
+			push_error("Stale bay.res. Run godot --headless -s tools/bake.gd in the repository root.")
+			quit(1)
+			return
 	var c=preload("res://src/world/coast.gd").new()
 	var lib=MeshLibrary.new()
 	for i in range(Track.CHUNKS):

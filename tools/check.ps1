@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-param([string]$Godot = $env:GODOT, [switch]$Android, [switch]$LocalTemplate, [switch]$AtlasOnly)
+param([string]$Godot = $env:GODOT, [switch]$Android, [switch]$LocalTemplate, [switch]$AtlasOnly, [switch]$KeepWork)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $root '.build'
@@ -7,10 +7,6 @@ if (!$Godot) {
     $Godot = Join-Path $build 'Godot_v4.6.1-stable_win64_console.exe'
     if (!(Test-Path -LiteralPath $Godot)) {
         $Godot = 'godot'
-        if ($IsWindows -and (Test-Path -LiteralPath 'E:\develop\Godot_v4.6.1')) {
-            $candidate = Get-ChildItem -LiteralPath 'E:\develop\Godot_v4.6.1' -Filter 'Godot_v4.6.1*win64_console.exe' -File | Select-Object -First 1
-            if ($candidate) { $Godot = $candidate.FullName }
-        }
     }
 }
 $engine = (Get-Command $Godot -CommandType Application | Select-Object -First 1).Source
@@ -26,12 +22,12 @@ $zip = Join-Path $work 'TidalRush-Source.zip'
 $stage = Join-Path $work 'project'
 $archive = [IO.Compression.ZipFile]::Open($zip,'Create')
 try {
-    $files = foreach ($item in 'devtools/.gdignore','devtools/index.html','devtools/Refresh.cmd','src','scenes','assets','tests','tools','docs','README.md','project.godot','export_presets.cfg','.gitignore','.editorconfig','dist/.gdignore','releases/.gdignore') {
+    $files = foreach ($item in 'devtools/.gdignore','devtools/index.html','devtools/Refresh.cmd','src','scenes','assets','tests','tools','docs','README.md','project.godot','export_presets.cfg','.gitignore','.editorconfig','.gitattributes','dist/.gdignore','releases/.gdignore') {
         Get-ChildItem -LiteralPath (Join-Path $root $item) -File -Recurse -Force
     }
     foreach ($f in $files) {
         $name = [IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
-        if ($name -ne 'devtools/Refresh.cmd' -and $name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|gdshaderinc|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|html|editorconfig))$') {
+        if ($name -notin 'devtools/Refresh.cmd','.gitattributes' -and $name -notmatch '(\.(gd|uid|tscn|tres|res|gdshader|gdshaderinc|png|svg|import|md|ps1|cfg|godot|gdignore|gitignore|html|editorconfig))$') {
             throw "Review new file type before packaging $name"
         }
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$f.FullName,$name)
@@ -50,15 +46,18 @@ function Invoke-RushCheck([string]$label,[string[]]$flags,[string]$marker) {
     if ($code -ne 0 -or $errors -or $body -notmatch $marker) { throw "Failed $label in $work" }
 }
 Write-Output $work
+$passed = $false
 Push-Location -LiteralPath $stage
 try {
     Invoke-RushCheck 'import' @('--import') 'Godot Engine'
     if (!$AtlasOnly) { Invoke-RushCheck 'uncached' @('-s','tests/run_lap.gd','--quit-after','4','--','uncached') 'FINISH TEST OK' }
-    Invoke-RushCheck 'bake' @('-s','tools/bake.gd') 'BAKE 0'
+    $bakeArgs = @('-s','tools/bake.gd','--quit-after','4')
+    if (!$AtlasOnly) { $bakeArgs += @('--','verify-existing') }
+    Invoke-RushCheck 'bake' $bakeArgs 'BAKE 0'
     Invoke-RushCheck 'atlas' @('-s','tools/atlas.gd','--quit-after','4') 'ATLAS PASS'
     $atlas = Join-Path $dist 'TidalRush-Atlas.html'
     [IO.File]::Move((Join-Path $stage 'dist/TidalRush-Atlas.html'),$atlas,$true)
-    if ($AtlasOnly) { Write-Output "Atlas ready: $atlas"; return }
+    if ($AtlasOnly) { Write-Output "Atlas ready: $atlas"; $passed = $true; return }
     Invoke-RushCheck 'boot' @('--quit-after','6') 'Godot Engine'
     Invoke-RushCheck 'lap' @('-s','tests/run_lap.gd','--quit-after','4') 'FINISH TEST OK'
     Invoke-RushCheck 'touch' @('-s','tests/handling.gd','--quit-after','4') 'PRACTICE PASS'
@@ -89,6 +88,13 @@ try {
         Copy-Item -LiteralPath $apk -Destination $dist
     }
     Copy-Item -LiteralPath $zip -Destination $dist
+    $passed = $true
     Write-Output "Checks passed. Output in $dist"
-} finally { Pop-Location }
-
+} finally {
+    Pop-Location
+    if ($passed -and !$KeepWork) {
+        Remove-Item -LiteralPath $work -Recurse -Force
+    } else {
+        Write-Output "Check workspace: $work"
+    }
+}
