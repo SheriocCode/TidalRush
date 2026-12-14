@@ -10,8 +10,10 @@ void vertex(){
 void fragment(){
 	vec2 p=ocean.xz;
 	float dist=length(CAMERA_POSITION_WORLD.xz-p);
+	// Suppress unresolved wave bands at grazing angles, keeping the ocean blue.
+	float detail=(1.-smoothstep(75.,210.,dist))*(1.-smoothstep(1.5,6.,length(fwidth(p))));
 	float ripple=0.;
-	if(!economy && dist<265.) ripple=sin(p.y*2.7+sin(p.x*.5+clock)+clock*1.3)+sin(p.y*1.6+p.x*.27-clock);
+	if(!economy && detail>0.) ripple=sin(p.y*2.7+sin(p.x*.5+clock)+clock*1.3)+sin(p.y*1.6+p.x*.27-clock);
 	float swell=sin(p.x*.095+p.y*.19+clock*.45)+.5*sin(p.y*.62+p.x*.14);
 	vec3 sea=mix(vec3(.015,.48,.88),vec3(.025,.82,.88),.55*step(-.55,swell)+.45*step(.69,swell));
 	sea+=vec3(.11,.09,.08)*step(1.49,ripple);
@@ -19,7 +21,6 @@ void fragment(){
 	vec2 sight=normalize(p-CAMERA_POSITION_WORLD.xz+vec2(.001));
 	float glint=dot(sight,normalize(vec2(-.46,-1.)));
 	float path=step(.96,glint+.027*ripple)*step(.58,swell);
-	sea=mix(sea,vec3(.13,.71,.9),smoothstep(65.,260.,dist));
 	sea=mix(sea,vec3(1.,.975,.79),path*step(12.,dist)*(.8-.5*step(170.,dist)));
 	// Narrow broken crests move across the swell, with a turquoise shadow edge.
 	if(!economy && dist<132.){
@@ -38,5 +39,7 @@ void fragment(){
 	night=mix(night,vec3(.37,.91,1.),silver*step(.29,swell));
 	night=mix(night,vec3(.97,.28,.69),step(1.84,ripple)*step(.22,swell));
 	sea+=weather.x*(dusk-sea)+weather.y*(night-sea)+weather.z*(vec3(.04,.14,.17)-sea*.29);
-	ALBEDO=sea;
+	vec3 blue=vec3(.02,.68,.89);
+	blue+=weather.x*(vec3(.27,.30,.56)-blue)+weather.y*(vec3(.03,.17,.46)-blue)+weather.z*(vec3(.04,.14,.17)-blue*.29);
+	ALBEDO=mix(blue,sea,detail);
 }

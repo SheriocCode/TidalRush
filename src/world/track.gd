@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Layout=preload("res://src/world/shio_bay.gd")
+static var atlas
 
 # Arc distances are metres. Cache slots 1..216 hold detail, 301..312 branches, 321..374 permanent scenery.
 const LENGTH=Layout.LENGTH
@@ -25,7 +26,7 @@ const HURDLES=Layout.HURDLES
 const PICKUPS=Layout.PICKUPS
 const DECKS=Layout.DECKS
 static func deck(s):
-	for start in DECKS:
+	for start in (atlas.decks if atlas and atlas.key<0 else DECKS):
 		if s>=start and s<start+108: return start
 	return -1
 
@@ -40,12 +41,12 @@ const CRESTS=Layout.CRESTS
 const CORNERS=Layout.CORNERS
 
 static func section(d,pad=0):
-	for run in RUNS:
+	for run in (atlas.runs if atlas and atlas.key<0 else RUNS):
 		if d>=run[0]-pad and d<run[1]+pad: return run
 	return []
 
 static func pipe_end(s):
-	for run in RUNS:
+	for run in (atlas.runs if atlas and atlas.key<0 else RUNS):
 		if s<run[1]+4: return run[1]
 	return LENGTH
 
@@ -70,6 +71,10 @@ static func gate_height(i):
 	return 3.55 if i%2==0 else 1.65
 
 static func crest(d):
+	if atlas and atlas.key<0:
+		for run in atlas.runs:
+			if d>=run[0]-32 and d<=run[0]-12: return true
+		return false
 	for lip in CRESTS:
 		if d>=lip-16 and d<=lip+4: return true
 	return false
@@ -83,6 +88,7 @@ static func rise(d,center,width,height):
 	return height*c*c
 
 static func elevation(d):
+	if atlas: return atlas.sample(d).y
 	var lift=0.0
 	if d<2112:
 		if d<500: lift=rise(d,242,74,2.6)
@@ -111,6 +117,7 @@ static func terrain(d):
 	return 12*(smoothstep(2112,2200,d)-smoothstep(2240,2400,d))+19*(smoothstep(2416,2520,d)-smoothstep(2600,2760,d))+6*(smoothstep(2760,2800,d)-smoothstep(2800,2848,d))
 
 static func road(s):
+	if atlas: return atlas.sample(s).x
 	var d=fposmod(s,LENGTH)
 	if d>=5184:
 		var u=PI*(d-5184)
@@ -141,6 +148,7 @@ static func ring(d,x,h):
 	return Vector3((R+x)*cos(angle)-R,h,-(R+x)*sin(angle))
 
 static func offset(d,k):
+	if atlas: return atlas.branch(d,k,Layout)
 	if k==0: return Vector2.ZERO
 	var f=clampf((d-START[k])/float(STOP[k]-START[k]),0,1)
 	if k>=Layout.MAPLE:
@@ -189,4 +197,7 @@ static func multiplier(k):
 
 static func point(d,k,x=0.0,y=0.0):
 	var p=offset(d,k)
+	if atlas:
+		var center=atlas.sample(d)+p
+		return Vector3(center.x+x,center.y+y,atlas.origin-d)
 	return ring(d,road(d)+p.x+x,p.y+y+elevation(d))

@@ -32,6 +32,22 @@ func in_pad(p):
 func route_map():
 	var origin=Vector2(142,236)
 	draw_circle(origin,84,Color("101633d9"))
+	if g.Track.atlas:
+		var map=g.Track.atlas
+		for k in [0]+map.lines:
+			var pts=PackedVector2Array()
+			var start=map.origin if k==0 else g.Track.START[k]
+			var end=map.end if k==0 else g.Track.STOP[k]
+			for i in 65:
+				var d=lerpf(start,end,i/64.0)
+				pts.append(origin+map_dot(d,k))
+			draw_polyline(pts,mint if k==0 else Color(g.Track.Layout.COLOURS[k]),3,true)
+		if g.crisis.active:
+			for row in g.crisis.FIELDS[g.practice]:
+				draw_circle(origin+map_dot(row[0],0),4,pink)
+		draw_circle(origin+map_dot(g.s,g.route),7,navy)
+		draw_circle(origin+map_dot(g.s,g.route),5,Color.WHITE)
+		return
 	draw_arc(origin,60,0,TAU,60,Color("8193bd"),5,true)
 	draw_arc(origin,60,-PI/2,-PI/2+TAU*minf(1,g.s/g.END),60,mint,5,true)
 	for k in range(1,g.Track.START.size()):
@@ -47,6 +63,10 @@ func route_map():
 	draw_circle(player,6,Color.WHITE)
 	label(origin.x,origin.y+4,"%d / 3"%g.stars,20,lemon,true)
 	label(origin.x,origin.y+26,"路线",14,Color.WHITE,true)
+
+func map_dot(d,k):
+	var point=g.Track.point(d,k)
+	return Vector2(point.x*.52,62+124*point.z/(g.arrival()-g.departure()))
 
 func controls():
 	var p=g.pad_origin if g.joystick!=-9 else pad()
@@ -198,7 +218,7 @@ func meter():
 	var balancing=g.manual or g.grind
 	var x=w*.5
 	var y=minf(h*.28,222.0)
-	var upcoming=not g.Track.Layout.rest(g.s) and r.target!=0 and r.distance>=0 and g.air<=0 and not g.wall and not r.latched
+	var upcoming=g.crisis.age<0 and not g.Track.Layout.rest(g.s) and r.target!=0 and r.distance>=0 and g.air<=0 and not g.wall and not r.latched
 	if r.braking or balancing:
 		var pos=g.balance if balancing else drift_marker(-r.distance)
 		var center=.31 if balancing else r.perfect_radius(g)/29.0
@@ -382,7 +402,11 @@ func route_cue():
 	slab(48,184,55,63,tint)
 	var p=Vector2(75,215)
 	draw_polyline(PackedVector2Array([p+Vector2(-dir*10,-17),p+Vector2(dir*9,0),p+Vector2(-dir*10,17)]),navy,8,true)
-	label(114,207,layout.TITLES[k],19,tint,false,0)
+	var title=layout.TITLES[k]
+	if g.crisis.stage==8: title="高架抢渡"
+	if g.crisis.stage==11: title="冰川避险"
+	if g.crisis.stage==16: title="楼顶绕行"
+	label(114,207,title,19,tint,false,0)
 	label(113,234,"%s  %d m"%[action,ceili(distance)],17,Color.WHITE,false,0)
 	slab(45,250,221*clampf(distance/clampf(g.speed*2.35,78,145),0,1),4,tint)
 
@@ -458,20 +482,25 @@ func race_hud():
 	label(330,62,car.NAMES[car.model],19,tint_car,true)
 	label(330,86,car.status(),15,Color.WHITE,true)
 	var section_name=g.Track.Layout.district_at(g.s) if g.route==0 else g.Track.Layout.TITLES[g.route]
-	label(52,137,section_name+("   /   "+str(g.stars)+" OF 3" if g.tour==null else ""),18,Color.WHITE,false,5)
+	if g.crisis.active: section_name=g.crisis.TITLES[g.practice]
+	elif g.world_mode() and g.route==0: section_name=g.Rail.NODES[g.practice].name
+	label(52,137,section_name+("   /   "+str(g.stars)+" OF 3" if not g.world_mode() else ""),18,Color.WHITE,false,5)
 	if g.world_mode():
 		var dest=g.Rail.NODES[g.practice]
 		var progress=g.Rail.finale_status(g)
 		var caption="沿线任务完成" if g.Rail.done(g) else dest.job if progress=="" else progress
 		var prefix="灾变 " if g.crisis.active else "直达 " if g.direct else "%d/3  "%(g.tour.leg+1)
+		if g.crisis.active:
+			caption={8:"逆风过桥",9:"熔岩漫顶",11:"冲出雪谷",16:"超越紫电号"}[g.practice]
+			if g.practice==9: caption+="  %.1f s"%maxf(0,g.crisis.FLOOD_TIME-g.crisis.clock)
 		label(52,168,prefix+caption,17,mint,false,5)
 		if g.regional_flash>0:
 			label(330,121,dest.pass+" !",20,Color(dest.color),true,5)
 	elif g.practice>0: label(52,168,"练习   "+NAMES[g.practice],18,mint,false,5)
 	journal()
 	route_cue()
-	if g.s>=5184: district_hud()
-	if g.route==0 and g.Track.Layout.covered(g.s):
+	if g.s>=5184 and g.crisis.stage!=9: district_hud()
+	if not g.world_mode() and g.route==0 and g.Track.Layout.covered(g.s):
 		for i in 3: slab(52+i*43,228,34,9,mint if i<g.tunnel_hits else navy)
 	if g.route==g.Track.Layout.WINDWAY:
 		for i in 3:
@@ -492,7 +521,15 @@ func race_hud():
 	slab(a-4,43,340,12,navy)
 	slab(a,46,332,6,Color.WHITE)
 	slab(a,46,maxf(1,332*prog),6,mint)
-	for d in [320,680,1120,1400,1920,2420,3000,3260,4056,5184,5952,6336,7296,8448,9408]:
+	var markers=[320,680,1120,1400,1920,2420,3000,3260,4056,5184,5952,6336,7296,8448,9408]
+	if g.crisis.active:
+		markers=[]
+		for field in g.crisis.FIELDS[g.practice]: markers.append(field[0])
+	elif g.Track.atlas:
+		markers=[]
+		for k in g.Track.atlas.lines: markers.append(g.Track.START[k])
+		if g.practice==15: markers=g.Track.Layout.BELLS
+	for d in markers:
 		if d<start or d>end: continue
 		var center=Vector2(a+6+(d-start)*332.0/(end-start),49)
 		for radius in [12,7]:
@@ -512,7 +549,8 @@ func race_hud():
 	var marker=Vector2(a+6+332*prog,49)
 	draw_circle(marker,10,navy)
 	draw_circle(marker,7,pink)
-	label(x-15,81,"%04d   /   %d M"%[int(g.s),end],17,Color.WHITE,true,5)
+	var origin=start if g.world_mode() else 0
+	label(x-15,81,"%04d   /   %d M"%[mini(int(g.s),end)-origin,end-origin],17,Color.WHITE,true,5)
 	var right=w-255
 	if g.chain>0 or r.switch_stance: style_plate(right-172)
 	var age=1.18-g.trick_time
@@ -699,7 +737,9 @@ func pause_panel():
 	if g.world_mode():
 		var dest=g.Rail.NODES[g.practice]
 		slab(x-439,357,868,32,navy)
-		label(x,380,dest.pass+"  /  "+dest.effect+"     ·     "+dest.hint,18,Color(dest.color),true)
+		var message=dest.pass+"  /  "+dest.effect+"     ·     "+dest.hint
+		if g.crisis.active: message=g.crisis.prompt(g)
+		label(x,380,message,18,Color(dest.color),true)
 	else:
 		for i in g.Places.STOPS.size():
 			var stop=g.Places.STOPS[i]
@@ -707,11 +747,13 @@ func pause_panel():
 			var sx=x-364+104*i
 			slab(sx-52,357,94,30,Color(stop[5]) if obtained else navy)
 			label(sx,379,stop[3],17,navy if obtained else Color("aabacd"),true,0)
-	label(x,131,"暂停   /   "+(g.Rail.NODES[g.practice].name if g.world_mode() else NAMES[g.practice]),26,mint,true,6)
+	var title=g.Rail.NODES[g.practice].name if g.world_mode() else NAMES[g.practice]
+	if g.crisis.active: title=g.crisis.TITLES[g.practice]
+	label(x,131,"暂停   /   "+title,26,mint,true,6)
 	label(x-4,265,"PAUSED",121,pink,true,15)
 	label(x,257,"PAUSED",121,Color.WHITE,true,12)
 	slab(x-235,296,470,59,navy)
-	label(x,335,"%04d M      /      %07d PTS"%[int(g.s),g.score],26,lemon,true)
+	label(x,335,"%04d M      /      %07d PTS"%[int(g.s)-(g.departure() if g.world_mode() else 0),g.score],26,lemon,true)
 	for i in 4:
 		var cx=x-330+220*i
 		var on=[g.quiet,g.calm,g.eco,false][i]
@@ -1006,7 +1048,8 @@ func draft():
 			label(p.x+410,p.y+80,"%d M"%(dest.track[1]-dest.track[0]),17,tint,true)
 		var hint="稳行保障    /    首次撞栏或断桥失误自动救援，保留连击"
 		if r.side==event.red:
-			hint="%d–%d m  %s    /    %s · %s"%[zone[0],zone[1],event.TASKS[event.move],event.RELICS[r.leg],event.EFFECTS[r.leg]]
+			var origin=g.Rail.NODES[r.routes[event.red]].track[0]
+			hint="%d–%d m  %s    /    %s · %s"%[zone[0]-origin,zone[1]-origin,event.TASKS[event.move],event.RELICS[r.leg],event.EFFECTS[r.leg]]
 		label(x,y+301,hint,21,lemon if r.side==event.red else mint,true)
 	for i in 3:
 		var p=tour_card(i).position
@@ -1191,11 +1234,11 @@ func event_panel():
 func event_gauge():
 	var c=g.crisis
 	var x=w*.5-15
-	var tint=pink if c.edge>.65 else lemon
+	var tint=pink if c.edge>.65 or c.submerged else lemon
 	slab(x-174,87,338,40,navy)
 	label(x,114,c.prompt(g),20,tint,true)
 	slab(x-169,126,327,5,Color("273356"))
-	slab(x-169,126,maxf(1,327*(1-c.edge)),5,tint)
+	slab(x-169,126,maxf(1,327*(c.edge if c.stage in [8,9] else 1-c.edge)),5,tint)
 	if c.stage==11 and c.started:
 		var size=12+52*c.edge
 		for i in (6 if g.eco else 14):

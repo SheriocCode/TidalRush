@@ -290,37 +290,81 @@ func check_events():
 	game.advance_to(7480)
 	assert(c.started)
 	var gap=c.gap
+	var front=c.center()
 	game.pause_run()
 	game._physics_process(1)
-	assert(c.gap==gap)
+	assert(c.gap==gap and c.center()==front)
 	game.pause_run()
 	game.press(3,77)
-	game.advance_to(8448)
+	game.advance_to(game.arrival())
 	print("SLOW SNOW ",c.lost," ",game.s," ",c.gap)
 	assert(c.lost and game.state==game.State.FINISHED)
 	game.action(2,1)
-	assert(not c.started and not c.lost and game.s==7296)
+	assert(not c.started and not c.lost and c.age<0 and game.s==c.SPANS[11][0])
+	# Same position and lane: an early arrival can beat the lava, lingering
+	# lets the moving front catch up. Jumping clear cools the locomotive.
+	game.launch_event(1)
+	game.s=c.VENTS[0][0]
+	c.tick(game,.1)
+	assert(not c.submerged and c.load_level==0)
+	for tick in 184: c.tick(game,1.0/60)
+	assert(c.submerged and c.load_level>0 and not c.lost)
+	var heat=c.load_level
+	game.height=3
+	game.air=.6
+	c.tick(game,.1)
+	assert(not c.submerged and c.load_level<heat)
+	game.begin_stage(9)
+	assert(c.load_level==0 and c.clock==0 and not c.fault)
+	# A train reaching the viaduct early can stay grounded while the lower
+	# footprint is already gone. Slowing down at the same spot loses the deck.
+	game.launch_event(0)
+	var calm=game.calm
+	game.calm=false
+	game.lane=1
+	game.advance_to(4390)
+	assert(game.route==game.Track.Layout.VIADUCT)
+	game.action(4,100)
+	game.advance_to(c.BRIDGE)
+	assert(c.broken(game.s,0) and not c.broken(game.s,game.route))
+	assert(game.height==0 and c.load_level==0 and c.focus_played and c.tempo()<1)
+	game.update_view(1)
+	var slabs=game.station.get_meta("slabs")
+	assert(slabs[0][0].position.y<slabs[0][1].y and slabs[6][0].position==slabs[6][1])
+	for tick in 100: c.tick(game,1.0/60)
+	assert(c.broken(game.s,game.route) and c.load_level>.6)
+	game.calm=true
+	game.begin_stage(8)
+	assert(not c.focus_played and c.tempo()==1 and slabs[0][0].position==slabs[0][1])
+	game.lane=1
+	game.advance_to(4390)
+	game.action(4,100)
+	game.advance_to(c.BRIDGE)
+	assert(not c.focus_played and c.tempo()==1 and c.load_level==0)
+	game.calm=calm
 	game.event_menu()
 	game.action(75,1)
 	var sum=0
 	for i in 4:
 		if i<3: game.action(33,1)
 		assert(game.practice==c.ORDER[i] and game.tour.cards.size()==mini(i+1,3))
+		assert(game.Track.atlas.key==-game.practice and not game.bay.visible)
 		if i==1:
 			var tickets=game.tour.cards.duplicate(true)
-			game.advance_to(6200)
-			assert(c.lost and c.cursor==2 and c.passed==0 and c.total==sum)
+			game.advance_to(game.arrival())
+			assert(c.lost and c.load_level>=1 and c.passed==0 and c.total==sum)
 			game.action(2,1)
 			assert(not c.lost and c.cursor==0 and c.total==sum and c.index==1)
 			assert(game.tour.cards==tickets and game.state==game.State.RUNNING)
 			print("EVENT RETRY PASS")
 		for step in 5000:
 			if game.state!=game.State.RUNNING: break
+			if i in [0,1] and not c.source().is_empty():
+				game.lane=c.source()[1]
+				if c.fissure() and game.air<=0 and c.source()[0]-game.s<=game.speed*.42 and game.s<c.source()[0]:
+					game.jump()
 			if i==0:
-				game.lane=-1 if game.s<4560 else 1
 				if game.s>=4502 and game.s<4504 and game.air<=0: game.jump()
-			if i==1 and game.s>5940:
-				game.lane=-1 if game.s<=6060 else 1 if game.s<6140 else 0
 			if i==2:
 				game.lane=1 if game.s>7950 and game.s<8000 else -1 if game.s>8080 else 0
 			if i==3 and game.s<9600:
@@ -373,6 +417,11 @@ func check_world():
 		game.action(hud.hit(hud.map_button(1).get_center()),1)
 		assert(game.direct and game.tour==null and game.practice==k)
 		assert(game.s==node.track[0] and game.arrival()==node.track[1])
+		assert(not game.bay.visible and game.station.is_visible_in_tree())
+		assert(game.Track.point(game.s,0).z==0 and game.Track.point(game.arrival(),0).z==game.s-game.arrival())
+		for line in game.Track.atlas.lines:
+			for d in [game.Track.START[line],game.Track.STOP[line]]:
+				assert(game.Track.point(d,line).is_equal_approx(game.Track.point(d,5 if line==6 else 0)))
 		game.pause_run()
 		game.action(9,1)
 		assert(game.s==node.track[0] and game.direct)
@@ -389,6 +438,7 @@ func check_world():
 		game.action(21,1)
 	assert(game.stamps.has("sakura"))
 	game.go_home()
+	assert(game.bay.visible and game.Track.atlas==null and game.station==null)
 	print("WORLD PASS ",paths.size()," paths, ",seen.size()," stops")
 
 func check_fleet():

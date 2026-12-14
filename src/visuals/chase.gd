@@ -29,7 +29,7 @@ func sample(g,dt,tangent,right,road):
 		return
 	var open_air=smoothstep(.25,5.2,g.height) if g.air>0 and not g.dropping else 0.0
 	var confined=0.0
-	if g.route==0:
+	if g.route==0 and not g.Track.atlas:
 		for span in g.Track.Layout.GALLERIES:
 			var enter=smoothstep(span[0]-g.speed*.75,span[0],g.s)
 			confined=maxf(confined,enter*(1.0-smoothstep(span[1],span[1]+22,g.s)))

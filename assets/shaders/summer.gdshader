@@ -1,5 +1,6 @@
 shader_type sky;
 uniform vec3 weather=vec3(0.);
+uniform int disaster=0;
 
 vec3 palette(vec3 day,vec3 dusk,vec3 midnight,vec3 wet){
 	return day+(dusk-day)*weather.x+(midnight-day)*weather.y+(wet-day)*weather.z;
@@ -46,7 +47,7 @@ void sky() {
 	col=mix(col,vec3(1.,.95,.65),weather.x*step(.99,sunset));
 	col=mix(col,vec3(.52,.58,1.),weather.y*step(.992,moon));
 	col=mix(col,vec3(.95,.99,1.),weather.y*step(.994,moon));
-	if(weather.z>0.){
+	if(weather.z>0. && disaster==0){
 		float arc=dot(ray,normalize(vec3(-.15,-.19,-1.)));
 		vec3 band=arc<.777 ? vec3(1.,.54,.58) : arc<.786 ? vec3(1.,.86,.46) : arc<.795 ? vec3(.33,1.,.78) : vec3(.5,.54,1.);
 		col=mix(col,band,.78*weather.z*step(.768,arc)*step(arc,.804));
@@ -78,6 +79,15 @@ void sky() {
 		}
 		if(y<.014+.018*sin(21.*a)+.012*cos(42.*a)) {col=mix(under,zenith,.52);}
 		if(y<-.012) {col=low;}
+	}
+	if (disaster==8 || disaster==9 || disaster==11) {
+		// Low, torn cloud ceiling. No TIME dependency: pause freezes the sky.
+		float bank=y+.071*sin(5.*a)+.023*sin(13.*a)+.013*cos(37.*a);
+		vec3 rim=disaster==9 ? vec3(1.,.42,.08) : vec3(.28,.66,.86);
+		vec3 cloud=disaster==9 ? vec3(.22,.075,.15) : vec3(.065,.10,.22);
+		if(disaster==11) {rim=vec3(.84,.97,1.);cloud=vec3(.28,.44,.67);}
+		vec3 layer=mix(rim,cloud,.48*step(.05,bank)+.32*step(.12,bank)+.2*step(.22,bank));
+		col=mix(col,layer,.86);
 	}
 	COLOR=col;
 }

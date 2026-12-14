@@ -1,18 +1,18 @@
 extends RefCounted
 
-# Node keys are stable save IDs. The numeric handle only binds the shared
-# Shio Bay simulation to a station, never to a position in the practice menu.
+# Stable save IDs. Track and zone use mission coordinates; display distances
+# are relative to the station origin. Geometry lives in world/atlas.gd.
 const COLUMNS=[[13,7,8],[14,9,10],[11,15,16]]
 const NODES={
-	13:{"id":"sakura","name":"樱湾","color":"ff92b0","track":[0,1088],"zone":[144,494],"job":"左轨进入跨海支线","pass":"海风帆","effect":"跨海入线补满能量","hint":"320 m 前切左，随后可跳上虹光线"},
-	7:{"id":"port","name":"潮港","color":"ffb530","track":[2880,3952],"zone":[3110,3470],"job":"进入港城高架","pass":"吊臂弹射","effect":"进入高架推进 1.5 秒","hint":"3000 m 前靠左，特技落地解锁极光线"},
-	8:{"id":"strait","name":"风见海峡","color":"43d5ff","track":[3952,5184],"zone":[4150,4550],"job":"登上跨海大桥","pass":"燕群领航","effect":"桥上每次追燕补 25 能量","hint":"4056 m 前靠右，跟上三只飞燕"},
-	14:{"id":"onsen","name":"汤灯浦","color":"ff986d","track":[1640,2712],"zone":[1790,2170],"job":"砸机关后进温泉","pass":"暖汤回流","effect":"进温泉补满能量并推进","hint":"1800–1880 m 砸地，1920 m 前靠右"},
-	9:{"id":"maple","name":"赤枫山","color":"ff6047","track":[5184,6336],"zone":[5460,5890],"job":"点亮灯廊或砸印","pass":"灯火长明","effect":"完成灯廊或砸印保连 6 秒","hint":"左进灯廊松漂移，或跳起砸红印"},
-	10:{"id":"river","name":"翡翠河","color":"41edaa","track":[6336,7296],"zone":[6560,7040],"job":"踏水或双墙弹射","pass":"飞瀑回响","effect":"弹墙或踏水推进 2.4 秒","hint":"左上栈道平衡滑行，或连续蹬墙"},
-	11:{"id":"alps","name":"白羽岭","color":"90e5ff","track":[7296,8448],"zone":[7470,7940],"job":"飞越断桥或穿三旗","pass":"冰川电容","effect":"每次穿旗或飞桥补 30 能量","hint":"右中左穿旗，或右进断桥再起跳","finale":"slalom"},
-	15:{"id":"clock","name":"星钟旧都","color":"ffca55","track":[8448,9408],"zone":[8600,9000],"job":"敲响三座钟门","pass":"钟摆节拍","effect":"每次敲钟保连 4 秒","hint":"金环内贴地轻点漂移，共三次","finale":"chimes"},
-	16:{"id":"arc","name":"弧光湾","color":"fe71bf","track":[9408,10368],"zone":[9548,9990],"job":"双塔光轨充能三次","pass":"霓虹脉冲","effect":"每次充能推进 1.6 秒","hint":"右跳入光轨，右地、中空转体、左地","finale":"voltage"}}
+	13:{"id":"sakura","name":"樱湾","color":"ff92b0","track":[0,1120],"zone":[144,494],"job":"左轨进入跨海支线","pass":"海风帆","effect":"跨海入线补满能量","hint":"320 m 前切左，随后可跳上虹光线"},
+	7:{"id":"port","name":"潮港","color":"ffb530","track":[2848,4000],"zone":[3110,3470],"job":"进入港城高架","pass":"吊臂弹射","effect":"进入高架推进 1.5 秒","hint":"152 m 前靠左，特技落地解锁极光线"},
+	8:{"id":"strait","name":"风见海峡","color":"43d5ff","track":[3888,5168],"zone":[4150,4550],"job":"登上跨海大桥","pass":"燕群领航","effect":"桥上每次追燕补 25 能量","hint":"168 m 前靠右，跟上三只飞燕"},
+	14:{"id":"onsen","name":"汤灯浦","color":"ff986d","track":[1600,2864],"zone":[1790,2170],"job":"砸机关后进温泉","pass":"暖汤回流","effect":"进温泉补满能量并推进","hint":"200–280 m 砸地，320 m 前靠右"},
+	9:{"id":"maple","name":"赤枫山","color":"ff6047","track":[5088,6288],"zone":[5460,5890],"job":"点亮灯廊或砸印","pass":"灯火长明","effect":"完成灯廊或砸印保连 6 秒","hint":"左进灯廊松漂移，或跳起砸红印"},
+	10:{"id":"river","name":"翡翠河","color":"41edaa","track":[6272,7344],"zone":[6560,7040],"job":"踏水或双墙弹射","pass":"飞瀑回响","effect":"弹墙或踏水推进 2.4 秒","hint":"左上栈道平衡滑行，或连续蹬墙"},
+	11:{"id":"alps","name":"白羽岭","color":"90e5ff","track":[7216,8512],"zone":[7470,7940],"job":"飞越断桥或穿三旗","pass":"冰川电容","effect":"每次穿旗或飞桥补 30 能量","hint":"右中左穿旗，或右进断桥再起跳","finale":"slalom"},
+	15:{"id":"clock","name":"星钟旧都","color":"ffca55","track":[8480,9376],"zone":[8600,9000],"job":"敲响三座钟门","pass":"钟摆节拍","effect":"每次敲钟保连 4 秒","hint":"金环内贴地轻点漂移，共三次","finale":"chimes"},
+	16:{"id":"arc","name":"弧光湾","color":"fe71bf","track":[9376,10368],"zone":[9548,9990],"job":"双塔光轨充能三次","pass":"霓虹脉冲","effect":"每次充能推进 1.6 秒","hint":"右跳入光轨，右地、中空转体、左地","finale":"voltage"}}
 
 static func pair(number,leg,via):
 	var pool=COLUMNS[leg]

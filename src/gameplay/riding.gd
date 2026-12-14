@@ -181,7 +181,7 @@ func scan(g):
 	target=0
 	distance=999
 	direction=0
-	for d in CORNERS[g.route]:
+	for d in (g.Track.atlas.corners if g.Track.atlas else CORNERS[g.route]):
 		var gap=absf(d)-g.s
 		if gap < -GOOD or d==consumed: continue
 		if gap<75:

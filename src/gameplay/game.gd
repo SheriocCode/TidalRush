@@ -73,6 +73,10 @@ var last_detail=-1
 var last_eco=false
 var branches=[null]
 var items=[]
+var bay=Node3D.new()
+var bay_items
+var station
+var hurdles=Track.HURDLES
 var cursor=0
 var frame=0
 var tick=0.0
@@ -205,10 +209,8 @@ func setup_environment():
 	var env=Environment.new()
 	env.background_mode=Environment.BG_SKY
 	env.sky=preload("res://src/visuals/sky.gd").new()
-	env.fog_enabled=true
-	env.fog_light_color=Color("abeaff")
-	env.fog_density=.0023
-	env.fog_sky_affect=0
+	# Keep distant scenery in its authored palette. Storms use local meshes.
+	env.fog_enabled=false
 	var world=WorldEnvironment.new()
 	weather.environment=env
 	world.environment=env
@@ -231,6 +233,7 @@ func show_depot():
 	s=saved
 
 func setup_course():
+	add_child(bay)
 	coast_paint.shader=preload("res://assets/shaders/cel.gdshader")
 	coast_paint.set_shader_parameter("lift_axis",Track.point(8186,0,1)-Track.point(8186,0))
 	coast_paint.set_shader_parameter("wash_origin",Track.point(4520,0))
@@ -253,20 +256,20 @@ func setup_course():
 	add_child(train)
 	add_child(debris)
 	add_child(trails)
-	add_child(coast_life)
-	add_child(harbour)
+	bay.add_child(coast_life)
+	bay.add_child(harbour)
 	c.box(-Track.R,-8.1,0,6100,.1,6100,"1fc4d9")
 	var sea=c.finish()
 	water.shader=preload("res://assets/shaders/water.gdshader")
 	sea.material_override=water
-	add_child(sea)
+	bay.add_child(sea)
 	var cache=load(Track.CACHE) if not OS.get_cmdline_user_args().has("uncached") and ResourceLoader.exists(Track.CACHE) else null
 	if cache and cache.get_item_name(1)!=Track.CACHE_VERSION: cache=null
 	for upper in [false,true]:
 		var rail=c.elevated_rail(upper)
 		rail.material_override=coast_paint
 		elevated.append(rail)
-		add_child(rail)
+		bay.add_child(rail)
 	for i in range(Track.CHUNKS):
 		var m
 		if cache:
@@ -277,7 +280,7 @@ func setup_course():
 		m.material_override=coast_paint
 		m.visible=false
 		chunks.append(m)
-		add_child(m)
+		bay.add_child(m)
 		if (i+1)%Track.GROUP_SIZE==0:
 			var group
 			if cache:
@@ -286,12 +289,12 @@ func setup_course():
 			else: group=c.world_batch.finish()
 			group.material_override=coast_paint
 			world_groups.append(group)
-			add_child(group)
+			bay.add_child(group)
 	# Attach the signs after loading so baked and procedural courses match.
 	var signs=preload("res://src/world/coast.gd").new()
 	for run in Track.RUNS:
 		var end_m=run[1]
-		add_child(signs.launch_signs(end_m))
+		bay.add_child(signs.launch_signs(end_m))
 	for k in range(1,Track.START.size()):
 		var bridge
 		if cache:
@@ -300,7 +303,7 @@ func setup_course():
 		else: bridge=c.branch(k)
 		bridge.material_override=coast_paint
 		bridge.visible=false
-		add_child(bridge)
+		bay.add_child(bridge)
 		branches.append(bridge)
 	# The open rail sections are trick surfaces. Hurdles use separate gameplay nodes.
 	swift=c.swift()
@@ -310,6 +313,41 @@ func setup_course():
 		for l in [-1,0,1]: place(templates,1,l,d)
 	for entry in Track.PICKUPS:
 		place(templates,0,entry[1],entry[0],entry[2])
+	for m in templates: m.free()
+	items.sort_custom(func(a,b): return a[0]<b[0])
+	bay_items=items
+
+func _exit_tree():
+	Track.atlas=null
+
+func select_course(key):
+	if key==(Track.atlas.key if Track.atlas else 0): return
+	if station:
+		station.free()
+		station=null
+	bay.visible=key==0
+	weather.environment.sky.sky_material.set_shader_parameter("disaster",maxi(0,-key))
+	last_detail=-1
+	if key==0:
+		Track.atlas=null
+		items=bay_items
+		hurdles=Track.HURDLES
+		return
+	Track.atlas=preload("res://src/world/atlas.gd").new(key,departure(),arrival())
+	station=preload("res://src/world/station_course.gd").new().build()
+	add_child(station)
+	items=[]
+	hurdles=Track.atlas.hurdles
+	var c=preload("res://src/world/coast.gd").new()
+	var templates=[c.token(0),c.token(1)]
+	for d in hurdles:
+		for l in [-1,0,1]: place(templates,1,l,d)
+	for i in 5:
+		var d=departure()+88+i*188
+		if key<0:
+			d=departure()+[76,376,684,864,936][i]
+			if key in [-8,-9] and i>1: continue
+		place(templates,0,[0,-1,1,0,-1][i],d)
 	for m in templates: m.free()
 	items.sort_custom(func(a,b): return a[0]<b[0])
 
@@ -337,9 +375,9 @@ func setup_interface():
 func place(t,k,l,d,line=0):
 	if d>=1336 and d<=1352: return
 	var m=t[k].duplicate()
-	add_child(m)
+	(station if station else bay).add_child(m)
 	m.position=Track.point(d,line,4*l)
-	m.rotation.y=d/Track.R
+	m.rotation.y=0 if station else d/Track.R
 	m.visible=false
 	items.append([d,l,k,m,false,line])
 
@@ -368,6 +406,8 @@ func persist():
 func start():
 	debris.clear_view(self)
 	audio.danger=0.0
+	audio.rupture_player.stop()
+	audio.warning_player.stop()
 	regional_hold=0
 	regional_flash=0
 	fleet.reset()
@@ -451,9 +491,11 @@ func world_mode():
 	return direct or tour!=null
 
 func departure():
+	if crisis.active: return crisis.SPANS[practice][0]
 	return Rail.NODES[practice].track[0] if world_mode() else STAGES[practice]
 
 func arrival():
+	if crisis.active: return crisis.SPANS[practice][1]
 	return Rail.NODES[practice].track[1] if world_mode() else LIMITS[practice]
 
 func world_map():
@@ -675,6 +717,7 @@ func begin_stage(which):
 	if tour!=null: tour.reset_leg()
 	practice=which
 	crisis.reset(which)
+	select_course((-which if crisis.active else which) if world_mode() else 0)
 	if crisis.series: tour.contract.shield=false
 	s=float(departure())
 	if which==2:
@@ -687,7 +730,7 @@ func begin_stage(which):
 func sync_gate():
 	ride.scan(self)
 	upcoming=999
-	for d in Track.HURDLES:
+	for d in hurdles:
 		if d>s:
 			upcoming=d-s
 			break
@@ -700,6 +743,7 @@ func go_home():
 	world_open=false
 	if garage: garage_input(10)
 	tour=null
+	select_course(0)
 	start()
 	state=State.HOME
 	audio.pause_motion(true)
@@ -708,6 +752,7 @@ func go_home():
 	hud.queue_redraw()
 
 func can_drop():
+	if station: return false
 	if route not in [1,2,3,5,7]: return false
 	var mid=(Track.START[route]+Track.STOP[route])*.5
 	return s>=mid+6 and s<=mid+57 and Track.offset(s,route).y>8
@@ -1173,6 +1218,7 @@ func junctions(prev):
 		route=5 if route==6 else 0
 		popup("REJOIN")
 	for k in range(1,Track.START.size()):
+		if station and k not in Track.atlas.lines: continue
 		var d=Track.START[k]
 		if prev>=d or s<d: continue
 		if k>=Track.Layout.MAPLE and route==0 and not dropping and side*Track.Layout.ENTRY[k]>2.0:
@@ -1238,7 +1284,7 @@ func junctions(prev):
 				ride.buzz(self,19)
 				boost=maxf(boost,.55)
 				reward("TRIPLE SKY" if rings_hit==3 else "SKY RING",800 if rings_hit==3 else 260)
-	if route==0 and s>=3296 and s<6336:
+	if not station and route==0 and s>=3296 and s<6336:
 		for span in Track.Layout.GALLERIES:
 			if prev<span[0] and s>=span[0]: tunnel_hits=0
 		for gate in Track.Layout.THREADS:
@@ -1252,7 +1298,7 @@ func junctions(prev):
 				else:
 					ride.buzz(self,9)
 					reward("THREAD",130)
-	flight.advance(self,prev)
+	if not crisis.active: flight.advance(self,prev)
 	var ice_gap=route==Track.Layout.GLACIER and s>=Track.Layout.GAP_IN and s<Track.Layout.GAP_OUT
 	if ice_gap or (s>=1336 and s<1352):
 		if not on_gap: gap_failed=false
@@ -1294,6 +1340,7 @@ func next_exit():
 	if dropping or wall or on_gap: return 0
 	var limit=clampf(speed*2.35,78,145)
 	for k in range(1,Track.START.size()):
+		if station and k not in Track.atlas.lines: continue
 		var d=Track.START[k]
 		if s>=d or d>arrival() or d-s>limit: continue
 		if k==6:
@@ -1307,6 +1354,7 @@ func next_exit():
 	return 0
 
 func next_thread():
+	if station: return -1
 	if route!=0 or dropping: return -1
 	var gates=Track.Layout.THREADS
 	for i in gates.size():
@@ -1318,6 +1366,7 @@ func next_thread():
 
 func interchange_hint():
 	if route==0:
+		if station: return ""
 		var target_gate=next_thread()
 		if target_gate>=0:
 			var gate=Track.Layout.THREADS[target_gate]
@@ -1340,11 +1389,15 @@ func interchange_hint():
 			return "%s轨起跳！"%dir if gap<speed*.56 and air<=0 else "%s轨跳环  %d m    /    %d OF 3"%[dir,ceili(gap),rings_hit]
 		return "极光线   /   命中 %d OF 3   /   回到高架"%rings_hit
 	elif route in [5,7]:
+		if station: return ""
 		var mid=(Track.START[route]+Track.STOP[route])*.5
 		if mid-60<s and s<=mid+57: return ("向左" if route==5 else "向右")+"起跳回主线   /   直行留在桥上" if can_drop() else "前方立交   /   准备跳回主线"
 	return ""
 
 func route_hint():
+	if crisis.active:
+		if crisis.stage in [8,9]: return ""
+		if crisis.age>=0 or crisis.notice_time>0: return crisis.warning(self)
 	var flight_hint=flight.hint(self)
 	if flight_hint!="": return flight_hint
 	if s>=5184:
@@ -1356,7 +1409,7 @@ func route_hint():
 			if gate[0]>s: return "雪旗   /   %s轨贴地  %d m   /   %d OF 3"%[["左","中","右"][gate[1]+1],ceili(gate[0]-s),snow_hits]
 	if s>=5184 and Track.deck(s)>=0 and s<Track.deck(s)+47 and air<=0:
 		return "跳台   /   靠右起跳"
-	if s>=5890 and s<5952: return "入山隧道   /   左、右、中连续切轨"
+	if not station and s>=5890 and s<5952: return "入山隧道   /   左、右、中连续切轨"
 	if route==Track.Layout.WINDWAY:
 		for gate in Track.Layout.WIND_FLAGS:
 			var gap=gate[0]-s
@@ -1463,6 +1516,7 @@ func curve():
 
 func _physics_process(dt):
 	if state!=State.RUNNING: return
+	if crisis.active and not calm: dt*=crisis.tempo()
 	elapsed+=dt
 	regional_flash=maxf(0,regional_flash-dt)
 	if chain<=0: regional_hold=0
@@ -1501,7 +1555,7 @@ func _physics_process(dt):
 	# Keep the HUD and the next touch on the same sample.
 	if ride.braking and ride.target!=0: ride.distance=absf(ride.target)-s
 	upcoming=999
-	for barrier in Track.HURDLES:
+	for barrier in hurdles:
 		if route==0 and barrier>s:
 			upcoming=barrier-s
 			break
@@ -1539,7 +1593,7 @@ func _physics_process(dt):
 					play(2)
 					if not calm and OS.has_feature("mobile"): Input.vibrate_handheld(45)
 				if a[2]==1: obstacle_resolved=true
-	if crisis.active: crisis.tick(self,dt,prev)
+	if crisis.active: crisis.tick(self,dt)
 	if s>=arrival() or crisis.lost:
 		state=State.FINISHED
 		audio.pause_motion(true)
@@ -1618,7 +1672,7 @@ func update_shadow(center,tangent,right,yaw,cover):
 			track_x=4*(Track.Layout.ENTRY[route] if departing else Track.merge_lane(route))
 		else: width=5.78
 	var offset=(Track.point(s,route,track_x)-center).dot(right)
-	shadow.visible=not on_gap and not dropping and absf(offset)<width+1.0
+	shadow.visible=not on_gap and not dropping and absf(offset)<width+1.0 and not crisis.broken(s,route)
 	if not shadow.visible: return
 	shadow.position=center+Vector3.UP*.154
 	shadow.rotation=Vector3(asin(tangent.y),yaw,0)
@@ -1632,8 +1686,10 @@ func update_shadow(center,tangent,right,yaw,cover):
 	paint.set_shader_parameter("daylight",(1.0-.73*cover)*(1.-.64*weather.current.y-.4*weather.current.z))
 
 func update_view(dt):
-	weather.sample_at(0 if state==State.HOME else s)
+	weather.sample_at(0 if state==State.HOME else s,crisis.stage)
 	var y=height
+	if crisis.broken(s,route) and crisis.fault:
+		y-=2.6*sin(PI*(s-4512)/16)
 	if on_gap and gap_failed and stun>0:
 		y=-2.6*sin(PI*((s-Track.Layout.GAP_IN)/20 if route==Track.Layout.GLACIER else (s-1336)/16))
 	var x=Track.point(s,route,side)
@@ -1693,7 +1749,7 @@ func update_view(dt):
 		x+=displacement
 	train.position=x+Vector3.UP*(y+.042+suspension)+pivot-train.basis*pivot
 	var cover=0.0
-	if route==0:
+	if route==0 and not station:
 		for span in Track.Layout.GALLERIES:
 			cover=maxf(cover,smoothstep(span[0]-4,span[0]+3,s)*(1-smoothstep(span[1]-3,span[1]+4,s)))
 	update_shadow(x,tangent,right,yaw,cover)
@@ -1706,6 +1762,8 @@ func update_view(dt):
 	train.material_override.set_shader_parameter("thrust",1.0 if boost>0 else 0.0)
 	trails.follow(self,dt)
 	var shake=0.0 if calm else sin(tick*74)*stun*.115
+	if crisis.active and not calm:
+		shake+=sin(crisis.clock*37)*(.035*crisis.pressure+.14*crisis.impact+.075*crisis.thunder)
 	var support=.74 if grind or wall else .42
 	if air>0 and vy<0:
 		var contact=rail_contact_time()
@@ -1747,6 +1805,13 @@ func update_view(dt):
 	var preview=5.0 if calm else 6.5+pace*2.0
 	var look=eye+camera_lead*preview+tangent*(14.0-preview)+Vector3.UP*(pitch-angle*.55)-right*((side+transfer)*.27+ride.camera_shift*.28)
 	look+=right*(chase.bend*.88+chase.fork*1.45)-Vector3.UP*chase.flight*.58
+	var hero=crisis.focus_weight() if crisis.active and not calm else 0.0
+	if hero>0:
+		# Arc around the cab while keeping the landing in view.
+		var clearance=1-.57*smoothstep(0,3.5,crisis.focus_side*camera_side)
+		var arc=right*crisis.focus_side*hero*clearance
+		cam.position+=arc*4.6+Vector3.UP*hero*1.3-tangent*hero*2.5
+		look-=arc*3.4+Vector3.UP*hero*.75
 	if burst_time>.31 and not calm and burst_title in ["IMPACT","SMASH!","BREAK!"]:
 		var t=.48-burst_time
 		cam.position+=right*sin(t*112.0)*.15*(1.0-t/.17)
@@ -1757,7 +1822,9 @@ func update_view(dt):
 	var view_run=Track.section(s,55)
 	var wide=0.0 if view_run.is_empty() else smoothstep(view_run[0]-55,view_run[0],s)*(1.0-smoothstep(view_run[1],view_run[1]+40,s))
 	var lens=51.0+chase.corridor*3.2+chase.flight*1.6+wide*4.0+clampf((speed-33)*.29,-2,7)+angle*2+kick*5.4-chase.load_in*2.2
-	if not calm:
+	if crisis.active and not calm:
+		lens+=crisis.pressure*4+hero*7
+	elif not calm:
 		var phrase=Track.Layout.phrase(s)
 		var approach=smoothstep(phrase[0],phrase[1],s)*(1-smoothstep(phrase[1]-28,phrase[1]+10,s))
 		lens+=3.4*Track.Layout.accent(s)-1.8*approach
@@ -1770,7 +1837,7 @@ func update_view(dt):
 	if crisis.active: debris.sample(self,crisis)
 	flight.position_swift(self)
 	var cell=floori(s/Track.CHUNK_LENGTH)
-	if cell!=last_detail or eco!=last_eco:
+	if not station and (cell!=last_detail or eco!=last_eco):
 		last_detail=cell
 		last_eco=eco
 		for i in chunks.size():
@@ -1783,11 +1850,12 @@ func update_view(dt):
 		var a=items[i]
 		var show=a[5]==0 or branches[a[5]].visible
 		a[3].visible=show
-		if show and a[2]==0 and a[0]-s<400: a[3].rotation.y=a[0]/Track.R+sin(tick*4+a[0]*.03)*.73
+		if show and a[2]==0 and a[0]-s<400: a[3].rotation.y=(0 if station else a[0]/Track.R)+sin(tick*4+a[0]*.03)*.73
 
 func _process(dt):
 	frame+=1
 	if state in [State.PAUSED,State.DRAFT,State.EVENTS]: return
+	if crisis.active and not calm: dt*=crisis.tempo()
 	tick+=dt
 	harbour.sample_motion(dt,eco,calm)
 	coast_life.sample_motion(harbour.clock,eco,calm)
@@ -1800,8 +1868,8 @@ func _process(dt):
 		if frame%3==0: hud.queue_redraw()
 		return
 	if crisis.active and state==State.RUNNING:
-		audio.danger=.36+.64*crisis.edge if crisis.started or crisis.stage!=11 else .13
-	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air, ride.style.rank, boost, route==0 and Track.Layout.covered(s), balance, ride.bend_load, ride.counter_ready)
+		audio.danger=.2+.8*maxf(crisis.edge,crisis.pressure)
+	if state==State.RUNNING: audio.mix_track(dt, drift, grind, wall, speed, air, ride.style.rank, boost, not station and route==0 and Track.Layout.covered(s), balance, ride.bend_load, ride.counter_ready)
 	# Hold just the rendered scene for the contact frame. Physics and input stay live.
 	var hold=ride.exit_hold>0 or (burst_time>.446 and burst_title=="IMPACT")
 	if calm or not hold or state!=State.RUNNING or dt>=.033: update_view(dt)

@@ -22,13 +22,15 @@ func palette(d):
 	if d<4740: return Vector3.UP.lerp(Vector3.RIGHT,smoothstep(4320,4740,d))
 	return Vector3.RIGHT*(1.0-smoothstep(4740,5150,d))
 
-func sample_at(d):
+func sample_at(d,event=0):
 	var next=palette(d)
+	match event:
+		8: next=Vector3(0,.65,.35)
+		9: next=Vector3(.72,.28,0)
+		11: next=Vector3.BACK
+		16: next=Vector3.UP
 	# Quantise the blend only, never the vehicle or route sample.
 	next=next.snapped(Vector3.ONE/96.0)
 	if next==current: return
 	current=next
 	for m in materials: m.set_shader_parameter("weather",next)
-	var day=1-next.x-next.y-next.z
-	environment.fog_light_color=Color("abeaff")*day+Color("ff997e")*next.x+Color("353481")*next.y+Color("95c9de")*next.z
-	environment.fog_density=.0023+.0007*next.z-.00052*next.y

@@ -33,9 +33,18 @@ func run():
 	for player in [game.audio.music_player,game.audio.rhythm,game.audio.melody]:
 		assert(player.stream.loop_end==64*4410)
 	game.audio.mix_track(.5,0.0,false,false,54,0,6,0,false)
-	assert(game.audio.melody.volume_db> -15)
+	var high_rank=game.audio.melody.volume_db
+	# Losing the combo should soften the arrangement, not mute it.
+	game.audio.mix_track(2.0,0.0,false,false,54,0,0,0,true)
+	assert(game.audio.melody.volume_db<high_rank and game.audio.melody.volume_db> -6)
+	assert(game.audio.rhythm.volume_db> -6)
 	game.audio.pause_motion(true)
-	assert(game.audio.melody.volume_db== -72)
+	assert(game.audio.whine.stream_paused and not game.audio.melody.stream_paused)
+	assert(game.audio.melody.volume_db> -6)
+	game.audio.pause_all(true)
+	assert(game.audio.melody.stream_paused)
+	game.audio.pause_all(false)
+	assert(not game.audio.melody.stream_paused)
 	game.coast_life.sample_motion(1,true,false)
 	assert(not game.coast_life.visible)
 	game.coast_life.sample_motion(1,false,false)
@@ -191,7 +200,8 @@ func run():
 				game.crisis.frontier=d+(14 if d==9570 else -24)
 				game.crisis.edge=.76
 				game.crisis.gap=-14 if d==9570 else 24
-				if d==4312: game.crisis.cursor=1
+				game.crisis.cursor={4312:1,6030:3,7970:2,9570:0}[d]
+				game.crisis.age=2.5 if d!=9570 else 1.55
 				game.sync_gate()
 			game.hud.queue_redraw()
 			game.update_view(1)

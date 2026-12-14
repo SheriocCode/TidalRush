@@ -1,6 +1,15 @@
 extends Node
 
+# The synthesized stems are quiet relative to the full-scale driving samples.
+# Keep a complete arrangement even when a combo ends.
+const BED_DB=5.0
+const DRUMS_DB=2.0
+const LEAD_DB=4.0
+const CUE_DB=-9.0
+
 var danger=0.0
+var rupture_player=AudioStreamPlayer.new()
+var warning_player=AudioStreamPlayer.new()
 var alarm=AudioStreamPlayer.new()
 var motor=0
 var horn=AudioStreamPlayer.new()
@@ -13,6 +22,7 @@ func signature(index):
 
 func build_cues():
 	add_child(horn)
+	horn.volume_db=CUE_DB
 	if DisplayServer.get_name()=="headless": return
 	for i in 4:
 		var signal_wave=AudioStreamWAV.new()
@@ -54,12 +64,14 @@ func _ready():
 		wave.data=data
 		sounds.append(wave)
 		var player=AudioStreamPlayer.new()
+		player.volume_db=CUE_DB
 		add_child(player)
 		voices.append(player)
 	build_cues()
 	music()
 	setup_sound()
 	add_child(chimes)
+	chimes.volume_db=CUE_DB
 	if DisplayServer.get_name()=="headless": return
 	var bell=AudioStreamWAV.new()
 	bell.mix_rate=22050
@@ -112,10 +124,34 @@ func danger_loop():
 		pcm.encode_s16(n*2,int(clampf(bass*.45+low*1.25+stabs*.21,-.95,.95)*18000*minf(1,beat*600)*minf(1,(.2-beat)*160)))
 	install_loop(alarm,pcm,-72)
 	alarm.play()
+	# A non-looping break followed by a low rolling roar. Generate once.
+	pcm=PackedByteArray()
+	pcm.resize(22050*6)
+	var rumble=0.0
+	for n in 66150:
+		var t=n/22050.0
+		var white=noise.randf_range(-1,1)
+		low+=.18*(white-low)
+		rumble+=.017*(low-rumble)
+		var crack=white*exp(-t*13)+sin(TAU*(49*t+1.4*sin(t*5)))*exp(-t*3.5)
+		var roar=(rumble*4+low*.4)*(.8+.2*sin(t*14))
+		pcm.encode_s16(n*2,int(24000*clampf(crack+roar,-1,1)*(1-smoothstep(1.7,3,t))))
+	install_loop(rupture_player,pcm,-13)
+	rupture_player.stream.loop_mode=AudioStreamWAV.LOOP_DISABLED
+	warning_player.stream=rupture_player.stream
+	warning_player.volume_db=-18
+
+func rupture(stage,warning):
+	if not rupture_player.stream: return
+	var player=warning_player if warning else rupture_player
+	player.pitch_scale={8:.96,9:.82,11:.72,16:1.28}[stage]*(.78 if warning else 1.0)
+	player.play(.62 if warning else 0.0)
 
 func music():
 	music_player=AudioStreamPlayer.new()
 	add_child(alarm)
+	add_child(rupture_player)
+	add_child(warning_player)
 	for player in [music_player,rhythm,melody]: add_child(player)
 	if DisplayServer.get_name()=="headless": return
 	danger_loop()
@@ -146,13 +182,13 @@ func music():
 			var hit=noise*exp(-t*78)*(.52 if step%2 else .17)
 			if step%4==2: hit+=(noise*.58+.29*sin(TAU*182*t))*exp(-t*20)
 			if step%8==7: hit+=noise*.28*exp(-absf(t-.108)*50)
-			var phrase=(sin(TAU*hz*t)+.29*sin(TAU*hz*2*t))*exp(-12*t)
+			var phrase=(sin(TAU*hz*t)+.29*sin(TAU*hz*2*t))*exp(-8*t)
 			bed.encode_s16(i,int(note*env*3700))
 			drums.encode_s16(i,int(hit*env*3300))
 			lead.encode_s16(i,int(phrase*env*2300))
-	install_loop(music_player,bed,-1)
-	install_loop(rhythm,drums,-72)
-	install_loop(melody,lead,-72)
+	install_loop(music_player,bed,BED_DB)
+	install_loop(rhythm,drums,DRUMS_DB)
+	install_loop(melody,lead,LEAD_DB)
 	for player in [music_player,rhythm,melody]: player.play()
 
 func setup_sound():
@@ -193,33 +229,32 @@ func mix_track(dt, drift, grind, wall, speed, air, rank, boost, covered, balance
 	var airborne=air>0
 	var drive=clampf((speed-29)/30.0,0,1)
 	var gain=1-exp(-dt*4.5)
-	alarm.volume_db=lerpf(alarm.volume_db,-72.0 if danger==0 else -14.0+10*danger,gain)
-	music_player.volume_db=-1.0-6*danger
-	rhythm.volume_db=lerpf(rhythm.volume_db,-2.0 if rank>=2 or boost>0 else -38.0,gain)
-	melody.volume_db=lerpf(melody.volume_db,-1.5 if rank>=5 else -8.0 if rank>=3 else -46.0,gain)
-	wind.volume_db=lerpf(wind.volume_db,-35+drive*15+(5 if airborne else 0)-(8 if covered else 0),gain)
+	alarm.volume_db=lerpf(alarm.volume_db,-72.0 if danger==0 else -21.0+8*danger,gain)
+	rhythm.volume_db=lerpf(rhythm.volume_db,DRUMS_DB+(4.0 if rank>=2 or boost>0 else 0.0),gain)
+	melody.volume_db=lerpf(melody.volume_db,LEAD_DB+(3.0 if rank>=5 else 1.5 if rank>=3 else 0.0),gain)
+	wind.volume_db=lerpf(wind.volume_db,-40+drive*15+(5 if airborne else 0)-(8 if covered else 0),gain)
 	wind.pitch_scale=.82+drive*.56
 	var wet=maxf(absf(drift),1.0 if grind or wall else 0.0)
 	var friction=.82+.3*bend if not grind else .74+.5*absf(balance)
 	if counter: friction*=.68
 	wet*=friction
-	skid.volume_db=move_toward(skid.volume_db,linear_to_db(maxf(.0003,wet*.32)),dt*340)
+	skid.volume_db=move_toward(skid.volume_db,linear_to_db(maxf(.0003,wet*.14)),dt*340)
 	skid.pitch_scale=clampf(speed/38.0,.62,1.6)*(.78+.24*absf(balance) if grind else 1.24 if counter else 1.02+.13*bend)
-	whine.volume_db=move_toward(whine.volume_db,-29 if air>0 else -12 if covered else -17,dt*92)
+	whine.volume_db=move_toward(whine.volume_db,-34 if air>0 else -21 if covered else -24,dt*92)
 	whine.pitch_scale=(.35+speed*.019)*[1.0,1.17,1.32,.74][motor]
 
 
 func pause_motion(paused):
 	if paused:
 		alarm.volume_db=-72
-		music_player.volume_db=-1
+		rhythm.volume_db=DRUMS_DB
+		melody.volume_db=LEAD_DB
 	chimes.stream_paused=paused
+	rupture_player.stream_paused=paused
+	warning_player.stream_paused=paused
 	skid.stream_paused=paused
 	whine.stream_paused=paused
 	wind.stream_paused=paused
-	if paused:
-		rhythm.volume_db=-72
-		melody.volume_db=-72
 
 func pause_all(paused):
 	for player in [music_player,rhythm,melody]: player.stream_paused=paused
